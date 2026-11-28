@@ -72,56 +72,6 @@ const stepDone: FxEffect[] = [
     pip: [{ at: 0, face: "smile", look: [0.4, 0.6] }, { at: 250, body: "lean", face: "laugh", look: "off", haptic: "light" }, { at: 1100, face: "calm" }] },
 ];
 
-// ─────────── Day done: "Day 1 done", Pip big in the middle of the orange screen ───────────
-// Pip: centre x 194, top 331, size 441 (wider than the screen); his head top about y 380; the sheet's top edge y 700.
-const DD = { cx: 194, head: 470 };
-const flames = (t: number): E[] => [0, 1].flatMap((i): E[] => {
-  const x0 = i ? 0.74 : -0.06, x1 = i ? 1.06 : 0.26;
-  return [
-    { kind: "flicker", layer: "back", shapes: ["flame"], colors: [RED, OR, OR2], count: 4, at: t + i * 90, area: [x0, 0.5, x1, 0.66], size: [0.34, 0.5], life: [2500, 2700], fadeIn: 300, fadeOut: 600 },
-    { kind: "flicker", layer: "back", shapes: ["flame"], colors: [GOLD, SUN, OR2], count: 4, at: t + 140 + i * 90, area: [x0 + 0.03, 0.6, x1 - 0.03, 0.74], size: [0.22, 0.32], life: [2400, 2600], fadeIn: 300, fadeOut: 600 },
-  ];
-});
-const dayDone: FxEffect[] = [
-  { id: "dd-firestorm", name: "Firestorm", ms: 3300,
-    feel: "Fwoosh: the screen flashes hot, a wall of flames roars up behind Pip and embers fly up the whole screen while he jumps.",
-    emitters: [
-      { kind: "track", layer: "back", shapes: ["flood"], colors: [SUN], origin: [0.5, 0.5], size: [2.4, 2.4], at: 150, keys: [{ t: 0, o: 0 }, { t: 140, o: 0.55, e: "out" }, { t: 700, o: 0.15 }, { t: 2600, o: 0 }] },
-      { kind: "ring", layer: "back", shapes: ["dot"], colors: [GOLD], origin: at(DD.cx, DD.head), at: 180, size: [2.2, 2.2], life: [700, 700], opacity: 0.5 },
-      ...flames(200),
-      { kind: "rise", shapes: ["ember"], colors: [GOLD, OR2, SUN, RED], count: 34, at: 300, stagger: 2000, area: [0, 0.6, 1, 0.85], speed: [0.3, 0.55], gravity: -0.05, sway: 0.03, size: [0.018, 0.034], life: [1300, 1800], upright: true },
-    ],
-    sounds: [{ name: "fx-fire-whoosh-1", at: 150, volume: 0.8 }, { name: "lab-kids-yay-1", at: 450, volume: 0.7 }, { name: "sparkle", at: 1400, volume: 0.35 }],
-    pip: [{ at: 0, body: "settle", face: "curious" }, { at: 250, body: "bighop", face: "laugh", haptic: "success" }, { at: 1300, body: "pop", face: "proud" }, { at: 2700, face: "smile" }] },
-  { id: "dd-poppers", name: "Popper party", ms: 3300,
-    feel: "Two party poppers slide up from the bottom corners, aim at Pip and fire confetti across the screen; he jumps between them.",
-    emitters: [
-      ...[0, 1].flatMap((i): E[] => {
-        const side = i ? 1 : -1, ox = i ? 0.88 : 0.12, t = 200 + i * 260, rot = 35 * -side;
-        return [
-          { kind: "track", shapes: ["popper"], origin: [ox, 0.8], size: [0.26, 0.26], at: t - 200,
-            keys: [{ t: 0, y: 0.25, r: rot * 0.6, o: 0 }, { t: 80, o: 1 }, { t: 260, y: -0.1, r: rot, e: "back" }, { t: 330, r: rot * 1.35, y: -0.08, e: "out" }, { t: 480, r: rot, y: -0.1 }, { t: 2300, y: -0.1 }, { t: 2650, y: 0.15, o: 0, e: "in" }] },
-          { kind: "burst", shapes: ["rect", "strip", "tri", "squig"], colors: PARTY, flip: true, origin: [ox - side * 0.065, 0.71], at: t + 120, count: 46,
-            spread: i ? [-148, -102] : [-78, -32], speed: [1.0, 2.1], drag: 1.7, gravity: 0.5, spin: [160, 520], size: [0.026, 0.048], life: [2000, 2500], fadeOut: 500 },
-          { kind: "burst", shapes: ["streamer"], colors: PARTY, origin: [ox - side * 0.065, 0.71], at: t + 120, count: 4, spread: i ? [-135, -110] : [-70, -45], speed: [1.0, 1.6], drag: 1.6, gravity: 0.45, spin: [30, 120], size: [0.1, 0.15], life: [2000, 2400] },
-        ];
-      }),
-    ],
-    sounds: [{ name: "lab-confetti-pop-1", at: 320, volume: 0.8 }, { name: "lab-confetti-pop-2", at: 580, volume: 0.75 }, { name: "lab-party-horn-1", at: 900, volume: 0.7 }],
-    pip: [{ at: 0, look: [-0.8, 0.7], face: "curious" }, { at: 330, look: [0.8, 0.7] }, { at: 600, look: "off", body: "bighop", face: "laugh", haptic: "success" }, { at: 1500, body: "sway", face: "proud" }, { at: 2800, face: "smile" }] },
-  { id: "dd-medal", name: "Medal drop", ms: 3200,
-    feel: "A gold medal drops in on its ribbon beside Pip and swings; golden rays turn slowly behind him; he looks up at it, proud.",
-    emitters: [
-      { kind: "rays", layer: "back", shapes: ["sunburst"], colors: [SUN], origin: at(DD.cx, DD.head), at: 250, size: [2.3, 2.3], spin: [22, 22], life: [2800, 2800], fadeIn: 500, fadeOut: 600, opacity: 0.55 },
-      { kind: "track", shapes: ["medal"], origin: at(330, 300), size: [0.26, 0.26], at: 200,
-        keys: [{ t: 0, y: -0.9 }, { t: 420, y: 0, e: "back" }, { t: 620, r: -14 }, { t: 820, r: 10 }, { t: 1020, r: -6 }, { t: 1220, r: 3 }, { t: 1400, r: 0 }, { t: 2500, y: 0, o: 1 }, { t: 2900, y: -0.9, e: "in" }] },
-      sparks(at(330, 320), 640, [GOLD, SUN, CREAM], 14),
-      twinkle([0.05, 0.15, 0.95, 0.55], 700, 14, [GOLD, SUN, CREAM], 1600),
-    ],
-    sounds: [{ name: "fx-medal-ding-1", at: 600, volume: 0.75 }, { name: "sparkle", at: 900, volume: 0.4 }, { name: "lab-kids-yay-2", at: 1100, volume: 0.6 }],
-    pip: [{ at: 300, look: [0.75, -0.7], face: "curious" }, { at: 650, face: "proud", body: "pop", haptic: "success" }, { at: 1500, look: "off", body: "nod", face: "laugh" }, { at: 2700, face: "smile" }] },
-];
-
 // ─────────── Next day not open yet: "Day 2 opens in 9 hours", Pip top right over the sheet ───────────
 // Pip: centre x 276, top 205, size 212; the sheet's top edge y 383; "Day 1 done" title on the left (y 285-305).
 const ND = { edge: 383 };
@@ -162,8 +112,7 @@ const nextDay: FxEffect[] = [
 ];
 
 // ═════════════ Batch 1 (2026-11-28): on the lines of the FX lab effects the founder liked ═════════════
-const { depth, toss, fall, lift, sparks: fsparks, twinkles, shell } = FXK;
-const HERO_DD = 0.83;   // Day done screen: the sheet's top edge (y 700 of 844); background effects end there
+const { depth, toss, fall, sparks: fsparks, shell } = FXK;
 /** An FX lab effect, renamed for its moment, with its sounds and Pip's beats swapped. */
 const fromLib = (id: string, over: Partial<FxEffect>): FxEffect => ({ ...fxById(id), ...over });
 const night = (t: number, edge: number, peak = 0.82, end = 3400): E =>

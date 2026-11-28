@@ -11,12 +11,12 @@ import { FXK, fxById } from "./library";
 const W = 390, H = 844;
 const at = (x: number, y: number): [number, number] => [x / W, y / H];
 const px = (n: number) => n / W;
-const LIME = "#DFFF2E", PINK = "#FF9BD8", GOLD = "#FFC530", SUN = "#FFD84A", OR = "#FF7A1A", RED = "#FF2B2B", CREAM = "#FFF9E9", BLUE = "#1E7BFF",
-  SKY = "#22D3FF", TEAL = "#2BB3A3", ICE = "#BFE3FF", GREEN = "#3DDC64", FLOOR = "#2B2824";
+const LIME = "#DFFF2E", PINK = "#FF9BD8", GOLD = "#FFC530", SUN = "#FFD84A", OR = "#FF7A1A", RED = "#FF2B2B", CREAM = "#FFF9E9",
+  SKY = "#22D3FF", ICE = "#BFE3FF", GREEN = "#3DDC64", FLOOR = "#2B2824";
 type E = FxEmitter;
 type K = NonNullable<E["keys"]>[number];
 type P = [number, number];
-const { depth, toss, fall, sparks: fsparks, twinkles, shell } = FXK;
+const { depth, toss, fall, sparks: fsparks, shell } = FXK;
 
 // ───────────────────────────── helpers ─────────────────────────────
 /** One acting prop: a track at a place on the screen (points), `size` in screen widths; key times are from the effect's start. */

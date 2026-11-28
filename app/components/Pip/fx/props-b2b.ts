@@ -8,7 +8,7 @@ import type { FxShape } from "./types";
 
 type Pth = FxShape["paths"][number];
 const SL = "#1B1917", WH = "#FFFFFF", PAPER = "#FFF6E0", PAPER2 = "#F1DDB4", LIME = "#DFFF2E", GOLD = "#FFC530", SUN = "#FFD84A", OR = "#FF7A1A", ORD = "#DD560F",
-  RED = "#FF2B2B", PINK = "#FF9BD8", ICE = "#BFE3FF", BLUE = "#1E7BFF", GREEN = "#3DDC64", LEAF = "#2FA84F", LEAF2 = "#7BD86A", TEAL = "#2BB3A3", GREY = "#8E8576", AMBER = "#E0A21A";
+  RED = "#FF2B2B", PINK = "#FF9BD8", ICE = "#BFE3FF", BLUE = "#1E7BFF", GREEN = "#3DDC64", LEAF = "#2FA84F", LEAF2 = "#7BD86A", GREY = "#8E8576", AMBER = "#E0A21A";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const move = (d: string, dx: number, dy: number) => d.replace(/([MLHVCSQTA])([^A-Za-z]*)/g, (_m, c: string, args: string) => {
   const n = (args.match(/-?\d*\.?\d+/g) ?? []).map(Number);

@@ -13,8 +13,7 @@ const W = 390, H = 844;
 const at = (x: number, y: number): [number, number] => [x / W, y / H];
 const px = (n: number) => n / W;
 const LIME = "#DFFF2E", PINK = "#FF9BD8", GOLD = "#FFC530", SUN = "#FFD84A", OR2 = "#FF7A1A", RED = "#FF2B2B";
-const CREAM = "#FFF9E9", BLUE = "#1E7BFF", TEAL = "#2BB3A3", LILAC = "#C4B5FD", GREEN = "#3DDC64", SKIN = "#FFD9B0";
-const PARTY = [RED, PINK, LIME, GOLD, BLUE, TEAL, OR2];
+const CREAM = "#FFF9E9", LILAC = "#C4B5FD", GREEN = "#3DDC64", SKIN = "#FFD9B0";
 /** The flat ground patch under standing props: near-black on the practice sheet, deep violet on the dark screens. */
 const SHADE_SHEET = "#100F0D", SHADE_DARK = "#35297A";
 type E = FxEmitter;
