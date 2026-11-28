@@ -4,11 +4,12 @@ import { PART_IDS } from "../registry";
 import type { AvatarSlot } from "../../../types/avatar";
 import CATALOG from "../../../components/KitAvatar/kit/catalog.json";
 import RESERVED_HINT from "../../../components/Pip/pip-app.json";
-import { KIT_SHAPES } from "../../../components/KitAvatar/kitLook";
+import { KIT_SHAPES, MOOD_ONLY_FACES } from "../../../components/KitAvatar/kitLook";
 
 /**
  * Every part the avatar kit lets users wear must be offered in the Studio, and
- * nothing else.
+ * nothing else. The mood check's own faces (Angry, Sad) are the one exception:
+ * they are never offered.
  *
  * The Studio lists each slot as `PART_IDS.<slot>`. Reading the screen as TEXT
  * is deliberate: importing it would drag in the whole React Native component
@@ -25,9 +26,16 @@ describe("the Studio offers the whole kit", () => {
   SLOTS.forEach((slot) => {
     it(`offers every ${slot} the kit has`, () => {
       expect(source).toContain(`ids={PART_IDS.${slot}}`);
-      const kit = Object.keys(CAT.parts).filter((id) => CAT.parts[id].slot === slot);
+      const kit = Object.keys(CAT.parts).filter((id) => CAT.parts[id].slot === slot && !MOOD_ONLY_FACES.includes(id));
       expect(PART_IDS[slot]).toEqual(kit);
       expect(PART_IDS[slot].length).toBeGreaterThan(0);
+    });
+  });
+
+  it("never offers the mood check's own faces", () => {
+    MOOD_ONLY_FACES.forEach((id) => {
+      expect(CAT.parts[id]?.slot).toBe("face");
+      expect(PART_IDS.face).not.toContain(id);
     });
   });
 

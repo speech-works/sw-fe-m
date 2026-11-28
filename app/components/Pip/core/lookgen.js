@@ -11,7 +11,7 @@ import { HAIR_GAIN } from './data/hair-gain.js';
 
 /** live.js TALL_COLLARS: stand collars, roll necks, scarves, jackets that come up to the chin. Rule T-tall: no shoulder lift, no head sink and no head tilt from "Palms up" (the collar would climb over the jaw). */
 export const TALL_COLLARS = ['collar.mandarin', 'collar.rollneck', 'collar.scarf', 'collar.chunky', 'collar.zipjacket', 'collar.cardigan', 'collar.bowcardigan', 'collar.suittie'];
-export const FACE_NAMES = ['calm', 'smile', 'laugh', 'proud', 'curious', 'listening', 'thinking', 'warm'];
+export const FACE_NAMES = ['calm', 'smile', 'laugh', 'proud', 'curious', 'listening', 'thinking', 'warm', 'cross', 'sad'];   // cross, sad: the app's mood check only (kit faces.py note)
 
 // live.js line 19: which group moves with what
 const cls = (part        , layer        )                                     => { const slot = part.split('.')[0]; return slot === 'face' ? 'face' : slot === 'head' ? (layer === 'neck' ? 'body' : 'rig') : slot === 'collar' ? (layer === 'back' ? 'body' : 'collar') : 'rig'; };
