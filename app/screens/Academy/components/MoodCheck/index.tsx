@@ -1,9 +1,7 @@
-import { useNavigation, useIsFocused } from "@react-navigation/native";
-import React, { useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import React, { useState } from "react";
 import {
-  Animated,
   Dimensions,
-  FlatList,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -15,7 +13,7 @@ import Reanimated, {
   runOnJS,
   clamp,
 } from "react-native-reanimated";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Directions, Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MoodType } from "../../../../api/moodCheck/types";
 import {
@@ -36,11 +34,7 @@ import {
   withAlpha,
 } from "../../../../design-system";
 import type { SemanticColors } from "../../../../design-system";
-
-import AngryFace from "../../../../assets/mood-check/AngryFace";
-import CalmFace from "../../../../assets/mood-check/CalmFace";
-import HappyFace from "../../../../assets/mood-check/HappyFace";
-import SadFace from "../../../../assets/mood-check/SadFace";
+import { MoodAvatarLive } from "./MoodAvatar";
 
 const { width, height } = Dimensions.get("window");
 
@@ -52,94 +46,32 @@ const emotions = [
   {
     id: MoodType.ANGRY,
     name: "Angry",
-    icon: AngryFace,
     accentKey: "danger" as AccentKey,
     feedbackTextKey: "dangerText" as FeedbackTextKey,
   },
   {
     id: MoodType.CALM,
     name: "Calm",
-    icon: CalmFace,
     accentKey: "success" as AccentKey,
     feedbackTextKey: "successText" as FeedbackTextKey,
   },
   {
     id: MoodType.HAPPY,
     name: "Happy",
-    icon: HappyFace,
     accentKey: "warning" as AccentKey,
     feedbackTextKey: "warningText" as FeedbackTextKey,
   },
   {
     id: MoodType.SAD,
     name: "Sad",
-    icon: SadFace,
     accentKey: "info" as AccentKey,
     feedbackTextKey: "infoText" as FeedbackTextKey,
   },
 ];
 
-// Constants - Responsive sizing
-const ITEM_WIDTH = width * 0.6;
-const SPACING = (width - ITEM_WIDTH) / 2;
-const ICON_SIZE = Math.min(width * 0.45, 180); // Scale icon based on screen width, max 180
-const CAROUSEL_HEIGHT = Math.min(height * 0.28, 250); // Scale carousel based on screen height, max 250
-
-// --- Memoized Components ---
-
-const MoodItem = React.memo(
-  ({
-    item,
-    index,
-    currentIndex,
-    scrollX,
-    isFocused,
-  }: {
-    item: (typeof emotions)[0];
-    index: number;
-    currentIndex: number;
-    scrollX: Animated.Value;
-    isFocused: boolean;
-  }) => {
-    const inputRange = [
-      (index - 1) * ITEM_WIDTH,
-      index * ITEM_WIDTH,
-      (index + 1) * ITEM_WIDTH,
-    ];
-
-    const scale = scrollX.interpolate({
-      inputRange,
-      outputRange: [0.6, 1.1, 0.6],
-      extrapolate: "clamp",
-    });
-
-    const opacity = scrollX.interpolate({
-      inputRange,
-      outputRange: [0.4, 1, 0.4],
-      extrapolate: "clamp",
-    });
-
-    return (
-      <View
-        style={{
-          width: ITEM_WIDTH,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Animated.View style={{ transform: [{ scale }], opacity }}>
-          <item.icon
-            width={ICON_SIZE}
-            height={ICON_SIZE}
-            // Only trigger inner SVG animations if this is the active item and screen is focused
-            shouldAnimate={isFocused && index === currentIndex}
-          />
-        </Animated.View>
-      </View>
-    );
-  },
-);
-MoodItem.displayName = "MoodItem";
+// The picture: the user's own avatar on the mood's blob (Pip's picture is 372 x 322; its width sets the size).
+const CAROUSEL_HEIGHT = Math.min(height * 0.28, 250); // Scale the picture with the screen height, max 250
+const AVATAR_SIZE = Math.min(width * 0.8, (CAROUSEL_HEIGHT * 372) / 322);
 
 const RulerTicks = React.memo(() => {
   const { colors } = useTheme();
@@ -168,29 +100,15 @@ const MoodCheck = () => {
     useNavigation<ExploreStackNavigationProp<keyof ExploreStackParamList>>();
   const insets = useSafeAreaInsets();
   const HEADER_HEIGHT = 60;
-  const isFocused = useIsFocused();
-
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const flatListRef = useRef<FlatList>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  // Auto-scroll to center index 0 on mount if needed, or just let it start there.
-  // We start at index 0, but centering logic handles the padding.
-
-  const handleScroll = useRef(
-    Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-      useNativeDriver: true,
-    }),
-  ).current;
-
-  // Replaced highly active viewability callback with MomentumScrollEnd for JS Thread savings
-  const handleMomentumScrollEnd = (event: any) => {
-    const offsetX = event.nativeEvent.contentOffset.x;
-    const index = Math.round(offsetX / ITEM_WIDTH);
-    if (index >= 0 && index < emotions.length && index !== currentIndex) {
-      setCurrentIndex(index);
-    }
-  };
+  // Swipe on the avatar steps through the moods, as the old carousel did (left = next, right = back).
+  const step = (by: number) =>
+    setCurrentIndex((i) => Math.min(emotions.length - 1, Math.max(0, i + by)));
+  const swipe = Gesture.Exclusive(
+    Gesture.Fling().direction(Directions.LEFT).onEnd(() => runOnJS(step)(1)),
+    Gesture.Fling().direction(Directions.RIGHT).onEnd(() => runOnJS(step)(-1)),
+  );
 
   // Mood Intensity State (0-100)
   const [, setMoodIntensity] = useState(50);
@@ -275,33 +193,12 @@ const MoodCheck = () => {
           How are you feeling{"\n"}today?
         </Text>
 
-        {/* Carousel */}
-        <View style={styles.carouselContainer}>
-          <Animated.FlatList
-            ref={flatListRef}
-            data={emotions}
-            keyExtractor={(item) => item.id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={ITEM_WIDTH}
-            decelerationRate="fast"
-            contentContainerStyle={{
-              paddingHorizontal: SPACING,
-            }}
-            onScroll={handleScroll}
-            onMomentumScrollEnd={handleMomentumScrollEnd}
-            extraData={{ currentIndex, isFocused }}
-            renderItem={({ item, index }) => (
-              <MoodItem
-                item={item}
-                index={index}
-                currentIndex={currentIndex}
-                scrollX={scrollX}
-                isFocused={isFocused}
-              />
-            )}
-          />
-        </View>
+        {/* The user's own avatar shows the mood: picking one eases the face into it (with one small body move). */}
+        <GestureDetector gesture={swipe}>
+          <View style={styles.carouselContainer} accessibilityRole="image" accessibilityLabel={`Your avatar, feeling ${currentEmotion.name.toLowerCase()}`}>
+            <MoodAvatarLive mood={currentEmotion.id} size={AVATAR_SIZE} blob={colors.accent[currentAccentKey]} />
+          </View>
+        </GestureDetector>
 
         {/* Indicator Text */}
         <View style={styles.feedbackContainer}>
@@ -347,13 +244,7 @@ const MoodCheck = () => {
             {emotions.map((emo, index) => (
               <TouchableOpacity
                 key={emo.id}
-                onPress={() => {
-                  flatListRef.current?.scrollToIndex({
-                    index,
-                    animated: true,
-                    viewPosition: 0.5, // Center the item
-                  });
-                }}
+                onPress={() => setCurrentIndex(index)}
                 style={[
                   styles.moodPill,
                   index === currentIndex && {
