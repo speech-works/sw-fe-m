@@ -5,9 +5,11 @@ import { Directions, Gesture, GestureDetector } from "react-native-gesture-handl
 import { getKeepsakes } from "../../../api/keepsakes";
 import { Keepsake } from "../../../api/keepsakes/types";
 import { getAllProgramGoals } from "../../../api/programGoals";
-import { GoalBlock } from "../../../api/programGoals/types";
+import { GoalBlock, ProgramGoal } from "../../../api/programGoals/types";
+import PressableScale from "../../../components/PressableScale";
 import {
   Card,
+  Icon,
   Page,
   Spinner,
   TabDock,
@@ -15,10 +17,15 @@ import {
   icons,
   space,
   spacing,
+  useTheme,
 } from "../../../design-system";
 import { ExploreStackNavigationProp } from "../../../navigators/stacks/ExploreStack/types";
-import { GoalLine } from "./GoalLine";
+import { FurthestMoment } from "../FurthestMoment";
+import { formatShortDate } from "../GoalsReport/labels";
+import { AnswerSaved, AnswerSheet } from "./AnswerSheet";
+import { FearLine, GoalLine } from "./GoalLine";
 import { KeepsakeDeck } from "./KeepsakeDeck";
+import { LatestWin, latestWin } from "./LatestWin";
 import { LockedState } from "./LockedState";
 import { PipWaiting } from "../../../components/Pip/PipWaiting";
 
@@ -62,9 +69,31 @@ const REACH_TABS = [
 ];
 const ReachScreen = () => {
   const navigation = useNavigation<ExploreStackNavigationProp<"Reach">>();
+  const { colors } = useTheme();
   const [blocks, setBlocks] = useState<GoalBlock[] | null>(null);
   const [keepsakes, setKeepsakes] = useState<Keepsake[] | null>(null);
   const [tab, setTab] = useState<ReachTab>("Goals");
+  /** The open goal being answered in the sheet. */
+  const [answering, setAnswering] = useState<ProgramGoal | null>(null);
+  /** Their furthest yet, waiting for the sheet to finish closing. */
+  const [pendingMoment, setPendingMoment] = useState<{ goal: ProgramGoal; xp: number } | null>(null);
+  const [moment, setMoment] = useState<{ goal: ProgramGoal; xp: number } | null>(null);
+
+  const openProgram = (catalogKey: string, packId: string | null) =>
+    navigation.navigate("ProgramDetail", { catalogKey, packId });
+
+  // The answer lands in place, so the row changes under their finger rather
+  // than after a reload. Refocusing fetches the server's copy anyway.
+  const onSaved = ({ goal, furthest }: AnswerSaved) => {
+    setBlocks((cur) =>
+      cur?.map((block) => ({
+        ...block,
+        goals: block.goals.map((g) => (g.id === goal.id ? goal : g)),
+      })) ?? cur,
+    );
+    if (furthest) setPendingMoment({ goal, xp: furthest.xp });
+    setAnswering(null);
+  };
 
   // Horizontal fling between Goals/Cards, matching the app's other in-page
   // TabDock switchers (e.g. Avatar Studio) — a swipe on the content, not just
@@ -120,12 +149,16 @@ const ReachScreen = () => {
     );
   }
 
+  const win = latestWin(blocks);
+
   return (
     <Page
       title="Reach"
-      description="Your words, not ours."
+      description="What you said you'd do, and what happened."
       onBack={() => navigation.goBack()}
     >
+      {win ? <LatestWin goal={win.goal} packTitle={win.packTitle} /> : null}
+
       <View style={styles.tabs}>
         <TabDock
           inline
@@ -154,7 +187,7 @@ const ReachScreen = () => {
           // The deck is already its own horizontal swipe (one keepsake to the
           // next), so it's left OUT of the tab-flip gesture below — the same
           // fast swipe would otherwise fight the carousel for the touch.
-          <KeepsakeDeck keepsakes={keepsakes} />
+          <KeepsakeDeck keepsakes={keepsakes} onOpenProgram={openProgram} />
         )
       ) : (
         <GestureDetector gesture={tabSwipe}>
@@ -169,28 +202,92 @@ const ReachScreen = () => {
                 label="Programs that ask what you want to do will show your answers here."
               />
             ) : (
-              blocks.map((block, i) => (
-              <Card key={`${block.packId}-${i}`} style={styles.block}>
-                <Text variant="h3" color="primary">
-                  {block.packTitle}
-                </Text>
-                {/* The question is kept next to the answers on purpose. Months later
-                    "the landlord" means nothing without "name 3 calls you keep
-                    putting off" above it, and the wording is the one they were
-                    actually shown, not whatever the program asks today. */}
-                <Text variant="caption" color="tertiary" style={styles.question}>
-                  {block.question}
-                </Text>
+              blocks.map((block, i) => {
+                const fears = block.goals.length > 0 &&
+                  block.goals.every((g) => g.answerType === "prediction");
+                const started = formatShortDate(block.startedAt);
+                const title = (
+                  <Text variant="h3" color="primary" style={styles.title}>
+                    {block.packTitle}
+                  </Text>
+                );
+                return (
+                  <Card key={`${block.packId}-${i}`} style={styles.block}>
+                    {/* The title opens the program, when the server says which
+                        one (review R7). Older servers send no catalogKey, and
+                        then it is only a title. */}
+                    {block.catalogKey ? (
+                      <PressableScale
+                        onPress={() => openProgram(block.catalogKey!, block.packId)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${block.packTitle}`}
+                        style={styles.titleRow}
+                      >
+                        {title}
+                        <Icon name={icons.chevronRight} size={18} color={colors.text.tertiary} />
+                      </PressableScale>
+                    ) : (
+                      title
+                    )}
+                    {started ? (
+                      <Text variant="caption" color="tertiary">
+                        {`Started ${started}`}
+                      </Text>
+                    ) : null}
+                    {fears ? (
+                      <Text variant="bodySm" color="secondary" style={styles.fearsLine}>
+                        What you feared, and what happened.
+                      </Text>
+                    ) : null}
+                    {/* The question is kept next to the answers on purpose. Months later
+                        "the landlord" means nothing without "name 3 calls you keep
+                        putting off" above it, and the wording is the one they were
+                        actually shown, not whatever the program asks today. */}
+                    <Text variant="caption" color="tertiary" style={styles.question}>
+                      {block.question}
+                    </Text>
 
-                {block.goals.map((goal) => (
-                  <GoalLine key={goal.id} goal={goal} />
-                ))}
-              </Card>
-              ))
+                    {block.goals.map((goal) =>
+                      goal.answerType === "prediction" ? (
+                        <FearLine
+                          key={goal.id}
+                          goal={goal}
+                          onPress={goal.closedAt ? undefined : () => setAnswering(goal)}
+                        />
+                      ) : (
+                        <GoalLine
+                          key={goal.id}
+                          goal={goal}
+                          onPress={goal.closedAt ? undefined : () => setAnswering(goal)}
+                        />
+                      ),
+                    )}
+                  </Card>
+                );
+              })
             )}
           </View>
         </GestureDetector>
       )}
+
+      <AnswerSheet
+        goal={answering}
+        onClose={() => setAnswering(null)}
+        onSaved={onSaved}
+        onDismissed={() => {
+          if (!pendingMoment) return;
+          setMoment(pendingMoment);
+          setPendingMoment(null);
+        }}
+      />
+      {/* Mounted only once the sheet has gone: two live native modals freeze
+          touches on iOS. The sheet's own close is what releases it. */}
+      <FurthestMoment
+        visible={!!moment}
+        goalText={moment?.goal.text ?? ""}
+        xpAwarded={moment?.xp ?? 0}
+        onClose={() => setMoment(null)}
+      />
     </Page>
   );
 };
@@ -200,6 +297,9 @@ const styles = StyleSheet.create({
   tabs: { marginBottom: spacing.lg },
   list: { gap: space.groupGap },
   block: { gap: spacing.xs },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  title: { flexShrink: 1 },
+  fearsLine: { marginTop: spacing.xs },
   question: { marginBottom: spacing.sm },
 });
 

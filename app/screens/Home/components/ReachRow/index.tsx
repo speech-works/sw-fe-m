@@ -550,7 +550,8 @@ const HALO_STOPS = [
   { offset: 1, weight: 0 },
 ];
 
-const Halo: React.FC<{
+/** Exported for Reach's latest-win card, so both cards are lit by one light. */
+export const Halo: React.FC<{
   glow: ReachGlow;
   dark: boolean;
   colors: ReturnType<typeof useTheme>["colors"];

@@ -14,6 +14,7 @@ import { purchasesAvailable } from "../../services/purchases";
 import LibrarySection from "./components/LibrarySection";
 import PracticeGrid from "./components/PracticeGrid";
 import ProgramsEntryCard from "./components/ProgramsEntryCard";
+import ReachEntryRow from "./components/ReachEntryRow";
 import WorldExplorationGraph from "./components/WorldExplorationGraph";
 
 
@@ -146,6 +147,12 @@ const Explore = () => {
                 it is a missing one. */}
             <View style={[styles.sectionRule, { backgroundColor: colors.text.accent }]} />
             <WorldExplorationGraph deselectSignal={deselectSignal} />
+          </Animated.View>
+
+          {/* Reach, under This Week: what happened this week sits next to what
+              they said they would do. The only way in that Home cannot hide. */}
+          <Animated.View entering={m.stagger(1)} style={styles.section}>
+            <ReachEntryRow />
           </Animated.View>
 
           {/* 4 Types of Practice Grid */}

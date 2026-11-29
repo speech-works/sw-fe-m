@@ -144,6 +144,23 @@ describe("resolveReachRow", () => {
     expect(s.kind).toBe("some_done");
   });
 
+  // Fears never fill, so they get no bead (Reach review R5, 2026-11-29).
+  it("strings one bead per deed, never one per fear", () => {
+    const s = resolveReachRow(
+      sum({ total: 9, predictions: 3, done: 2, waiting: 2, latestDone: goal("Call the bank") }),
+    )!;
+    expect(s.dots).toEqual({ total: 6, done: 2 });
+  });
+
+  it("reaches all done when every deed is done, whatever the fears say", () => {
+    const s = resolveReachRow(
+      sum({ total: 6, predictions: 3, done: 3, latestDone: goal("Call the bank") }),
+    )!;
+    expect(s.kind).toBe("all_done");
+    expect(s.eyebrow).toBe("ALL THREE");
+    expect(s.dots).toEqual({ total: 3, done: 3 });
+  });
+
   // ── THE WORDS ───────────────────────────────────────────────────────────
   it("marks a beginning rather than a fraction", () => {
     const s = resolveReachRow(sum({ total: 3, done: 1, waiting: 2, latestDone: goal("a") }))!;

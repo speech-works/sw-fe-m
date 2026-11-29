@@ -90,6 +90,13 @@ export interface ProgramGoalState {
 export interface GoalBlock {
   packId: string;
   packTitle: string;
+  /**
+   * Opens the program and picks its cover. Optional because older servers do
+   * not send it; without it the title is plain text.
+   */
+  catalogKey?: string | null;
+  /** When they named these: the run's first goal. Optional, as above. */
+  startedAt?: string | null;
   question: string;
   goals: ProgramGoal[];
 }

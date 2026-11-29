@@ -140,15 +140,21 @@ export function resolveReachRow(
     };
   }
 
+  // The beads are DEEDS. The server's `total` also counts predictions, and a
+  // prediction can never be "done" (FULL on one means the fear came true), so a
+  // bead for each would stay empty for good and "all done" could never show.
+  // One Breaking Thought Traps run would leave three dead slots on the row.
+  const deeds = Math.max(total - (predictions ?? 0), 0);
+
   // 3 · Everything they named, done.
-  if (done > 0 && done === total) {
+  if (done > 0 && done >= deeds) {
     return {
       kind: "all_done",
-      eyebrow: total === 1 ? "YOU DID IT" : `ALL ${countWord(total).toUpperCase()}`,
+      eyebrow: deeds === 1 ? "YOU DID IT" : `ALL ${countWord(deeds).toUpperCase()}`,
       said: goalText(summary.latestDone),
       sub: "Everything you set out to do.",
       glow: "strong",
-      dots: { total, done },
+      dots: { total: deeds, done },
       cta: null,
     };
   }
@@ -159,9 +165,9 @@ export function resolveReachRow(
       kind: "some_done",
       eyebrow: "YOU DID THIS",
       said: goalText(summary.latestDone),
-      sub: subForSomeDone(done, total),
+      sub: subForSomeDone(done, deeds),
       glow: "on",
-      dots: { total, done },
+      dots: { total: deeds, done },
       cta: null,
     };
   }
@@ -204,7 +210,7 @@ export function resolveReachRow(
       said: goalText(summary.oldestWaiting),
       sub: "No rush. They stay here.",
       glow: "none",
-      dots: { total, done: 0 },
+      dots: { total: deeds, done: 0 },
       cta: null,
     };
   }
@@ -217,7 +223,7 @@ export function resolveReachRow(
     said: goalText(summary.oldestUnreported),
     sub: "You named these before you started.",
     glow: "warm",
-    dots: { total, done: 0 },
+    dots: { total: deeds, done: 0 },
     cta: null,
   };
 }
