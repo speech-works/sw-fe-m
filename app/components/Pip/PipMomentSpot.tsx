@@ -20,6 +20,7 @@ import { PIP_IN } from "./Pip";
 import type { PipFace, PipVariant } from "./Pip";
 import { PipStage } from "./fx/PipStage";
 import type { PipStageHandle } from "./fx/PipStage";
+import { fireLoop } from "./fx/fireLoop";
 import { MOMENT_SPOT, momentFx } from "./fx/momentFx";
 import type { MomentFxId } from "./fx/momentFx";
 import type { FxEffect } from "./fx/types";
@@ -87,13 +88,15 @@ export const PipMomentSpot = forwardRef<PipMomentSpotHandle, PipMomentSpotProps>
     await wait(80);                                                      // the stage has the effect (its particles made)
     if (!alive.current) return;
     if (!entered.current) { entered.current = true; await stage.current?.pip?.body(PIP_IN); }
-    let n = 0;
-    do {
-      if (!alive.current) return;
-      if (loop && n >= loopSound) setWithSound(false);
-      await stage.current?.fire();
-      n++;
-    } while (loop && !reduced && alive.current && (maxLoops == null || n < maxLoops));
+    // fireLoop: every turn takes real time, so a turn that comes back at once (the stage has not drawn the effect yet)
+    // can never spin and lock the JS thread (see fireLoop.ts)
+    const looping = loop && !reduced;
+    await fireLoop({
+      fire: () => stage.current?.fire(),
+      keepGoing: () => alive.current,
+      onTurn: n => { if (looping && n === loopSound) setWithSound(false); },
+      maxTurns: looping ? maxLoops : 1,
+    });
     if (alive.current) doneCb.current?.();
   }, [moment, variant, loop, loopSound, maxLoops, reduced]);
   useImperativeHandle(ref, () => ({ play: run }), [run]);
