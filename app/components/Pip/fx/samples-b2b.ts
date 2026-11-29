@@ -461,27 +461,33 @@ const errorSafe: FxEffect[] = [
 ];
 
 // ═════════════════════ Waiting / loading / empty list (often; a calm loop, ms = one loop) ═════════════════════
+// ENDLESS: the last pose of a loop IS the first pose of the next, with nothing faded out or in at the join, so a loader
+// that waits a minute never blinks (founder, 2026-11-30: "it should not disappear"). PipWaiting fades the whole loader in
+// once when it appears; nothing here fades.
 // A. The goldfish in a bag of water: it swims across, turns, swims back.
 const BAGP: P = [195, 604], BGS = 0.38, FY = 636, LOOPA = 4400;
-const bagKeys: K[] = [{ t: 0, o: 0, r: -1.5 }, { t: 220, o: 1 }, { t: 1100, r: 1.5 }, { t: 2200, r: -1.5 }, { t: 3300, r: 1.5 }, { t: LOOPA - 240, r: -1.2, o: 1 }, { t: LOOPA - 40, r: -1.5, o: 0 }];
-const fishKeys: K[] = [{ t: 0, x: px(-22), y: 0, o: 0 }, { t: 220, o: 1, x: px(-19) }, { t: 900, x: px(0), y: px(-4), e: "lin" }, { t: 1700, x: px(22), y: px(1), e: "out" }, { t: 1800, x: px(22) }, { t: 2600, x: px(2), y: px(4), e: "in" }, { t: 3600, x: px(-22), y: px(0), e: "out" },
-  { t: 3700, x: px(-22) }, { t: LOOPA - 240, x: px(-20), o: 1 }, { t: LOOPA - 40, o: 0 }];
-const bubbles = (t: number, x: number): E => ({ kind: "rise", shapes: ["bubble"], colors: ["#FFFFFF", ICE], count: 3, at: t, stagger: 380, area: [(x - 5) / W, 0, (x + 5) / W, (FY - 4) / H], speed: [0.04, 0.055], sway: 0.006, size: [0.022, 0.034], life: [520, 600], fadeIn: 60, fadeOut: 80, upright: true });
+const bagKeys: K[] = [{ t: 0, r: -1.5 }, { t: 1100, r: 1.5 }, { t: 2200, r: -1.5 }, { t: 3300, r: 1.5 }, { t: LOOPA - 240, r: -1.2 }, { t: LOOPA, r: -1.5 }];
+const fishKeys: K[] = [{ t: 0, x: px(-20), y: 0 }, { t: 220, x: px(-19) }, { t: 900, x: px(0), y: px(-4), e: "lin" }, { t: 1700, x: px(22), y: px(1), e: "out" }, { t: 1800, x: px(22) }, { t: 2600, x: px(2), y: px(4), e: "in" }, { t: 3600, x: px(-22), y: px(0), e: "out" },
+  { t: 3700, x: px(-22) }, { t: LOOPA, x: px(-20) }];
+// The area stops just above the fish (a rise starts at its bottom edge). It used to reach the top of the screen, which
+// fitFx reads as a firework trail (screenAnchored) and leaves where it was drawn: the bubbles then rose from far below
+// the bag wherever the bag was not at its lab spot (founder 2026-11-30).
+const bubbles = (t: number, x: number): E => ({ kind: "rise", shapes: ["bubble"], colors: ["#FFFFFF", ICE], count: 3, at: t, stagger: 380, area: [(x - 5) / W, (FY - 60) / H, (x + 5) / W, (FY - 4) / H], speed: [0.04, 0.055], sway: 0.006, size: [0.022, 0.034], life: [520, 600], fadeIn: 60, fadeOut: 80, upright: true });
 // B. The sand timer.
 const HG: P = [195, 606], HGS = 0.36, RUN: [number, number] = [260, 3200], FLIP = 3500, LOOPB = 4600;
-const hgTurn: K[] = [{ t: 0, o: 0, r: 0 }, { t: 220, o: 1 }, { t: FLIP - 240, y: 0, r: 0 }, { t: FLIP - 110, y: px(-16), e: "out" }, { t: FLIP, y: px(-12), r: 0 }, { t: FLIP + 420, r: 180, y: px(-12), e: "io" }, { t: FLIP + 520, y: px(2), e: "in" }, { t: FLIP + 640, y: 0, e: "back" },
-  { t: LOOPB - 240, o: 1 }, { t: LOOPB - 40, o: 0 }];
+const hgTurn: K[] = [{ t: 0, r: 0 }, { t: FLIP - 240, y: 0, r: 0 }, { t: FLIP - 110, y: px(-16), e: "out" }, { t: FLIP, y: px(-12), r: 0 }, { t: FLIP + 420, r: 180, y: px(-12), e: "io" }, { t: FLIP + 520, y: px(2), e: "in" }, { t: FLIP + 640, y: 0, e: "back" },
+  { t: LOOPB, r: 180 }];
 const HEAP_D = 0.335 * HGS;   // from the box's middle down to the glass floor (screen widths)
 // C. The snail whose shell turns like a loading wheel, and three dots.
 const SN: P = [158, 618], SNS = 0.36, SH: P = [141, 618], LOOPC = 4400, DOTS = [800, 1500, 2200];
-const snailKeys: K[] = [{ t: 0, o: 0, x: px(-8) }, { t: 240, o: 1 }, { t: 700, x: 0, e: "io" }, ...DOTS.flatMap((t): K[] => [{ t, s: 1 }, { t: t + 90, s: 1.03, e: "out" }, { t: t + 260, s: 1 }]), { t: 3200, x: 0 }, { t: 4000, x: px(-8), e: "io" }, { t: LOOPC - 240, o: 1 }, { t: LOOPC - 40, o: 0 }];
+const snailKeys: K[] = [{ t: 0, x: px(-8) }, { t: 700, x: 0, e: "io" }, ...DOTS.flatMap((t): K[] => [{ t, s: 1 }, { t: t + 90, s: 1.03, e: "out" }, { t: t + 260, s: 1 }]), { t: 3200, x: 0 }, { t: 4000, x: px(-8), e: "io" }, { t: LOOPC, x: px(-8) }];
 
 const waiting: FxEffect[] = [
   // SYNC: one quiet sound per loop: "bubbles" (900 ms) as the fish lets its first bubbles go; the second bubbles (2850) are silent.
   { id: "we-goldfish", name: "Goldfish in a bag", ms: LOOPA,
     feel: "A goldfish in a bag of water sits under Pip. It swims across, blows three bubbles, turns, swims back and blows three more, and the bag sways a little. One loop is 4.4 s and joins up with itself; only one soft bubble sound per loop. Pip glances down at it now and then. For an empty list the fish simply stays; for loading it leaves as soon as the content is there.",
     emitters: [
-      ground(BAGP, GY + 4, 0.34, [{ t: 0, o: 0 }, { t: 220, o: 1 }, { t: LOOPA - 240, o: 1 }, { t: LOOPA - 40, o: 0 }]),
+      ground(BAGP, GY + 4, 0.34, [{ t: 0 }, { t: LOOPA }]),
       tr("b2-bag-water", BAGP, BGS, bagKeys),
       ...swap("b2-fish-l", "b2-fish-r", [195, FY], 0.13, fishKeys, [[0, 1750], [3650, Infinity]]),
       bubbles(950, 222), bubbles(2850, 168),
@@ -494,7 +500,7 @@ const waiting: FxEffect[] = [
     feel: "A sand timer stands under Pip. The sand runs down grain by grain for three seconds, then the timer hops, turns itself over with a soft swish and lands with a tick, ready to go again. Pip thinks, and nods when it turns. Loops; on a long wait the sounds can drop out after the second turn.",
     emitters: [
       ground(HG, GY + 6, 0.3, hgTurn.map(k => ({ ...k, r: 0 }))),
-      tr("b2-sand-top", HG, HGS, [{ t: 0, o: 0, s: 1 }, { t: 220, o: 1 }, { t: RUN[0], s: 1 }, { t: RUN[1], s: 0.06, e: "lin" }, { t: RUN[1] + 60, o: 0 }]),
+      tr("b2-sand-top", HG, HGS, [{ t: 0, s: 1 }, { t: RUN[0], s: 1 }, { t: RUN[1], s: 0.06, e: "lin" }, { t: RUN[1] + 60, o: 0 }]),
       tr("b2-sand-line", HG, HGS, [{ t: 0, o: 0 }, { t: RUN[0], o: 0 }, { t: RUN[0] + 80, o: 0.9 }, { t: RUN[1], o: 0.9 }, { t: RUN[1] + 120, o: 0 }]),
       tr("b2-sand-heap", HG, HGS, [{ t: 0, o: 0, s: 0.06, y: HEAP_D * 0.94 }, { t: RUN[0], o: 1 }, { t: RUN[1], s: 1, y: 0, e: "lin" }, ...hgTurn.filter(k => k.t >= FLIP - 240)]),
       tr("b2-hourglass", HG, HGS, hgTurn),

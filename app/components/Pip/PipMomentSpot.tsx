@@ -8,7 +8,8 @@
  * props act below his feet (about 1.1 of his width down, see `PROP_ROOM`).
  *
  *   play         "mount": plays once when the screen opens (after `delay`); "manual": the screen calls play() itself.
- *   loop         plays again and again while it is shown (loading, an empty list). Sounds stop after `loopSound` loops.
+ *   loop         plays again and again while it is shown (loading, an empty list), holding its last frame between loops so it
+ *                never blinks out. Sounds stop after `loopSound` loops.
  *   enter        he comes in first (PIP_IN), for a screen where he was not there before.
  * Reduced motion: no particles (PipStage), he is simply there; his faces still change, the sounds still play once.
  */
@@ -106,7 +107,7 @@ export const PipMomentSpot = forwardRef<PipMomentSpotHandle, PipMomentSpotProps>
   const h = Math.round(size * 322 / 372);
   return (
     <View pointerEvents="none" style={{ width: size, height: h }}>
-      <PipStage ref={stage} stageW={size} stageH={h} pipTop={0} size={size} variant={pip} blob={blob && figure} face={face} startHidden={enter && figure} hideFigure={!figure}
+      <PipStage ref={stage} stageW={size} stageH={h} pipTop={0} size={size} variant={pip} blob={blob && figure} face={face} startHidden={enter && figure} hideFigure={!figure} holdLast={loop}
         effect={effect} sound={withSound} design={MOMENT_SPOT[moment]} />
     </View>);
 });
