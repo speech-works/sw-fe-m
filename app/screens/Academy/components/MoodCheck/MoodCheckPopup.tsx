@@ -18,11 +18,8 @@ import {
 } from "../../../../design-system";
 import PressableScale from "../../../../components/PressableScale";
 
-// Animated Faces (protected sw-faces — rendered byte-identical).
-import AngryFace from "../../../../assets/mood-check/AngryFace";
-import CalmFace from "../../../../assets/mood-check/CalmFace";
-import HappyFace from "../../../../assets/mood-check/HappyFace";
-import SadFace from "../../../../assets/mood-check/SadFace";
+// The user's own avatar shows each mood (founder, 2026-11-28; replaced the old mood faces).
+import { MoodAvatarStill } from "./MoodAvatar";
 
 import { getLocalTodayDateString } from "../../../../util/functions/date";
 import {
@@ -43,18 +40,24 @@ const POPUP_ID = "__mood-check-precheck__";
 // `feedback.*Text` cut (≥5.2:1 both schemes). The tile edge no longer carries the
 // accent (below 3:1 on light) — it's a neutral `border.default` resting frame.
 type FeedbackTextKey = "successText" | "warningText" | "dangerText" | "infoText";
+// The avatar's blob is a FILL (the bright accent base), so it takes the same accent role as the mood's text.
+type MoodAccentKey = "success" | "warning" | "danger" | "info";
 
 const emotions: {
   id: MoodType;
   name: string;
-  icon: React.ComponentType<any>;
+  accentKey: MoodAccentKey;
   textKey: FeedbackTextKey;
 }[] = [
-  { id: MoodType.ANGRY, name: "Angry", icon: AngryFace, textKey: "dangerText" },
-  { id: MoodType.CALM, name: "Calm", icon: CalmFace, textKey: "successText" },
-  { id: MoodType.HAPPY, name: "Happy", icon: HappyFace, textKey: "warningText" },
-  { id: MoodType.SAD, name: "Sad", icon: SadFace, textKey: "infoText" },
+  { id: MoodType.ANGRY, name: "Angry", accentKey: "danger", textKey: "dangerText" },
+  { id: MoodType.CALM, name: "Calm", accentKey: "success", textKey: "successText" },
+  { id: MoodType.HAPPY, name: "Happy", accentKey: "warning", textKey: "warningText" },
+  { id: MoodType.SAD, name: "Sad", accentKey: "info", textKey: "infoText" },
 ];
+
+/** The avatar picture in each tile. The old faces were 80; the avatar's blob is wider than its head, so 96 keeps the face
+ *  about the same size inside the tile. */
+const TILE_AVATAR = 96;
 
 const MoodCheckPopup = () => {
   const { colors } = useTheme();
@@ -183,7 +186,7 @@ const MoodCheckPopup = () => {
                 },
               ]}
             >
-              <emo.icon width={80} height={80} shouldAnimate={visible} />
+              <MoodAvatarStill mood={emo.id} size={TILE_AVATAR} blob={colors.accent[emo.accentKey]} />
               <Text variant="title" color={colors.feedback[emo.textKey]}>
                 {emo.name}
               </Text>

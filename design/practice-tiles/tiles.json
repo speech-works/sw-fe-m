@@ -1,0 +1,49 @@
+{
+ "note": "One Pip look per Jump In tile. Rendered by app/screens/FxLab/PracticeTileLab.tsx, shot by render.mjs. blob = the tile halo colour (haloAccentFor: the same in light and dark).",
+ "size": 150,
+ "tiles": {
+  "reading": {
+   "pick": "R2",
+   "eyewear": "eyewear.round",
+   "eyewearColour": "#7A3B2A",
+   "face": "warm",
+   "hold": [
+    "h-cheek",
+    1700
+   ],
+   "blob": "success"
+  },
+  "fun": {
+   "pick": "F5",
+   "eyewear": "eyewear.movie3dpaper",
+   "eyewearColour": "#FFF8EA",
+   "face": "laugh",
+   "hold": null,
+   "blob": "purple"
+  },
+  "cognitive": {
+   "pick": "E3",
+   "eyewear": "eyewear.hypnoglasses",
+   "eyewearColour": "#000000",
+   "face": "calm",
+   "hold": [
+    "h-palms",
+    300
+   ],
+   "blob": "warning"
+  },
+  "exposure": {
+   "pick": "X4 + K14",
+   "eyewear": "eyewear.heromask",
+   "eyewearColour": "#D93A3A",
+   "headgear": "headgear.capetied",
+   "headgearColour": "#D93A3A",
+   "face": "proud",
+   "hold": [
+    "h-wave",
+    1500
+   ],
+   "blob": "warning"
+  }
+ }
+}

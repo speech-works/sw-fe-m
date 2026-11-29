@@ -1,6 +1,6 @@
 import type { AvatarSlot } from "../../types/avatar";
 import { STAGE_MIN_LEVELS } from "../../types/avatar";
-import { DEFAULT_SHAPE, KIT_PALETTES, KIT_PARTS, KIT_SHAPES, kitLabel, kitSlotOf } from "../../components/KitAvatar/kitLook";
+import { DEFAULT_SHAPE, KIT_PALETTES, KIT_PARTS, KIT_SHAPES, MOOD_ONLY_FACES, kitLabel, kitSlotOf } from "../../components/KitAvatar/kitLook";
 
 /**
  * The avatar catalog: the layered avatar kit's parts (components/KitAvatar,
@@ -12,12 +12,12 @@ import { DEFAULT_SHAPE, KIT_PALETTES, KIT_PARTS, KIT_SHAPES, kitLabel, kitSlotOf
  * part set (founder, 2026-11-27) and can come back as kit parts later.
  */
 
-/** The part ids the Studio offers, per slot. Empty for slots with no kit parts. bg = the blob shapes. */
+/** The part ids the Studio offers, per slot. Empty for slots with no kit parts. bg = the blob shapes. The mood check's own faces (MOOD_ONLY_FACES) are not offered. */
 export const PART_IDS: Record<AvatarSlot, string[]> = {
   bg: KIT_SHAPES.map((x) => x.id),
   aura: [],
   head: ["head.classic"],
-  face: KIT_PARTS.face,
+  face: KIT_PARTS.face.filter((id) => !MOOD_ONLY_FACES.includes(id)),
   hair: KIT_PARTS.hair,
   beard: KIT_PARTS.beard,
   headgear: KIT_PARTS.headgear,

@@ -25,6 +25,9 @@ import { kitKey, liveFigure, STAGE_INFO } from "../KitAvatar/kitLook";
 export type PipVariant = "pip" | "pip-f";
 export type PipMove = "h-palms" | "h-wave" | "h-cheek" | "h-chin" | "h-heart";
 export type PipFace = "calm" | "smile" | "laugh" | "proud" | "curious" | "listening" | "thinking" | "warm";
+/** The mood check's own faces (Angry, Sad; founder, 2026-11-28). Only for a user's look on the mood screens: never on Pip himself
+ *  and never in any other moment (sw-characters kit faces.py note). Not in PIP_FACES. */
+export type MoodFace = "cross" | "sad";
 export const PIP_MOVES: PipMove[] = ["h-palms", "h-wave", "h-cheek", "h-chin", "h-heart"];
 export type PipBody = "hop" | "pop" | "sway" | "nod" | "lean" | "peek" | "bighop" | "bounce" | "settle" | "rise"
   | "enter" | "enter-peek" | "enter-drop" | "exit-sink" | "exit-slide" | "exit-jump" | "duck" | "peekaboo" | "hide";
@@ -54,7 +57,7 @@ export interface PipHandle {
    *  first (340 ms), then the move starts. Resolves when the move ends; set a face after that. Under reduced motion it resolves at once. */
   play: (move: PipMove, opts?: { low?: boolean }) => Promise<void>;
   /** Change the face (340 ms morph from the face as it is now). */
-  face: (name: PipFace) => void;
+  face: (name: PipFace | MoodFace) => void;
   /** A whole-body motion (no hands): hop (a small jump, 0.5 s), pop (a quick grow, 0.5 s) or sway (a side to side tilt, 0.7 s).
    *  The whole picture moves, blob too, pivoting at Pip's feet. Can run with a face change or a hand move. Under reduced motion it resolves at once. */
   body: (kind: PipBody) => Promise<void>;
@@ -71,9 +74,10 @@ export interface PipProps {
   size: number;
   /** false: no colour blob behind Pip (the body is still cut by the blob's curve). */
   blob?: boolean;
-  /** The blob colour; default: Pip's own blob colour. */
+  /** The blob colour; default: Pip's own blob colour (with `look`: the look's backdrop colour). The mood screens tint a user's
+   *  blob with the mood's colour without rebuilding the look. */
   blobColour?: string;
-  face?: PipFace;
+  face?: PipFace | MoodFace;
   /** No longer used: Pip is cut by a transparent mask now and works on any background. Kept so older callers still compile. */
   backdrop?: string;
   /** Pictures and checks only: hold this move at this many ms (no idle motion). */
@@ -618,7 +622,7 @@ export const Pip = forwardRef<PipHandle, PipProps>(function Pip({ variant = "pip
         if (!calm) fc.value = faceGo(bun.value.FK, fc.value, "calm", nowT.value);
         pend.value = key; startAt.value = calm ? 0 : nowT.value + FACE_MS; })();
     }),
-    face: (name: PipFace) => { runOnUI(() => { "worklet"; fc.value = faceGo(bun.value.FK, fc.value, name, nowT.value); })(); },
+    face: (name: PipFace | MoodFace) => { runOnUI(() => { "worklet"; fc.value = faceGo(bun.value.FK, fc.value, name, nowT.value); })(); },
     body: (kind: PipBody) => new Promise<void>(res => {
       if (reduced) {   // no travel: entrances and exits simply show / hide him
         if (kind.startsWith("enter")) { fx.value = 0; fy.value = 0; bs.value = 1; tube.value = 0; }
@@ -737,7 +741,7 @@ export const Pip = forwardRef<PipHandle, PipProps>(function Pip({ variant = "pip
     <Animated.View style={[{ width: size, height: h, transformOrigin: "50% 100%" }, bodyStyle]} accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none">
       {/* nothing here clips: the blob, its jelly and the effects may show over the screen around Pip */}
       <View style={{ width: size, height: h }}>
-        <Figure fs={fs} mv={mv} hs={hs} jel={jel} B={B} uid={uid} w={size} h={h} blob={blob} blobColour={lookKey === null ? blobColour : B.L.blob.colour} noCut={labNoCut} noHands={labNoHands} arts={arts} pv={pv} scene={lookKey === null ? scene : null} />
+        <Figure fs={fs} mv={mv} hs={hs} jel={jel} B={B} uid={uid} w={size} h={h} blob={blob} blobColour={lookKey === null ? blobColour : blobColour ?? B.L.blob.colour} noCut={labNoCut} noHands={labNoHands} arts={arts} pv={pv} scene={lookKey === null ? scene : null} />
       </View>
     </Animated.View>);
 });

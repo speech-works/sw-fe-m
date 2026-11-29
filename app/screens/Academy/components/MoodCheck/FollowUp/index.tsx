@@ -49,10 +49,7 @@ import { getPracticeSuggestions } from "../../../../../api/recommendations";
 import { PracticeSuggestion } from "../../../../../api/recommendations/types";
 import SyncLoader from "../../../../../components/SyncLoader";
 
-import AngryFace from "../../../../../assets/mood-check/AngryFace";
-import CalmFace from "../../../../../assets/mood-check/CalmFace";
-import HappyFace from "../../../../../assets/mood-check/HappyFace";
-import SadFace from "../../../../../assets/mood-check/SadFace";
+import { MoodAvatarLive } from "../MoodAvatar";
 
 type AccentKey = keyof SemanticColors["accent"];
 
@@ -138,30 +135,29 @@ const moodContentMap = {
   [MoodType.HAPPY]: {
     title: "What’s been making you smile today?",
     desc: "Celebrating wins, big or small, builds confidence. Share yours.",
-    FaceComponent: HappyFace,
     accentKey: "warning" as AccentKey,
   },
   [MoodType.ANGRY]: {
     title: "Got some steam to let off?",
     desc: "Naming anger and putting it into words helps you release tension.",
-    FaceComponent: AngryFace,
     accentKey: "danger" as AccentKey,
   },
   [MoodType.SAD]: {
     title: "Need to lighten your heart?",
     desc: "Expressing tough feelings eases the load. Let it out in speech or text.",
-    FaceComponent: SadFace,
     accentKey: "info" as AccentKey,
   },
   [MoodType.CALM]: {
     title: "Feeling peaceful right now?",
     desc: "Capture this calm. It’ll be your anchor when things get hectic.",
-    FaceComponent: CalmFace,
     accentKey: "success" as AccentKey,
   },
 };
 
 const RECOVERY_SHEET_CLOSE_DELAY_MS = 320;
+
+/** The avatar picture's width (Pip's picture is 372 x 322): about as tall as the old 180 face. */
+const FACE_AVATAR = 210;
 
 interface RecoverySheetState {
   visible: boolean;
@@ -191,7 +187,7 @@ const FollowUp = () => {
   const { emit } = useEventStore();
   const HEADER_HEIGHT = 60;
 
-  const { FaceComponent, title, desc, accentKey } = moodContentMap[mood];
+  const { title, desc, accentKey } = moodContentMap[mood];
   const [recommendations, setRecommendations] = useState<
     PracticeSuggestion[]
   >([]);
@@ -558,11 +554,8 @@ const FollowUp = () => {
             {!submitted && (
               <View style={styles.titleWrapper}>
                 <View style={styles.faceContainer}>
-                  <FaceComponent
-                    width={180}
-                    height={180}
-                    shouldAnimate={isFocused}
-                  />
+                  {/* The user's own avatar: opens calm, then turns to the mood they picked. */}
+                  <MoodAvatarLive mood={mood} enterFrom={MoodType.CALM} size={FACE_AVATAR} blob={colors.accent[accentKey]} />
                 </View>
                 <Text variant="h2" color="primary" center>
                   {title}

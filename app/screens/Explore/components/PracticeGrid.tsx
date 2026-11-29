@@ -1,15 +1,7 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
-import {
-  PracticeIcon,
-  haloAccentFor,
-} from "../../../assets/practice-icons/PracticeIcon";
-import { AnimatedFunIcon } from "../../../assets/practice-icons/AnimatedFunIcon";
-import { AnimatedReadingIcon } from "../../../assets/practice-icons/AnimatedReadingIcon";
-import { AnimatedCognitiveIcon } from "../../../assets/practice-icons/AnimatedCognitiveIcon";
-import { AnimatedExposureIcon } from "../../../assets/practice-icons/AnimatedExposureIcon";
+import { Image, StyleSheet, View } from "react-native";
 import { usePracticeCategorySummaryStore } from "../../../stores/practiceCategorySummary";
 import { useUserStore } from "../../../stores/user";
 import {
@@ -38,7 +30,7 @@ type Practice = {
   subtitle: string;
   weeklyCount: number;
   badge?: string;
-  /** Practice-icon registry key (the face-free object system). */
+  /** Which tile art (app/assets/practice-tiles: Pip dressed for the practice). */
   iconKey: "reading" | "fun" | "cognitive" | "exposure";
   route: string;
   /** Vivid energy accent — keys of `colors.accent`/`colors.accentOn` (Community-card pattern).
@@ -46,8 +38,21 @@ type Practice = {
   accent: "info" | "warning" | "danger" | "purple";
 };
 
-/* Icons are static SVGs (SvgXml memoizes its parse), so the grid has no
- * scroll-dependent work — it takes no props and stays memoized across scrolls. */
+/* Pip on each tile (founder, 2026-11-28): reading glasses and a hand on his cheek (Reading), paper 3D glasses (Fun),
+ * hypnotic eyes and open palms (Cognitive), hero mask and cape, waving (Exposure). Still pictures, drawn by Pip's own
+ * engine from design/practice-tiles (render.mjs), so the grid has no scroll-dependent work. Each picture's blob is the
+ * tile's halo colour (haloAccentFor), the same in light and dark. */
+const TILE_ART = {
+  reading: require("../../../assets/practice-tiles/reading.png"),
+  fun: require("../../../assets/practice-tiles/fun.png"),
+  cognitive: require("../../../assets/practice-tiles/cognitive.png"),
+  exposure: require("../../../assets/practice-tiles/exposure.png"),
+} as const;
+/** The picture's size (Pip's picture is 372 x 322) and how far it runs past the tile's right and bottom edges. */
+const ART_W = 150;
+const ART_H = (ART_W * 322) / 372;
+const ART_BLEED_RIGHT = -18;
+const ART_BLEED_BOTTOM = -4;
 const PracticeGrid = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -152,36 +157,7 @@ const PracticeGrid = () => {
                   </View>
                   <Text variant="h3" color={on}>{p.name}</Text>
                 </View>
-                <View style={styles.iconWrapper} pointerEvents="none">
-                  {/* Halo contrasts the card fill so the icon never vanishes into it. */}
-                  {p.iconKey === "fun" ? (
-                    <AnimatedFunIcon
-                      size={64}
-                      housing={colors.accent[haloAccentFor(p.accent)]}
-                    />
-                  ) : p.iconKey === "reading" ? (
-                    <AnimatedReadingIcon
-                      size={64}
-                      housing={colors.accent[haloAccentFor(p.accent)]}
-                    />
-                  ) : p.iconKey === "cognitive" ? (
-                    <AnimatedCognitiveIcon
-                      size={64}
-                      housing={colors.accent[haloAccentFor(p.accent)]}
-                    />
-                  ) : p.iconKey === "exposure" ? (
-                    <AnimatedExposureIcon
-                      size={64}
-                      housing={colors.accent[haloAccentFor(p.accent)]}
-                    />
-                  ) : (
-                    <PracticeIcon
-                      name={p.iconKey}
-                      size={64}
-                      housing={colors.accent[haloAccentFor(p.accent)]}
-                    />
-                  )}
-                </View>
+                <Image source={TILE_ART[p.iconKey]} style={styles.art} accessible={false} />
               </View>
 
               {p.badge ? (
@@ -232,11 +208,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  iconWrapper: {
-    alignSelf: "flex-end",
-    marginTop: "auto",
-    // Make icon pop out slightly
-    transform: [{ scale: 1.1 }, { translateY: 5 }, { translateX: 5 }],
+  art: {
+    position: "absolute",
+    right: ART_BLEED_RIGHT,
+    bottom: ART_BLEED_BOTTOM,
+    width: ART_W,
+    height: ART_H,
   },
   countBadge: {
     minWidth: spacing["2xl"],

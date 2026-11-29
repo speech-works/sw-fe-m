@@ -29,6 +29,12 @@ export const KIT_PARTS: Record<KitSlot, string[]> = (() => {
   return out;
 })();
 
+/**
+ * Faces that exist only for the mood check (founder, 2026-11-28): Angry and Sad. The kit keeps them out of every other use
+ * (sw-characters kit faces.py note), so the Studio never offers them and no other screen picks them.
+ */
+export const MOOD_ONLY_FACES: readonly string[] = ["face.cross", "face.sad"];
+
 /** The kit's own name for a part ("Long waves, full"). */
 export const kitLabel = (id: string): string => CAT.parts[id]?.label ?? id;
 
