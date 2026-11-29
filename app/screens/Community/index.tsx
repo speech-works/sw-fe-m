@@ -105,7 +105,7 @@ import { apiErrorMessage, isNotFound } from "../../util/functions/apiError";
 import { declineBarMessage, undoableDeclines } from "../../util/functions/declineBatch";
 import { resetBuddyLocalState } from "../../util/functions/buddyReset";
 import { showErrorBottomSheet, showSuccessBottomSheet } from "../../util/functions/bottomSheet";
-import { PipWaiting } from "../../components/Pip/PipWaiting";
+import { PipWaiting, PipWaitingVisible } from "../../components/Pip/PipWaiting";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -1197,6 +1197,9 @@ const Community = () => {
           settlePeopleHeader(i);
         }}
       >
+        {/* Both halves stay mounted (the swipe shows its neighbour, and Discover keeps what it loaded), but only the
+            half on screen may run a loader: the goldfish's bubbles were heard on Discover (founder 2026-11-30). */}
+        <PipWaitingVisible.Provider value={people !== "discover"}>
         <View style={{ width: screenWidth }}>
           <CustomScrollView onScrollY={(y: number) => handlePeopleScroll(0, y)}>
             <View
@@ -1234,7 +1237,9 @@ const Community = () => {
             </View>
           </CustomScrollView>
         </View>
+        </PipWaitingVisible.Provider>
 
+        <PipWaitingVisible.Provider value={people === "discover"}>
         <View style={{ width: screenWidth }}>
           <Discover
             embedded
@@ -1242,6 +1247,7 @@ const Community = () => {
             onScrollY={(y: number) => handlePeopleScroll(1, y)}
           />
         </View>
+        </PipWaitingVisible.Provider>
       </ScrollView>
 
       {renderPeopleFixedHeader()}
