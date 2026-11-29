@@ -47,6 +47,9 @@ export interface PipStageProps extends PipProps {
   /** true: Pip is not drawn; only the effect's props play (Home's bird, the loading timer, the notification bell: founder
    *  2026-11-28). His beats still run, unseen, so the effect's timing is unchanged. */
   hideFigure?: boolean;
+  /** true: between two fire()s the effect's last frame stays drawn instead of the stage going blank (a looping loader,
+   *  whose last pose is its first: founder 2026-11-30, "it should not disappear"). */
+  holdLast?: boolean;
   /** true: the front layer ends at `backClip` too (a moment that stays in the orange zone, e.g. "further than ever"). */
   clipFront?: boolean;
   /** Where the effect was designed (its lab screen, momentFx.ts MOMENT_SPOT): its props are moved to where Pip really stands
@@ -54,7 +57,7 @@ export interface PipStageProps extends PipProps {
   design?: FxSpot;
 }
 
-export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipStage({ stageW, stageH, pipTop, effect: given, sound = true, screen, figureClip, figureY, backClip, clipFront, hideFigure, design, ...pip }, ref) {
+export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipStage({ stageW, stageH, pipTop, effect: given, sound = true, screen, figureClip, figureY, backClip, clipFront, hideFigure, holdLast = false, design, ...pip }, ref) {
   const reduced = useReducedMotion();
   const pipRef = useRef<PipHandle>(null);
   const clock = useSharedValue(-1), t0 = useSharedValue(-1), endMs = useSharedValue(0);
@@ -83,12 +86,13 @@ export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipSt
   const fxBox = { position: "absolute" as const, left: win.x - off[0], top: win.y - off[1], width: win.width, height: win.height };
   // run = 1 while an effect plays. Once it ends the clock stays at -1: a frame that still runs after the end must not
   // start the effect again (that left every particle frozen near its start point)
-  const run = useSharedValue(0);
+  const run = useSharedValue(0), hold = useSharedValue(holdLast ? 1 : 0);
+  useEffect(() => { hold.value = holdLast ? 1 : 0; }, [holdLast, hold]);
   const frame = useFrameCallback(info => {
     if (run.value !== 1) return;
     if (t0.value < 0) t0.value = info.timestamp;
     const t = info.timestamp - t0.value;
-    if (t > endMs.value) { run.value = 0; clock.value = -1; t0.value = -1; } else clock.value = t;
+    if (t > endMs.value) { run.value = 0; clock.value = hold.value ? endMs.value : -1; t0.value = -1; } else clock.value = t;
   }, false);
   useEffect(() => { if (effect && sound) preloadSfx((effect.sounds ?? []).map(s => s.name as SfxName)); }, [effect, sound]);
   const fire = useCallback(() => new Promise<void>(res => {
@@ -98,8 +102,8 @@ export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipSt
     if (sound) for (const s of effect.sounds ?? []) timers.current.push(setTimeout(() => playSfx(s.name, s.volume ?? 0.8), s.at));
     if (effect.pip && pipRef.current) pipRef.current.perform(effect.pip);
     if (!reduced) { endMs.value = effect.ms; t0.value = -1; clock.value = 0; run.value = 1; frame.setActive(true); }
-    timers.current.push(setTimeout(() => { run.value = 0; clock.value = -1; frame.setActive(false); res(); }, effect.ms + 50));
-  }), [effect, sound, reduced, frame, clock, t0, endMs, run, measure]);
+    timers.current.push(setTimeout(() => { run.value = 0; clock.value = holdLast ? effect.ms : -1; frame.setActive(false); res(); }, effect.ms + 50));
+  }), [effect, sound, reduced, frame, clock, t0, endMs, run, measure, holdLast]);
   useImperativeHandle(ref, () => ({ get pip() { return pipRef.current; }, fire }), [fire]);
   const noShift = useSharedValue(0), shift = figureY ?? noShift;
   const figSt = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));

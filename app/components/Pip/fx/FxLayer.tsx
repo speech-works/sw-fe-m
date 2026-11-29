@@ -52,8 +52,10 @@ export function makeParticles(effect: FxEffect, layer: "back" | "front", W: numb
       const ci = Math.floor(r() * colors.length);
       const life0 = e.kind === "track" && kf.length ? kf[kf.length - 7] : R(e.life, single ? [1600, 1600] : [900, 1500]);
       const t0 = (e.at ?? 0) + (e.stagger ? (e.kind === "arc" ? (n > 1 ? i / (n - 1) : 0) : r()) * e.stagger : 0);
-      // every particle has faded out before the effect ends: nothing is left on screen, nothing is cut off mid-air
-      const life = Math.min(life0, effect.ms - 40 - t0);
+      // every particle has faded out before the effect ends: nothing is left on screen, nothing is cut off mid-air.
+      // A track is the exception: its own keys say when it fades, so it may last to the very end. A looping loader's
+      // props run right up to the join (samples-b2b.ts), and cutting them 40 ms early blanked them once a loop.
+      const life = e.kind === "track" ? Math.min(life0, effect.ms - t0) : Math.min(life0, effect.ms - 40 - t0);
       if (life < 120) continue;
       const speed = R(e.speed, [0.6, 1.2]);
       let x0 = o[0], y0 = o[1], vx = 0, vy = 0;

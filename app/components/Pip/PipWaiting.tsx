@@ -5,15 +5,25 @@
  *   <PipWaiting kind="loading" label="Loading programs…" />
  *   <PipWaiting kind="empty" which="goldfish" title="No one's blocked" label="People you block show up here." />
  *
- * Loading shows the sand timer alone (no Pip: founder 2026-11-28). On an empty list Pip stands on his blob; the props act under him (about 1.1 x his width), so the label waits below that room and no
- * prop covers it. He is about a third of the screen's width. The sand timer's tick stops after two loops; an empty list
- * plays three loops and then he just idles.
- * Reduced motion: PipMomentSpot shows him still, with no props.
+ * No Pip on any of them: the sand timer, the goldfish and the snail stand alone (loading: founder 2026-11-28; the empty
+ * lists: founder 2026-11-30, "all loaders can work without mascot"). The band is about a third of the screen's width.
+ *
+ * ENDLESS. Every loader loops for as long as it is on screen and never blinks out between loops: the effects join up
+ * with themselves (samples-b2b.ts) and the stage holds its last frame until the next loop starts (PipStage holdLast).
+ * The one fade is the whole loader fading in once, when it first appears. The sounds stop after two loops (loading) or
+ * three (an empty list); the picture does not.
+ * Reduced motion: no particles (PipStage); the fade-in still runs, as opacity is not motion.
  */
-import React from "react";
+import React, { useEffect } from "react";
 import { StyleProp, View, ViewStyle, useWindowDimensions } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { Text, spacing } from "../../design-system";
-import { PipMomentSpot, PROP_ROOM, PropsOnly } from "./PipMomentSpot";
+// Straight from motion, as PressableScale does: screens' tests mock the barrel without the motion tokens.
+import { duration, easing } from "../../design-system/motion";
+import { PropsOnly } from "./PipMomentSpot";
+
+/** When the first loop starts (PipMomentSpot's delay), so the fade-in covers the moment the props first draw. */
+const START = 200;
 
 export interface PipWaitingProps {
   kind: "loading" | "empty";
@@ -32,6 +42,11 @@ export const PipWaiting: React.FC<PipWaitingProps> = ({ kind, which = "goldfish"
   const { width } = useWindowDimensions();
   const size = Math.round(Math.min(width * 0.34, 170));
   const loading = kind === "loading";
+  // A shared value, not an `entering` animation: PipWaiting also shows inside sheets, which are native Modals, and
+  // layout animations there are unreliable on Android.
+  const shown = useSharedValue(0);
+  useEffect(() => { shown.value = withDelay(START, withTiming(1, { duration: duration.reveal, easing: easing.out })); }, [shown]);
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
   return (
     <View
       accessible
@@ -39,15 +54,9 @@ export const PipWaiting: React.FC<PipWaitingProps> = ({ kind, which = "goldfish"
       accessibilityLabel={[title, label].filter(Boolean).join(". ") || (loading ? "Loading" : undefined)}
       style={[{ alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg }, style]}
     >
-      {loading ? (
-        // loading: the sand timer alone, no Pip (founder 2026-11-28)
-        <PropsOnly moment="waiting-empty" variant="loading" size={size} loop loopSound={2} delay={200} />
-      ) : (
-        <>
-          <PipMomentSpot moment="waiting-empty" variant={which} size={size} loop maxLoops={3} loopSound={3} enter delay={200} />
-          <View style={{ height: Math.round(size * PROP_ROOM) }} />
-        </>
-      )}
+      <Animated.View style={fade}>
+        <PropsOnly moment="waiting-empty" variant={loading ? "loading" : which} size={size} loop loopSound={loading ? 2 : 3} delay={START} />
+      </Animated.View>
       {title ? <Text variant="h3" center>{title}</Text> : null}
       {label ? <Text variant={title ? "bodySm" : "body"} color="secondary" center style={title ? { marginTop: spacing.xs } : undefined}>{label}</Text> : null}
       {children ? <View style={{ marginTop: spacing.lg, alignItems: "center" }}>{children}</View> : null}
