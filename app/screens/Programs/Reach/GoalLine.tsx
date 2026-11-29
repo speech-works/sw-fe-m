@@ -4,6 +4,7 @@ import PressableScale from "../../../components/PressableScale";
 import {
   Icon,
   Text,
+  accentEdge,
   hitTarget,
   icons,
   radius,
@@ -145,7 +146,8 @@ function PlannedChip({ day }: { day: string }) {
  * A prediction is not a deed, so it gets no tick and no ring. It is their
  * sentence in quotes, and the answer beside it. "It did not" takes a calm
  * colour, because that answer is the evidence the program was built to
- * collect. The other two stay neutral: a fear that came true is not a failure,
+ * collect, with the paper edge every bright fill carries so the chip keeps its
+ * shape on the light theme. The other two stay neutral: a fear that came true is not a failure,
  * and the app does not get to grade it either way.
  */
 export function FearLine({ goal, onPress }: { goal: ProgramGoal; onPress?: () => void }) {
@@ -163,7 +165,7 @@ export function FearLine({ goal, onPress }: { goal: ProgramGoal; onPress?: () =>
           style={[
             styles.answerChip,
             didNot
-              ? { backgroundColor: colors.accent.info }
+              ? [{ backgroundColor: colors.accent.info }, accentEdge(colors, "info", true)]
               : {
                   backgroundColor: colors.surface.control,
                   borderColor: colors.border.default,
