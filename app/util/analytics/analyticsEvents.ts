@@ -65,6 +65,10 @@ export const ANALYTICS_EVENTS = {
     PROGRAM_GOALS_SET: 'program_goals_set',         // props: { packId, answerType, questionVersion, count }
     PROGRAM_GOALS_REPORTED: 'program_goals_reported', // props: { packId, answerType, questionVersion, total, full, partial, none, noNeed, planned, packClosed }
     REACH_ROW_TAPPED: 'reach_row_tapped',           // props: { total, done, waiting, state }
+    // A goal answered from the Reach screen's own sheet (review R1, 2026-11-29).
+    REACH_GOAL_ANSWERED: 'reach_goal_answered',     // props: { answer: full | partial | none | no_need | planned }
+    REACH_ENTRY_TAPPED: 'reach_entry_tapped',       // props: { surface: 'explore' }
+    REACH_CARD_SHARED: 'reach_card_shared',         // props: { formKey }
     WAITING_GOAL_ANSWERED: 'waiting_goal_answered', // props: { answer: did_it | not_yet | no_need | planned, isFurthest }
     // A goal closed one at a time, away from the end-of-program report. Without
     // it, every act reported DURING a program is invisible and the only number

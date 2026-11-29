@@ -177,6 +177,7 @@ export const icons = {
   chat: "message-circle", // a conversation / prompt bubble
   person: "user", // a person, generically
   waiting: "hourglass", // someone is waiting on you
+  plannedDay: "calendar", // the day somebody picked for a goal (Reach)
   align: "crop", // align your face in the frame (MirrorWork calibration)
   roleplay: "person-star", // a roleplay / playing a character
 

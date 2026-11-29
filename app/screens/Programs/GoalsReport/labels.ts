@@ -108,6 +108,17 @@ export function formatPlannedDay(day: string | null | undefined): string {
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/**
+ * An ISO timestamp as "21 Nov", by hand for the same Hermes reason as above.
+ * Empty for anything that does not parse.
+ */
+export function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
 /** The answer as one line, with the day for a plan: "Planned for Tue 4 Nov". */
 export function reportSummary(goal: Pick<ProgramGoal, "reportStyle" | "report" | "plannedFor">): string {
   if (!goal.report) return "";

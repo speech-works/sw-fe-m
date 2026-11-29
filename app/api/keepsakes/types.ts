@@ -20,6 +20,8 @@ export interface Keepsake {
   /** The program it came out of, when the submission recorded one. */
   packId: string | null;
   packTitle: string | null;
+  /** Opens the program and picks its cover. Optional: older servers omit it. */
+  catalogKey?: string | null;
   /** Unanswered fields are already dropped by the server. */
   answers: KeepsakeAnswer[];
   completedAt: string;
