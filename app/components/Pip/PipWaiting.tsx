@@ -14,13 +14,21 @@
  * three (an empty list); the picture does not.
  * Reduced motion: no particles (PipStage); the fade-in still runs, as opacity is not motion.
  */
-import React, { useEffect } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 import { StyleProp, View, ViewStyle, useWindowDimensions } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { Text, spacing } from "../../design-system";
 // Straight from motion, as PressableScale does: screens' tests mock the barrel without the motion tokens.
 import { duration, easing } from "../../design-system/motion";
-import { PropsOnly } from "./PipMomentSpot";
+import { PROPS_H, PropsOnly } from "./PipMomentSpot";
+
+/**
+ * False while the page holding this loader is not the one on screen: the off-screen half of a pager (Buddy's Waiting and
+ * Discover sit side by side in one horizontal ScrollView, both mounted). The loader is then not mounted at all, so it
+ * neither animates nor makes its sound behind the page being read (founder 2026-11-30: the goldfish's bubbles were heard
+ * on Discover). It keeps its room, so nothing moves, and starts with its fade-in when its page comes back.
+ */
+export const PipWaitingVisible = createContext(true);
 
 /** When the first loop starts (PipMomentSpot's delay), so the fade-in covers the moment the props first draw. */
 const START = 200;
@@ -42,10 +50,14 @@ export const PipWaiting: React.FC<PipWaitingProps> = ({ kind, which = "goldfish"
   const { width } = useWindowDimensions();
   const size = Math.round(Math.min(width * 0.34, 170));
   const loading = kind === "loading";
+  const visible = useContext(PipWaitingVisible);
   // A shared value, not an `entering` animation: PipWaiting also shows inside sheets, which are native Modals, and
   // layout animations there are unreliable on Android.
   const shown = useSharedValue(0);
-  useEffect(() => { shown.value = withDelay(START, withTiming(1, { duration: duration.reveal, easing: easing.out })); }, [shown]);
+  useEffect(() => {
+    if (!visible) { shown.value = 0; return; }   // fades in again each time its page comes back
+    shown.value = withDelay(START, withTiming(1, { duration: duration.reveal, easing: easing.out }));
+  }, [shown, visible]);
   const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
   return (
     <View
@@ -54,9 +66,13 @@ export const PipWaiting: React.FC<PipWaitingProps> = ({ kind, which = "goldfish"
       accessibilityLabel={[title, label].filter(Boolean).join(". ") || (loading ? "Loading" : undefined)}
       style={[{ alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg }, style]}
     >
-      <Animated.View style={fade}>
-        <PropsOnly moment="waiting-empty" variant={loading ? "loading" : which} size={size} loop loopSound={loading ? 2 : 3} delay={START} />
-      </Animated.View>
+      {visible ? (
+        <Animated.View style={fade}>
+          <PropsOnly moment="waiting-empty" variant={loading ? "loading" : which} size={size} loop loopSound={loading ? 2 : 3} delay={START} />
+        </Animated.View>
+      ) : (
+        <View style={{ width: size, height: Math.round(size * PROPS_H) }} />
+      )}
       {title ? <Text variant="h3" center>{title}</Text> : null}
       {label ? <Text variant={title ? "bodySm" : "body"} color="secondary" center style={title ? { marginTop: spacing.xs } : undefined}>{label}</Text> : null}
       {children ? <View style={{ marginTop: spacing.lg, alignItems: "center" }}>{children}</View> : null}
