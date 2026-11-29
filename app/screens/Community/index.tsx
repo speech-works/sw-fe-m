@@ -106,6 +106,7 @@ import { declineBarMessage, undoableDeclines } from "../../util/functions/declin
 import { resetBuddyLocalState } from "../../util/functions/buddyReset";
 import { showErrorBottomSheet, showSuccessBottomSheet } from "../../util/functions/bottomSheet";
 import { PipWaiting, PipWaitingVisible } from "../../components/Pip/PipWaiting";
+import { PeoplePager } from "./PeoplePager";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -1111,16 +1112,13 @@ const Community = () => {
     ],
   }));
 
-  const peoplePagerRef = useRef<ScrollView>(null);
-  // The dock and the in-page switcher both write `people`; the pager has to
-  // follow, or tapping a segment would leave the page it is showing behind.
+  // The dock, the in-page switcher and a swipe all write `people`; the pager
+  // (PeoplePager) only follows it. The header meets whichever half that is,
+  // which the pager's scroll-end used to trigger and now the change itself does.
   useEffect(() => {
     if (people === null) return;
-    peoplePagerRef.current?.scrollTo({
-      x: people === "discover" ? screenWidth : 0,
-      animated: true,
-    });
-  }, [people]);
+    settlePeopleHeader(people === "discover" ? 1 : 0);
+  }, [people]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * ONE HEADER, FIXED ABOVE THE PAGER — the same arrangement as
@@ -1185,23 +1183,16 @@ const Community = () => {
        * where it is; each half opens with a placeholder of the header's
        * measured height and its content passes behind it.
        */}
-      <ScrollView
-        ref={peoplePagerRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        style={{ flex: 1 }}
-        onMomentumScrollEnd={(e) => {
-          const i = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-          setPeople(i === 0 ? "waiting" : "discover");
-          settlePeopleHeader(i);
-        }}
-      >
-        {/* Both halves stay mounted (the swipe shows its neighbour, and Discover keeps what it loaded), but only the
-            half on screen may run a loader: the goldfish's bubbles were heard on Discover (founder 2026-11-30). */}
-        <PipWaitingVisible.Provider value={people !== "discover"}>
-        <View style={{ width: screenWidth }}>
-          <CustomScrollView onScrollY={(y: number) => handlePeopleScroll(0, y)}>
+      {/* PeoplePager (review F1 B): one row that follows `people`; only a
+          released swipe writes back. Both halves stay mounted, but only the
+          half on screen may run a loader (founder 2026-11-30). */}
+      <PeoplePager
+        page={people === "discover" ? "discover" : "waiting"}
+        width={screenWidth}
+        onSwipe={setPeople}
+        left={
+          <PipWaitingVisible.Provider value={people !== "discover"}>
+            <CustomScrollView onScrollY={(y: number) => handlePeopleScroll(0, y)}>
             <View
               style={[
                 styles.requestsBody,
@@ -1236,19 +1227,18 @@ const Community = () => {
               />
             </View>
           </CustomScrollView>
-        </View>
-        </PipWaitingVisible.Provider>
-
-        <PipWaitingVisible.Provider value={people === "discover"}>
-        <View style={{ width: screenWidth }}>
-          <Discover
+          </PipWaitingVisible.Provider>
+        }
+        right={
+          <PipWaitingVisible.Provider value={people === "discover"}>
+            <Discover
             embedded
             header={peopleHeaderPlaceholder}
             onScrollY={(y: number) => handlePeopleScroll(1, y)}
           />
-        </View>
-        </PipWaitingVisible.Provider>
-      </ScrollView>
+          </PipWaitingVisible.Provider>
+        }
+      />
 
       {renderPeopleFixedHeader()}
 
