@@ -220,12 +220,24 @@ const ProgramsScreen = () => {
   // The dock is the shop's for exactly as long as the shop is on screen. The
   // Menu pill is handed the ONE navigator that can actually leave: `goBack` on
   // the tab navigator would pop the tab, not this stack screen inside it.
+  //
+  // BACK FROM A PROGRAM LANDS WHERE YOU WERE (founder 2026-11-30). Opening a
+  // program blurs this screen, and blurring hands the dock back, which used to
+  // reset the half; coming back then always showed Browse. So the half is kept
+  // across the blur and restored on return, and the opening rule (which half a
+  // fresh visit starts on) stands down for a return. A new visit from Explore
+  // mounts a new screen, so it starts fresh.
+  const keptView = useRef<ProgramsView | null>(null);
   useFocusEffect(
     useCallback(() => {
-      enterDock(() => navigation.goBack());
+      const returning = keptView.current;
+      enterDock(() => navigation.goBack(), returning ?? undefined);
       openedOn.current = useProgramsDock.getState().view;
-      openingSettled.current = false;
-      return () => leaveDock();
+      openingSettled.current = returning !== null;
+      return () => {
+        keptView.current = useProgramsDock.getState().view;
+        leaveDock();
+      };
     }, [enterDock, leaveDock, navigation]),
   );
 

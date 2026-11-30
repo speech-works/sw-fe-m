@@ -33,3 +33,18 @@ describe("programs dock: the half it opens on", () => {
     expect(useProgramsDock.getState().view).toBe("browse");
   });
 });
+
+describe("programs dock: coming back from a program", () => {
+  beforeEach(() => useProgramsDock.setState({ active: false, view: "browse", allOwned: false, onMenu: null }));
+
+  it("returns to Browse when that is where they were, even if they own them all", () => {
+    useProgramsDock.getState().setAllOwned(true);
+    useProgramsDock.getState().enter(() => undefined, "browse");
+    expect(useProgramsDock.getState().view).toBe("browse");
+  });
+
+  it("returns to Yours when that is where they were", () => {
+    useProgramsDock.getState().enter(() => undefined, "yours");
+    expect(useProgramsDock.getState().view).toBe("yours");
+  });
+});

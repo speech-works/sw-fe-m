@@ -61,7 +61,12 @@ interface ProgramsDockState {
    */
   onMenu: (() => void) | null;
   /** On Programs focus. Lands on Browse (this is a shop), or on Yours when there is nothing left to buy. */
-  enter: (onMenu: () => void) => void;
+  /**
+   * `view`: the half to come back to, when the screen regains focus after a
+   * program page opened over it. Without it, a fresh arrival: Browse, or Yours
+   * when there is nothing left to buy.
+   */
+  enter: (onMenu: () => void, view?: ProgramsView) => void;
   /** On Programs blur. Releases the dock back to the global nav. */
   leave: () => void;
   setView: (view: ProgramsView) => void;
@@ -75,7 +80,7 @@ export const useProgramsDock = create<ProgramsDockState>((set) => ({
   ownedCount: 0,
   allOwned: false,
   onMenu: null,
-  enter: (onMenu) => set((s) => ({ active: true, view: s.allOwned ? "yours" : "browse", onMenu })),
+  enter: (onMenu, view) => set((s) => ({ active: true, view: view ?? (s.allOwned ? "yours" : "browse"), onMenu })),
   // `ownedCount` survives blur on purpose. It is a fact about the account, not
   // about this visit, and clearing it would flash a countless tab on the way
   // back in before the offers request answers a second time.
