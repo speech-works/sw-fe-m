@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text, palette, radius, spacing, useTheme, withAlpha } from "../../design-system";
 import type { PlanCardView, PlanKey } from "../../util/functions/paywallView";
 
@@ -27,6 +27,11 @@ export interface PlanOfferProps {
   onPickMonthly: () => void;
   onPickAnnual: () => void;
   priceKnown: boolean;
+  /**
+   * Prices are on their way from the store. The cards still draw at full size,
+   * with the price space left blank, so nothing moves when the prices arrive.
+   */
+  pricesLoading?: boolean;
   disabled: boolean;
   /** Restore and close, drawn on the orange layer. */
   header: React.ReactNode;
@@ -39,6 +44,8 @@ const SCENE = require("../../assets/membership/plan-scene.png");
 // The art is 390 x 273.
 const SCENE_RATIO = 390 / 273;
 const ORANGE = palette.orange[400];
+/** A no-break space: holds one line of text height without showing anything. */
+const BLANK = "\u00A0";
 const INK = palette.ink.canvas;
 
 export const PlanOffer: React.FC<PlanOfferProps> = ({
@@ -50,6 +57,7 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
   onPickMonthly,
   onPickAnnual,
   priceKnown,
+  pricesLoading = false,
   disabled,
   header,
   topInset,
@@ -79,8 +87,13 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
   ) => {
     const card = cards[key];
     const on = card.selected;
-    const off = disabled || !card.enabled;
-    const note = card.current ? "Current plan" : card.endFootnote ?? sub;
+    const off = disabled || !card.enabled || pricesLoading;
+    // While loading, keep the yearly sub-line and the SAVE badge room as blank
+    // space, so the card is already its final height.
+    const holdSpace = pricesLoading && key === "annual";
+    const note = card.current
+      ? "Current plan"
+      : card.endFootnote ?? sub ?? (holdSpace ? BLANK : null);
     return (
       <Pressable
         key={key}
@@ -91,12 +104,16 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
           { borderColor: withAlpha(onGround, 0.12), backgroundColor: withAlpha(onGround, 0.04) },
           on && { borderColor: ORANGE, backgroundColor: withAlpha(ORANGE, 0.1) },
           // Room for the SAVE badge on the top edge, so it never covers the price.
-          badge ? styles.rowWithBadge : null,
-          off && !on && { opacity: 0.6 },
+          badge || holdSpace ? styles.rowWithBadge : null,
+          off && !on && !pricesLoading && { opacity: 0.6 },
         ]}
         accessibilityRole="radio"
         accessibilityState={{ selected: on, disabled: off }}
-        accessibilityLabel={`${title}, ${price} ${per}${note ? `, ${note}` : ""}${badge ? `, ${badge}` : ""}`}
+        accessibilityLabel={
+          pricesLoading
+            ? `${title}, loading price`
+            : `${title}, ${price} ${per}${note ? `, ${note}` : ""}${badge ? `, ${badge}` : ""}`
+        }
       >
         <View
           style={[
@@ -116,14 +133,23 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
           ) : null}
         </View>
         <View style={styles.rowPrice}>
-          <Text variant="title" color={onGround} style={styles.price} maxFontSizeMultiplier={1.3}>
-            {price}
-          </Text>
+          <View style={pricesLoading ? styles.priceSlotLoading : undefined}>
+            <Text variant="title" color={onGround} style={styles.price} maxFontSizeMultiplier={1.3}>
+              {pricesLoading ? BLANK : price}
+            </Text>
+            {/* Drawn over the blank line, so the spinner never changes the
+                card's height. */}
+            {pricesLoading ? (
+              <View style={styles.priceSpinner} pointerEvents="none">
+                <ActivityIndicator size="small" color={muted} />
+              </View>
+            ) : null}
+          </View>
           <Text variant="bodySm" color={muted} maxFontSizeMultiplier={1.3}>
             {per}
           </Text>
         </View>
-        {badge ? (
+        {badge && !pricesLoading ? (
           <View style={[styles.badge, { backgroundColor: palette.lime.base }]}>
             <Text variant="label" color={palette.lime.on} allowFontScaling={false}>
               {badge}
@@ -180,7 +206,7 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
         </View>
       </ScrollView>
 
-      {priceKnown ? (
+      {priceKnown || pricesLoading ? (
         <View style={styles.plans} accessibilityRole="radiogroup">
           {row("monthly", "Monthly", monthlyLabel, "a month", null, null, onPickMonthly)}
           {row(
@@ -245,6 +271,13 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1 },
   rowPrice: { alignItems: "flex-end" },
   price: { fontWeight: "800" },
+  // Wide enough for the spinner; the blank line alone is a few pixels wide.
+  priceSlotLoading: { minWidth: 28 },
+  priceSpinner: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
   badge: {
     position: "absolute",
     top: -10,

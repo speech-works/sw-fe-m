@@ -89,6 +89,8 @@ export enum PAYMENT_PLAN_TYPE {
 
 /** Caption-sized legal links need help reaching a 44pt target. */
 const LEGAL_HIT_SLOP = { top: 10, bottom: 10, left: 8, right: 8 };
+/** How long the plan screen waits for the store's local price before it falls back to INR/USD. */
+const STORE_PRICE_WAIT_MS = 5000;
 
 
 const SubscribeScreenBody = () => {
@@ -140,6 +142,7 @@ const SubscribeScreenBody = () => {
   } | null>(null);
   const [recheckingElsewhere, setRecheckingElsewhere] = useState(false);
   const [membership, setMembership] = useState<MembershipOffer | null>(null);
+  const [offersSettled, setOffersSettled] = useState(false);
   // The server's emergency stop (offers.purchasesPaused). While true, no buy
   // or upgrade button and no store sheet. Manage and Restore keep working.
   const [purchasesPaused, setPurchasesPaused] = useState(false);
@@ -213,7 +216,10 @@ const SubscribeScreenBody = () => {
         setMembership(o.membership);
         setPurchasesPaused(offersPaused(o));
       })
-      .catch((e) => console.error("[Payments] Failed to load offers:", e));
+      .catch((e) => console.error("[Payments] Failed to load offers:", e))
+      .finally(() => {
+        if (!cancelled) setOffersSettled(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -221,18 +227,39 @@ const SubscribeScreenBody = () => {
 
   // Display strings, INR-first (matching the pack shop). Computed from the live
   // offer so the annual savings badge can never disagree with the prices shown.
-  const { prices: storePrices } = useStorePrices([
+  const { prices: storePrices, loading: storeLoading } = useStorePrices([
     membership?.productId,
     membership?.annualProductId,
   ]);
-  const monthly = membership
+  // Wait for the store's own price before showing any. Otherwise a buyer
+  // outside India saw the backend's ₹199 / ₹1,499 for half a second before
+  // their AED price arrived (UAE tester video, 11 Nov 2026). The INR/USD
+  // fallback still shows if the store has not answered after the wait.
+  //
+  // The wait starts when the store is ASKED (the offer's product ids are
+  // known), not when the screen opens: on a slow connection the offers alone
+  // can take longer than the wait, and the fallback flash would come back
+  // (release check, 30 Nov 2026). Keyed on the ids, so a changed offer waits
+  // afresh rather than inheriting an old "over".
+  const storeKey = membership
+    ? `${membership.productId}|${membership.annualProductId}`
+    : null;
+  const [storeWaitOverFor, setStoreWaitOverFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!storeKey) return;
+    const t = setTimeout(() => setStoreWaitOverFor(storeKey), STORE_PRICE_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [storeKey]);
+  const storeWaitOver = storeKey !== null && storeWaitOverFor === storeKey;
+  const pricesLoading = !offersSettled || (storeLoading && !storeWaitOver);
+  const monthly = membership && !pricesLoading
     ? resolvePriceDisplay({
       store: storePrices[membership.productId],
       inr: membership.priceInr,
       usd: membership.priceUsd,
     })
     : null;
-  const annual = membership
+  const annual = membership && !pricesLoading
     ? resolvePriceDisplay({
       store: storePrices[membership.annualProductId],
       // Annual has no "was" PRODUCT — its honest anchor is 12 × the monthly
@@ -289,6 +316,7 @@ const SubscribeScreenBody = () => {
     annualLabel,
     monthlyKnown,
     annualKnown,
+    pricesLoading,
     annualSavingsPct,
     endDateText: renewalDateText,
   });
@@ -578,6 +606,7 @@ const SubscribeScreenBody = () => {
             onPickMonthly={() => setPicked("monthly")}
             onPickAnnual={() => setPicked("annual")}
             priceKnown={monthlyKnown && annualKnown}
+            pricesLoading={pricesLoading}
             disabled={loading || storeCharged || purchasesPaused}
             dock={
               /* The SafeAreaView above deliberately omits the bottom edge, so
@@ -750,7 +779,7 @@ const SubscribeScreenBody = () => {
                       ? `Billed through your app store account. Renews automatically on ${renewalDateText} unless cancelled in store settings at least 24 hours before.`
                       : "Tap above to view, change, or cancel your active subscription in App Store settings."}
                   </DSText>
-                ) : view.disclosure === "plan" && priceKnown && !sellingPaused ? (
+                ) : view.disclosure === "plan" && (priceKnown || pricesLoading) && !sellingPaused ? (
                   <DSText
                     variant="caption"
                     color="tertiary"

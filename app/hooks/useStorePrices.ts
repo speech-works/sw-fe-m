@@ -85,7 +85,14 @@ export function useStorePrices(productIds: (string | null | undefined)[]): {
   const [prices, setPrices] = useState<Record<string, StorePrice>>(() =>
     cachedSubset(ids),
   );
-  const [loading, setLoading] = useState(() => ids.some((id) => !cache.has(id)));
+  // `loading` is DERIVED from the key the last lookup finished for, not set in
+  // the effect. A state flag only flips after the first render with new ids, so
+  // that render showed the backend's INR fallback to a UAE buyer before the AED
+  // store price arrived (UAE tester video, 11 Nov 2026).
+  const [doneKey, setDoneKey] = useState<string | null>(() =>
+    ids.every((id) => cache.has(id)) ? key : null,
+  );
+  const loading = doneKey !== key;
 
   useEffect(() => {
     const wanted = key ? key.split("|") : [];
@@ -93,12 +100,11 @@ export function useStorePrices(productIds: (string | null | undefined)[]): {
 
     if (missing.length === 0) {
       setPrices(cachedSubset(wanted));
-      setLoading(false);
+      setDoneKey(key);
       return;
     }
 
     let alive = true;
-    setLoading(true);
 
     const lookupKey = missing.join("|");
     let job = pending.get(lookupKey);
@@ -121,7 +127,7 @@ export function useStorePrices(productIds: (string | null | undefined)[]): {
       // Unmounted, or the caller asked for a different set while we were away.
       if (!alive) return;
       setPrices(cachedSubset(wanted));
-      setLoading(false);
+      setDoneKey(key);
     });
 
     return () => {

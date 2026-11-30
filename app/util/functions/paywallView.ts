@@ -106,6 +106,8 @@ export interface PaywallViewInput {
   annualLabel: string;
   monthlyKnown: boolean;
   annualKnown: boolean;
+  /** Prices are still on their way from the store. The button says so instead of "Pricing unavailable". */
+  pricesLoading?: boolean;
   /** The yearly saving the plan screen shows on its tag; 0 when unknown. */
   annualSavingsPct?: number;
   /** Their membership end date, formatted for display, or null. */
@@ -289,20 +291,24 @@ export function paywallView(input: PaywallViewInput): PaywallView {
       // No price here: the selected plan row right above shows it (K3).
       label: "Switch to yearly",
       a11y: "Switch to the yearly plan",
-      enabled: true,
+      // Held while the yearly price is still a spinner: nobody switches to a
+      // price they have not seen (release check, 30 Nov 2026).
+      enabled: !input.pricesLoading,
     };
   } else {
     const p = selectedPlan && enabled(selectedPlan) ? selectedPlan : null;
     cta = {
       kind: "buy",
       plan: p,
-      label: !p
-        ? "Start membership"
-        : !known(p)
-          ? "Pricing unavailable"
-          : "Start membership",
+      label: input.pricesLoading
+        ? "Loading prices"
+        : !p
+          ? "Start membership"
+          : !known(p)
+            ? "Pricing unavailable"
+            : "Start membership",
       a11y: "Start Speechworks membership",
-      enabled: !!p && known(p),
+      enabled: !input.pricesLoading && !!p && known(p),
     };
   }
 
