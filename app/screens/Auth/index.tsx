@@ -14,6 +14,7 @@ import { PRIVACY_POLICY_URL, SUPPORT_EMAIL, TERMS_OF_USE_URL } from "./constants
 import { copyToClipboard } from "../../util/functions/clipboard";
 
 import * as AuthSession from "expo-auth-session";
+import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 // Brand marks (google/apple) have no Fluent/registry glyph — scoped brand
@@ -195,8 +196,32 @@ const LoginScreen = () => {
         throw e;
       }
 
-      if (Platform.OS === "ios") {
-        // Both openBrowserAsync (SafariViewService crash: code 4099) and
+      if (Platform.OS === "ios" && Device.isDevice) {
+        // A REAL iPhone: Apple's own sign-in sheet (ASWebAuthenticationSession),
+        // shown over the app. The person never leaves Speechworks, and the sheet
+        // hands the speechworks://auth-callback URL straight back to us.
+        //
+        // App Review rejected 1.0.4 on 27 Nov 2026 (Guideline 4) because Google
+        // and Facebook sign-in opened the full Safari app. That came from the
+        // simulator workaround below, which shipped to real phones too.
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+        if (result.type === "success" && result.url) {
+          await consumeAuthUrl(result.url);
+          return;
+        }
+        // Closed without finishing. A late redirect is still taken by the
+        // listener, so wait a moment before unlocking the buttons.
+        const until = Date.now() + RETURN_GRACE_MS;
+        while (!authHandledRef.current && Date.now() < until) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        if (!authHandledRef.current) {
+          // "cancel" and "dismiss" are the person closing the sheet: a choice, not a failure.
+          if (result.type !== "cancel" && result.type !== "dismiss") showError(SIGN_IN_INTERRUPTED);
+          setLoadingProvider(null);
+        }
+      } else if (Platform.OS === "ios") {
+        // THE SIMULATOR ONLY. Both openBrowserAsync (SafariViewService crash: code 4099) and
         // openAuthSessionAsync (blank page) are broken in iOS Simulator on
         // macOS 26.3 beta. Linking.openURL opens the full native Safari app.
         // On real devices Safari opens, the user signs in, and Supabase
