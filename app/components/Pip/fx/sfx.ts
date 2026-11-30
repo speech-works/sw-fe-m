@@ -153,6 +153,28 @@ export const SFX_NAMES = Object.keys(SFX) as SfxName[];
 
 const cache: Partial<Record<SfxName, Audio.Sound>> = {};
 const loading: Partial<Record<SfxName, Promise<void>>> = {};
+
+/**
+ * A SOUND THAT HAS GONE QUIET IS LET GO (founder 2026-11-30, memory profile M2). On Android every loaded sound is its own
+ * ExoPlayer holding an audio decoder, about 6 MB each: the sand-timer loader's two sounds kept two decoders (13 MB) for the
+ * whole session after it had stopped. A sound now unloads once it has not played for IDLE_MS. A looping loader replays its
+ * sounds every few seconds, so they stay loaded while it is using them, and PipStage preloads a stage's sounds whenever a
+ * stage appears, so a sound that was let go is loaded again before it is next needed: no late start.
+ */
+export const SFX_IDLE_MS = 20_000;
+const idleTimers: Partial<Record<SfxName, ReturnType<typeof setTimeout>>> = {};
+function touch(n: SfxName) {
+  const t = idleTimers[n];
+  if (t) clearTimeout(t);
+  idleTimers[n] = setTimeout(() => { void release(n); }, SFX_IDLE_MS);
+}
+async function release(n: SfxName) {
+  delete idleTimers[n];
+  const s = cache[n];
+  if (!s) return;
+  delete cache[n];
+  try { await s.unloadAsync(); } catch (e: any) { sfxStatus.last = `unload ${n}: ${e?.message ?? e}`; }
+}
 /** The last thing that went wrong with a sound (shown in the FX lab; a failed sound never breaks a moment). */
 export const sfxStatus = { last: "", played: 0 };
 let modeSet = false;
@@ -180,7 +202,7 @@ export async function preloadSfx(names: SfxName[]) {
     let p = loading[n];
     if (!p) {
       p = loading[n] = (async () => {
-        try { const { sound } = await Audio.Sound.createAsync(source(n), { shouldPlay: false }); cache[n] = sound; } catch (e: any) { sfxStatus.last = `load ${n}: ${e?.message ?? e}`; /* a missing sound never breaks a moment */ }
+        try { const { sound } = await Audio.Sound.createAsync(source(n), { shouldPlay: false }); cache[n] = sound; touch(n); } catch (e: any) { sfxStatus.last = `load ${n}: ${e?.message ?? e}`; /* a missing sound never breaks a moment */ }
         finally { delete loading[n]; }
       })();
     }
@@ -201,6 +223,7 @@ export async function playSfx(name: string, volume = 0.8) {
     if (!cache[n]) await preloadSfx([n]);
     const s = cache[n]; if (!s) return;
     await s.setVolumeAsync(volume);
+    touch(n);
     await s.replayAsync();
     sfxStatus.played++;
   } catch (e: any) { sfxStatus.last = `play ${n}: ${e?.message ?? e}`; }
