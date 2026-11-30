@@ -25,6 +25,7 @@ import { notePress } from "../../util/diagnostics/deadTap";
 // — never the pill overflowing first and the dock catching up.
 // The dock morph (pill grow + capsule resize) rides the shared `gentle` spring.
 const DOCK_SPRING = spring.gentle;
+const WAITING = { one: "waiting", other: "waiting" };
 
 export interface TabDockItem {
   key: string;
@@ -55,6 +56,11 @@ export interface TabDockItem {
    * otherwise stack a second marker on the same icon.
    */
   count?: number;
+  /**
+   * What `count` counts, for the screen reader: "Yours, 10 programs". Without
+   * it the dock says "waiting", the word the Buddy tab was written with.
+   */
+  countNoun?: { one: string; other: string };
 }
 
 export interface TabDockProps {
@@ -181,6 +187,7 @@ export const TabDock: React.FC<TabDockProps> = ({
           badge={item.badge ?? 0}
           badgeDot={item.badgeDot ?? false}
           count={item.count ?? 0}
+          countNoun={item.countNoun ?? WAITING}
           inline={inline}
           labelAll={labelAll}
           reduceMotion={reduceMotion}
@@ -238,6 +245,7 @@ interface DockItemProps {
   badge: number;
   badgeDot: boolean;
   count: number;
+  countNoun: { one: string; other: string };
   inline: boolean;
   labelAll: boolean;
   reduceMotion: boolean;
@@ -254,6 +262,7 @@ const DockItem: React.FC<DockItemProps> = ({
   badge,
   badgeDot,
   count,
+  countNoun,
   inline,
   labelAll,
   reduceMotion,
@@ -270,6 +279,14 @@ const DockItem: React.FC<DockItemProps> = ({
   // Two glyphs at most, same rule the unread badge follows, because an 18pt
   // circle holds two and no more.
   const countText = count > 9 ? "9+" : String(count);
+  const badgeText = badge > 9 ? "9+" : String(badge);
+  // "9+" GETS A WIDER BADGE WITH A FIXED TEXT BOX (founder 2026-11-30). In the
+  // 18pt circle Android measured the bold "9+" a hair narrower than it drew it,
+  // and `numberOfLines` then cut it to "...": Yours showed "..." for 10 owned
+  // programs. Two glyphs now sit in a 28pt pill on a text box set wide enough
+  // for both, so the measurement can no longer decide to cut them.
+  const countWide = countText.length > 1;
+  const badgeWide = badgeText.length > 1;
   // The subject-count and the unread badge are two markers on one icon. Never
   // both: a number and a dot in the same corner reads as two facts when it is
   // one, and the subject-count is always the more specific of the two.
@@ -393,7 +410,7 @@ const DockItem: React.FC<DockItemProps> = ({
         accessibilityState={{ selected: isFocused }}
         accessibilityLabel={
           count > 0
-            ? `${label}, ${count} waiting`
+            ? `${label}, ${count} ${count === 1 ? countNoun.one : countNoun.other}`
             : badge > 0
               ? `${label}, ${badge} unread`
               : badgeDot
@@ -420,7 +437,7 @@ const DockItem: React.FC<DockItemProps> = ({
               // same animated ring as the unread badge below, because it is the
               // same object wearing a different colour. It used to be a plate
               // beside the label, which put a 36pt price on one digit.
-              <Animated.View style={[styles.badge, countPlateStyle, badgeBorderStyle]}>
+              <Animated.View style={[styles.badge, countWide && styles.badgeWide, countPlateStyle, badgeBorderStyle]}>
                 {/* `activeColor`, NOT `text.accent`. The badge inverts the
                     pill's own fill/on-fill pair — orange plate with dark digits
                     while resting, dark plate with orange digits once the fill
@@ -435,7 +452,7 @@ const DockItem: React.FC<DockItemProps> = ({
                     variant="caption"
                     color={activeColor}
                     numberOfLines={1}
-                    style={styles.badgeText}
+                    style={[styles.badgeText, countWide && styles.badgeTextWide]}
                   >
                     {countText}
                   </Text>
@@ -448,16 +465,16 @@ const DockItem: React.FC<DockItemProps> = ({
                     variant="caption"
                     color={activeContentColor}
                     numberOfLines={1}
-                    style={styles.badgeText}
+                    style={[styles.badgeText, countWide && styles.badgeTextWide]}
                   >
                     {countText}
                   </Text>
                 </Animated.View>
               </Animated.View>
             ) : showCorner && badge > 0 ? (
-              <Animated.View style={[styles.badge, { backgroundColor: colors.nav.badge }, badgeBorderStyle]}>
-                <Text variant="caption" color={colors.accentOn.danger} style={styles.badgeText} numberOfLines={1}>
-                  {badge > 9 ? "9+" : badge}
+              <Animated.View style={[styles.badge, badgeWide && styles.badgeWide, { backgroundColor: colors.nav.badge }, badgeBorderStyle]}>
+                <Text variant="caption" color={colors.accentOn.danger} style={[styles.badgeText, badgeWide && styles.badgeTextWide]} numberOfLines={1}>
+                  {badgeText}
                 </Text>
               </Animated.View>
             ) : showCorner && badgeDot ? (
@@ -652,6 +669,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 2,
     zIndex: 10,
+  },
+  // Two glyphs: a 28pt pill, no side padding, and a text box that fills it.
+  badgeWide: {
+    minWidth: 28,
+    paddingHorizontal: 0,
+  },
+  badgeTextWide: {
+    width: 24,
+    textAlign: "center",
   },
   badgeText: {
     fontFamily: fonts.extrabold,

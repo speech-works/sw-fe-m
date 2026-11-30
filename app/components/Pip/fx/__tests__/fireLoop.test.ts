@@ -2,6 +2,15 @@ import { fireLoop, whenReady } from "../fireLoop";
 
 /** Resolves on the next macrotask: by then every pending microtask has run. React draws only between tasks. */
 const nextTask = () => new Promise<void>(r => setImmediate(r));
+/**
+ * Waits until `ok()` holds, checking on a real timer, for up to 2 s. Tests wait for an outcome, not a fixed few ms: under
+ * a full parallel jest run a 5 ms timer can come back 50 ms late, and a fixed wait then failed now and then (2026-11-30).
+ */
+const waitFor = async (ok: () => boolean, maxMs = 2000) => {
+  const t0 = Date.now();
+  while (!ok() && Date.now() - t0 < maxMs) await new Promise(r => setTimeout(r, 5));
+  return ok();
+};
 
 describe("fireLoop: a looping loader never holds the JS thread", () => {
   it("the old loop spins on promises alone when fire() comes back at once (the freeze of 2026-11-30)", async () => {
@@ -20,9 +29,10 @@ describe("fireLoop: a looping loader never holds the JS thread", () => {
     const loop = fireLoop({ fire: () => { turns++; }, keepGoing: () => alive, retryMs: 5 });
     await nextTask();
     expect(turns).toBe(1);                            // one turn, then it handed the thread back
-    await new Promise(r => setTimeout(r, 40));
-    expect(turns).toBeGreaterThan(1);                 // it keeps looping on real time
-    expect(turns).toBeLessThan(12);
+    const t0 = Date.now();
+    expect(await waitFor(() => turns >= 3)).toBe(true); // it keeps looping on real time
+    // and every turn after the first waited retryMs: never more turns than the time allows
+    expect(turns - 1).toBeLessThanOrEqual(Math.ceil((Date.now() - t0) / 5) + 1);
     alive = false;
     await loop;
   });
@@ -32,8 +42,7 @@ describe("fireLoop: a looping loader never holds the JS thread", () => {
     const stage = { fire: async () => { if (!drawn) return; played++; await new Promise(r => setTimeout(r, 20)); } };
     setTimeout(() => { drawn = true; }, 10);         // React draws the effect a little after it was set
     const loop = fireLoop({ fire: () => stage.fire(), keepGoing: () => alive, retryMs: 5 });
-    await new Promise(r => setTimeout(r, 120));
-    expect(played).toBeGreaterThanOrEqual(3);
+    expect(await waitFor(() => played >= 3)).toBe(true);
     alive = false;
     await loop;
   });
@@ -42,7 +51,7 @@ describe("fireLoop: a looping loader never holds the JS thread", () => {
     const t0 = Date.now();
     const n = await fireLoop({ fire: () => undefined, keepGoing: () => true, maxTurns: 1, retryMs: 1000 });
     expect(n).toBe(1);
-    expect(Date.now() - t0).toBeLessThan(100);
+    expect(Date.now() - t0).toBeLessThan(500);       // far under the 1000 ms wait it would have taken
   });
 
   it("stops when the screen goes away, even mid-wait", async () => {
@@ -89,7 +98,7 @@ describe("whenReady: the stage never answers 'nothing' at once", () => {
     await nextTask();
     expect(got).toBeUndefined();                      // nothing yet, and it did not answer at once
     fx = "drawn";
-    await new Promise(r => setTimeout(r, 30));
+    expect(await waitFor(() => got !== undefined)).toBe(true);
     expect(got).toBe("drawn");
   });
   it("gives up after maxMs, on a timer, never at once", async () => {
@@ -98,7 +107,7 @@ describe("whenReady: the stage never answers 'nothing' at once", () => {
     whenReady(() => null, v => { got = v; }, { stepMs: 5, maxMs: 40 });
     await nextTask();
     expect(got).toBeUndefined();
-    await new Promise(r => setTimeout(r, 80));
+    expect(await waitFor(() => got !== undefined)).toBe(true);
     expect(got).toBeNull();
     expect(Date.now() - t0).toBeGreaterThanOrEqual(40);
   });
