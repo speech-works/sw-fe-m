@@ -208,14 +208,36 @@ const ProgramsScreen = () => {
   const enterDock = useProgramsDock((s) => s.enter);
   const leaveDock = useProgramsDock((s) => s.leave);
   const setOwnedCount = useProgramsDock((s) => s.setOwnedCount);
+  const setAllOwned = useProgramsDock((s) => s.setAllOwned);
+  // The half this visit opened on, and whether the fresh offers have had their
+  // one say about it yet (see the effect after `items`).
+  const openedOn = useRef<ProgramsView>("browse");
+  const openingSettled = useRef(false);
+  // Set just before the opening rule moves the view, so the pager jumps to that
+  // half instead of sliding there: only a tap or a swipe should look like one.
+  const jumpToView = useRef(false);
 
   // The dock is the shop's for exactly as long as the shop is on screen. The
   // Menu pill is handed the ONE navigator that can actually leave: `goBack` on
   // the tab navigator would pop the tab, not this stack screen inside it.
+  //
+  // BACK FROM A PROGRAM LANDS WHERE YOU WERE (founder 2026-11-30). Opening a
+  // program blurs this screen, and blurring hands the dock back, which used to
+  // reset the half; coming back then always showed Browse. So the half is kept
+  // across the blur and restored on return, and the opening rule (which half a
+  // fresh visit starts on) stands down for a return. A new visit from Explore
+  // mounts a new screen, so it starts fresh.
+  const keptView = useRef<ProgramsView | null>(null);
   useFocusEffect(
     useCallback(() => {
-      enterDock(() => navigation.goBack());
-      return () => leaveDock();
+      const returning = keptView.current;
+      enterDock(() => navigation.goBack(), returning ?? undefined);
+      openedOn.current = useProgramsDock.getState().view;
+      openingSettled.current = returning !== null;
+      return () => {
+        keptView.current = useProgramsDock.getState().view;
+        leaveDock();
+      };
     }, [enterDock, leaveDock, navigation]),
   );
 
@@ -1192,6 +1214,32 @@ const ProgramsScreen = () => {
     setOwnedCount(ownedItems.length);
   }, [ownedItems.length, setOwnedCount]);
 
+  /**
+   * WHICH HALF TO OPEN ON (founder 2026-11-30).
+   *
+   * Browse whenever even one program is left to buy, the hero included: the
+   * shop is there to sell, and one unsold program is a reason to show it.
+   * Yours only when they own every one, because Browse would then open on
+   * "You have them all" and nothing else.
+   *
+   * Once per visit, when that visit's offers arrive, and only if they have not
+   * switched halves themselves in the meantime. The store keeps the answer, so
+   * the next visit already opens on the right half (enter).
+   */
+  useEffect(() => {
+    if (!offers) return;
+    const everyOneOwned = items.length > 0 && items.every((i) => i.owned);
+    setAllOwned(everyOneOwned);
+    if (openingSettled.current) return;
+    openingSettled.current = true;
+    const want: ProgramsView = everyOneOwned ? "yours" : "browse";
+    if (useProgramsDock.getState().view === openedOn.current && want !== openedOn.current) {
+      jumpToView.current = true;
+      setView(want);
+    }
+    // `items` is derived from `offers`; this runs once per fresh answer.
+  }, [offers]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Gated on the branch that actually renders the shelf, NOT on the fetch
   // resolving — loading, failed and empty all resolve too, and none of them is
   // somebody looking at programs.
@@ -1246,13 +1294,20 @@ const ProgramsScreen = () => {
   // `Page`, which owns the screen gutter. Seeded from the window so the very
   // first frame is right, then corrected from the real layout.
   const [pageW, setPageW] = useState(windowW);
+  const [pagerMeasured, setPagerMeasured] = useState(false);
   const onPagerLayout = useCallback((e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
     setPageW((prev) => (Math.abs(prev - w) < 1 ? prev : w));
+    setPagerMeasured(true);
   }, []);
 
   const index = view === "yours" ? 1 : 0;
-  const x = useSharedValue(0);
+  // Starts on the half it opens on. It used to start at Browse and spring to
+  // Yours, so every visit that opened on Yours slid across the whole shop
+  // first (seen on a Galaxy S22, 2026-11-30).
+  const x = useSharedValue(-index * windowW);
+  // Until the column has been measured, the row is PLACED, not animated.
+  const placed = useRef(false);
   const startX = useSharedValue(0);
 
   /**
@@ -1279,15 +1334,17 @@ const ProgramsScreen = () => {
   // remeasured, which is what keeps a rotation from leaving it between pages.
   useEffect(() => {
     const target = -index * pageW;
-    if (reduced) {
+    if (reduced || !placed.current || jumpToView.current) {
       x.value = target;
+      jumpToView.current = false;
+      if (pagerMeasured) placed.current = true;
       return;
     }
     if (x.value !== target) setBlurring(true);
     x.value = withSpring(target, spring.gentle, (finished) => {
       if (finished) runOnJS(setBlurring)(false);
     });
-  }, [index, pageW, reduced, x]);
+  }, [index, pageW, reduced, x, pagerMeasured]);
 
   const commitView = useCallback(
     (next: ProgramsView) => {

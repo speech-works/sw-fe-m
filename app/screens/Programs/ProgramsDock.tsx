@@ -46,7 +46,13 @@ const ProgramsDock: React.FC = () => {
     // `count`, not `badge`. The number of programs somebody owns is the SUBJECT
     // of the tab, not an unread notification about it, and red would read as
     // something being wrong with a shelf of things they bought.
-    { key: "yours", label: "Yours", icon: icons.journey, count: ownedCount },
+    {
+      key: "yours",
+      label: "Yours",
+      icon: icons.journey,
+      count: ownedCount,
+      countNoun: { one: "program", other: "programs" },
+    },
   ];
 
   return (

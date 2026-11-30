@@ -18,6 +18,7 @@ import type { FxEffect } from "./types";
 import { fitFx } from "./fitFx";
 import { useFxFront } from "./FxPortal";
 import type { FxSpot } from "./fitFx";
+import { whenReady } from "./fireLoop";
 
 export interface PipStageHandle {
   /** Pip himself (play, face, body, perform). */
@@ -95,15 +96,24 @@ export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipSt
     if (t > endMs.value) { run.value = 0; clock.value = hold.value ? endMs.value : -1; t0.value = -1; } else clock.value = t;
   }, false);
   useEffect(() => { if (effect && sound) preloadSfx((effect.sounds ?? []).map(s => s.name as SfxName)); }, [effect, sound]);
+  // fire() reads the stage as it is NOW (this ref), not as it was when fire() was made: a screen sets the effect and fires
+  // a moment later, and the handle it holds may still be the one from before that effect was drawn. With no effect yet it
+  // waits for one on a real timer (whenReady) and never resolves at once, so a loop of fire()s can never spin (fireLoop.ts).
+  const now = useRef({ effect, sound, reduced, holdLast }); now.current = { effect, sound, reduced, holdLast };
+  const waiting = useRef<() => void>(() => {});
+  useEffect(() => () => waiting.current(), []);
   const fire = useCallback(() => new Promise<void>(res => {
-    timers.current.forEach(clearTimeout); timers.current = [];
-    if (!effect) { res(); return; }
-    measure();
-    if (sound) for (const s of effect.sounds ?? []) timers.current.push(setTimeout(() => playSfx(s.name, s.volume ?? 0.8), s.at));
-    if (effect.pip && pipRef.current) pipRef.current.perform(effect.pip);
-    if (!reduced) { endMs.value = effect.ms; t0.value = -1; clock.value = 0; run.value = 1; frame.setActive(true); }
-    timers.current.push(setTimeout(() => { run.value = 0; clock.value = holdLast ? effect.ms : -1; frame.setActive(false); res(); }, effect.ms + 50));
-  }), [effect, sound, reduced, frame, clock, t0, endMs, run, measure, holdLast]);
+    timers.current.forEach(clearTimeout); timers.current = []; waiting.current();
+    waiting.current = whenReady(() => now.current.effect, fx => {
+      if (!fx) { res(); return; }                                      // still nothing to play after the wait
+      const { sound, reduced, holdLast } = now.current;
+      measure();
+      if (sound) for (const s of fx.sounds ?? []) timers.current.push(setTimeout(() => playSfx(s.name, s.volume ?? 0.8), s.at));
+      if (fx.pip && pipRef.current) pipRef.current.perform(fx.pip);
+      if (!reduced) { endMs.value = fx.ms; t0.value = -1; clock.value = 0; run.value = 1; frame.setActive(true); }
+      timers.current.push(setTimeout(() => { run.value = 0; clock.value = holdLast ? fx.ms : -1; frame.setActive(false); res(); }, fx.ms + 50));
+    });
+  }), [frame, clock, t0, endMs, run, measure]);
   useImperativeHandle(ref, () => ({ get pip() { return pipRef.current; }, fire }), [fire]);
   const noShift = useSharedValue(0), shift = figureY ?? noShift;
   const figSt = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));

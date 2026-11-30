@@ -44,30 +44,48 @@ interface ProgramsDockState {
    */
   ownedCount: number;
   /**
+   * They own every program in the catalogue. Decides which half the shop opens
+   * on: Browse while even ONE program is left to buy (founder 2026-11-30: the
+   * shop is there to upsell), Yours once there is nothing left to sell, so the
+   * page does not open on "You have them all".
+   *
+   * Survives blur like `ownedCount`, so the next visit opens on the right half
+   * before the offers request answers.
+   */
+  allOwned: boolean;
+  /**
    * What the Menu pill does. Owned by the screen, not the dock: the dock has
    * the tab navigator's `navigation`, and `goBack()` on that pops the TAB, not
    * the stack screen sitting inside it. The screen is the only thing holding a
    * navigator that can actually leave the shop.
    */
   onMenu: (() => void) | null;
-  /** On Programs focus. Always lands on Browse: this is a shop. */
-  enter: (onMenu: () => void) => void;
+  /** On Programs focus. Lands on Browse (this is a shop), or on Yours when there is nothing left to buy. */
+  /**
+   * `view`: the half to come back to, when the screen regains focus after a
+   * program page opened over it. Without it, a fresh arrival: Browse, or Yours
+   * when there is nothing left to buy.
+   */
+  enter: (onMenu: () => void, view?: ProgramsView) => void;
   /** On Programs blur. Releases the dock back to the global nav. */
   leave: () => void;
   setView: (view: ProgramsView) => void;
   setOwnedCount: (n: number) => void;
+  setAllOwned: (allOwned: boolean) => void;
 }
 
 export const useProgramsDock = create<ProgramsDockState>((set) => ({
   active: false,
   view: "browse",
   ownedCount: 0,
+  allOwned: false,
   onMenu: null,
-  enter: (onMenu) => set({ active: true, view: "browse", onMenu }),
+  enter: (onMenu, view) => set((s) => ({ active: true, view: view ?? (s.allOwned ? "yours" : "browse"), onMenu })),
   // `ownedCount` survives blur on purpose. It is a fact about the account, not
   // about this visit, and clearing it would flash a countless tab on the way
   // back in before the offers request answers a second time.
   leave: () => set({ active: false, view: "browse", onMenu: null }),
   setView: (view) => set({ view }),
   setOwnedCount: (ownedCount) => set({ ownedCount }),
+  setAllOwned: (allOwned) => set({ allOwned }),
 }));

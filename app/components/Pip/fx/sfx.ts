@@ -152,6 +152,7 @@ export type SfxName = keyof typeof SFX;
 export const SFX_NAMES = Object.keys(SFX) as SfxName[];
 
 const cache: Partial<Record<SfxName, Audio.Sound>> = {};
+const loading: Partial<Record<SfxName, Promise<void>>> = {};
 /** The last thing that went wrong with a sound (shown in the FX lab; a failed sound never breaks a moment). */
 export const sfxStatus = { last: "", played: 0 };
 let modeSet = false;
@@ -172,9 +173,18 @@ function source(n: SfxName): any {
 /** Load some sounds ahead of time (a screen that will celebrate calls this when it opens). */
 export async function preloadSfx(names: SfxName[]) {
   if (!modeSet) { modeSet = true; try { await Audio.setAudioModeAsync({ playsInSilentModeIOS: false, staysActiveInBackground: false }); } catch (e: any) { sfxStatus.last = `mode: ${e?.message ?? e}`; } }
-  await Promise.all(names.map(async n => {
-    if (cache[n]) return;
-    try { const { sound } = await Audio.Sound.createAsync(source(n), { shouldPlay: false }); cache[n] = sound; } catch (e: any) { sfxStatus.last = `load ${n}: ${e?.message ?? e}`; /* a missing sound never breaks a moment */ }
+  // one load per sound: two loaders that open together share it (each used to make its own player, and the one the cache
+  // dropped was never unloaded)
+  await Promise.all(names.map(n => {
+    if (cache[n]) return undefined;
+    let p = loading[n];
+    if (!p) {
+      p = loading[n] = (async () => {
+        try { const { sound } = await Audio.Sound.createAsync(source(n), { shouldPlay: false }); cache[n] = sound; } catch (e: any) { sfxStatus.last = `load ${n}: ${e?.message ?? e}`; /* a missing sound never breaks a moment */ }
+        finally { delete loading[n]; }
+      })();
+    }
+    return p;
   }));
 }
 
