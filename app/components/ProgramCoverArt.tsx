@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from "react";
 import {
   Image,
+  Platform,
   StyleSheet,
   View,
   type DimensionValue,
@@ -50,6 +51,48 @@ export const COVER_ASPECT = 3 / 4;
 
 /** The dark the shadows are cast in. */
 const ART_SHADE = palette.ink.sunken;
+
+/**
+ * ===========================================================================
+ * ON ANDROID THE COVER'S SHADOW IS A PICTURE, NOT A LIVE BLUR (founder 2026-11-30, memory profile M1)
+ * ---------------------------------------------------------------------------
+ * Android draws a `boxShadow` with a live blur, and a live blur needs an offscreen layer. While covers slide (back from a
+ * program, Browse to Yours) every frame needed a layer of a new size: 485 layers, 115 MB, after a few visits to Your
+ * programs on a Galaxy S22, against 1 layer with the shadow off. The same shadow drawn from a pre-blurred picture costs no
+ * layer and looks the same. iOS keeps the live shadow.
+ *
+ * The pictures are made by scripts/shadows/make_cover_shadows.py, one per cover size in the app: the CSS shadow of that
+ * rounded rect, padded by `margin` on every side, without its y offset (placed here). A cover of another width takes the
+ * nearest picture of its kind, stretched to fit. A new cover size: add it to the script and to this table.
+ * ===========================================================================
+ */
+const SHADOW_SPEC = {
+  soft: { y: 6, blur: 16, alpha: 0.35, elevation: 4, margin: 24 },
+  lifted: { y: 24, blur: 60, alpha: 0.55, elevation: 12, margin: 90 },
+} as const;
+type ShadowKind = keyof typeof SHADOW_SPEC;
+const COVER_SHADOWS: Record<ShadowKind, [number, number][]> = {
+  soft: [
+    [56, require("../assets/shadows/cover-soft-56.png")],
+    [64, require("../assets/shadows/cover-soft-64.png")],
+    [84, require("../assets/shadows/cover-soft-84.png")],
+    [129, require("../assets/shadows/cover-soft-129.png")],
+    [144, require("../assets/shadows/cover-soft-144.png")],
+    [148, require("../assets/shadows/cover-soft-148.png")],
+    [180, require("../assets/shadows/cover-soft-180.png")],
+  ],
+  lifted: [
+    [184, require("../assets/shadows/cover-lifted-184.png")],
+    [220, require("../assets/shadows/cover-lifted-220.png")],
+  ],
+};
+/** The picture made for the width nearest this one. Exported for its test. */
+export function coverShadowSource(kind: ShadowKind, width: number): number {
+  let best = COVER_SHADOWS[kind][0];
+  for (const e of COVER_SHADOWS[kind]) if (Math.abs(e[0] - width) < Math.abs(best[0] - width)) best = e;
+  return best[1];
+}
+const PICTURE_SHADOW = Platform.OS === "android";
 
 /** The title cuts, one per surface, all Inter ExtraBold. */
 export const coverTitle = StyleSheet.create({
@@ -165,9 +208,7 @@ export const CoverBook: React.FC<CoverBookProps> = ({
     <View
       style={[
         { width, height, borderRadius: radius },
-        shadow === "lifted"
-          ? castShadow(ART_SHADE, { y: 24, blur: 60, alpha: 0.55, elevation: 12 })
-          : castShadow(ART_SHADE, { y: 6, blur: 16, alpha: 0.35, elevation: 4 }),
+        PICTURE_SHADOW ? null : castShadow(ART_SHADE, SHADOW_SPEC[shadow]),
         style,
       ]}
       accessible={!!label}
@@ -176,6 +217,22 @@ export const CoverBook: React.FC<CoverBookProps> = ({
       importantForAccessibility={label ? "yes" : "no-hide-descendants"}
       accessibilityElementsHidden={!label}
     >
+      {PICTURE_SHADOW ? (
+        <Image
+          source={coverShadowSource(shadow, width)}
+          resizeMode="stretch"
+          fadeDuration={0}
+          style={{
+            position: "absolute",
+            left: -SHADOW_SPEC[shadow].margin,
+            top: SHADOW_SPEC[shadow].y - SHADOW_SPEC[shadow].margin,
+            width: width + 2 * SHADOW_SPEC[shadow].margin,
+            height: height + 2 * SHADOW_SPEC[shadow].margin,
+          }}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+      ) : null}
       <Image
         source={cover.source}
         resizeMode="cover"
