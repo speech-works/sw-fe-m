@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 import { easing, useMotion, useTheme } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Animated Cognitive category icon.
@@ -56,12 +57,13 @@ export const AnimatedCognitiveIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
 
   // 0 → 1: continuous rotation for hypnotic eyes
   const spin = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       cancelAnimation(spin);
       spin.value = 0;
       return;
@@ -77,7 +79,7 @@ export const AnimatedCognitiveIcon: React.FC<{
     return () => {
       cancelAnimation(spin);
     };
-  }, [reduced, spin]);
+  }, [reduced, onScreen, spin]);
 
   const leftEyeStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${-spin.value * 360}deg` }],

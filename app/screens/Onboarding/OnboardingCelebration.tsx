@@ -28,6 +28,7 @@ import {
   space,
   radius,
 } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * The onboarding-completion celebration — a rare, first-time moment, so it
@@ -103,8 +104,9 @@ const Sparkle: React.FC<{
   color: string;
 }> = ({ index, reduced, x, y, size, color }) => {
   const t = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(t); return; }
     t.value = withDelay(
       300 + index * 160,
       withRepeat(
@@ -117,7 +119,7 @@ const Sparkle: React.FC<{
       ),
     );
     return () => cancelAnimation(t);
-  }, [reduced, index, t]);
+  }, [reduced, onScreen, index, t]);
 
   const style = useAnimatedStyle(() => {
     // Identity transform, not omission — see the note on Sunburst's style.
@@ -150,6 +152,7 @@ const Hero: React.FC<{ reduced: boolean; seq: SharedValue<number> }> = ({
   // Tap-to-bounce — the "interactive" bit. A quick squash toward the finger,
   // then a bouncy settle. Additive to the ambient scale so it never fights it.
   const tap = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   const onPoke = () => {
     if (reduced) return;
@@ -166,8 +169,12 @@ const Hero: React.FC<{ reduced: boolean; seq: SharedValue<number> }> = ({
       return;
     }
     pop.value = withDelay(delay, withSpring(1, spring.bouncy));
+  }, [reduced, pop]);
+  // The float is endless: only while the screen can be seen (the entrance above never replays).
+  useEffect(() => {
+    if (reduced || !onScreen) { cancelAnimation(floatV); return; }
     floatV.value = withDelay(
-      delay + 320,
+      200 + 320,
       withRepeat(
         withTiming(1, { duration: 3000, easing: easing.loop }),
         -1,
@@ -175,7 +182,7 @@ const Hero: React.FC<{ reduced: boolean; seq: SharedValue<number> }> = ({
       ),
     );
     return () => cancelAnimation(floatV);
-  }, [reduced, pop, floatV]);
+  }, [reduced, onScreen, floatV]);
 
   const style = useAnimatedStyle(() => {
     // Identity transform, not omission — see the note on Sunburst's style.
@@ -391,9 +398,10 @@ const CheerBubble: React.FC<{ reduced: boolean; seq: SharedValue<number> }> = ({
 }) => {
   const { colors } = useTheme();
   const wiggle = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(wiggle); return; }
     wiggle.value = withDelay(
       SEQ_MS * BUB_IN[1] + 300,
       withRepeat(
@@ -406,7 +414,7 @@ const CheerBubble: React.FC<{ reduced: boolean; seq: SharedValue<number> }> = ({
       ),
     );
     return () => cancelAnimation(wiggle);
-  }, [reduced, wiggle]);
+  }, [reduced, onScreen, wiggle]);
 
   const style = useAnimatedStyle(() => {
     // Identity transform, not omission — see the note on Sunburst's style.

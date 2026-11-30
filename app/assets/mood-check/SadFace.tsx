@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { useOnScreen } from "../../design-system/useOnScreen";
 import { View } from "react-native";
 import Animated, {
   Easing,
@@ -37,9 +38,12 @@ const SadFace = ({
   size = 48,
   width,
   height,
-  shouldAnimate = false,
+  shouldAnimate: shouldAnimateProp = false,
   ...props
 }: SvgIconProps) => {
+  // Endless loops only while the face can be seen (its screen in front, the app in front).
+  const onScreen = useOnScreen();
+  const shouldAnimate = shouldAnimateProp && onScreen;
   const activeWidth = width || size;
   const activeHeight = height || size;
   const tear = useSharedValue(0);

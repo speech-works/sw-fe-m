@@ -24,6 +24,7 @@ import {
   useMotion,
   useTheme,
 } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * ============================================================================
@@ -68,6 +69,7 @@ const RingingScreen: React.FC<Props> = ({
   const { colors } = useTheme();
   const styles = useStyles();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   // Two rings expanding out of the avatar on the ring cadence — the visual
   // stands in for a sound we deliberately do not play, since the only call
@@ -76,7 +78,7 @@ const RingingScreen: React.FC<Props> = ({
   const pulse = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(pulse); return; }
     pulse.value = withRepeat(
       withSequence(
         withTiming(1, { duration: 1400, easing: REasing.out(REasing.quad) }),
@@ -87,7 +89,7 @@ const RingingScreen: React.FC<Props> = ({
       false,
     );
     return () => cancelAnimation(pulse);
-  }, [reduced, pulse]);
+  }, [reduced, onScreen, pulse]);
 
   // The buzz. Two taps close together, then a gap — the cadence carries the
   // "incoming" meaning even for somebody looking away from the screen.

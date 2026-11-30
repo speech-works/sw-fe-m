@@ -11,6 +11,7 @@ import Animated, {
 import { radius } from "../primitives/scale";
 import { easing } from "../motion";
 import { useTheme } from "../useTheme";
+import { useOnScreen } from "../useOnScreen";
 
 /** Pulse-ring breathing period (ms) — an ambient loop, deliberately slower than UI motion. */
 const PULSE_PERIOD = 1100;
@@ -30,14 +31,15 @@ export const PulseDot: React.FC<PulseDotProps> = ({ color, size = 8 }) => {
   const { colors } = useTheme();
   const c = color ?? colors.action.primary;
   const reduceMotion = useReducedMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const s = useSharedValue(1);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !onScreen) { cancelAnimation(s); return; }
     // Ambient breathing loop (intentionally slow, separate from UI motion).
     s.value = withRepeat(withTiming(2, { duration: PULSE_PERIOD, easing: easing.loop }), -1, false);
     return () => cancelAnimation(s);
-  }, [reduceMotion, s]);
+  }, [reduceMotion, onScreen, s]);
 
   const ring = useAnimatedStyle(() => ({
     transform: [{ scale: s.value }],

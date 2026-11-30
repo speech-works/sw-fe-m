@@ -63,6 +63,7 @@ import { evaluateCallGate, useCallGate } from "../util/functions/useCallGate";
 import { CALL_GATE_COPY } from "../util/functions/callGate";
 import { useRegisterNativeModal } from "../stores/nativeModal";
 import { useCallHintsStore } from "../stores/callHints";
+import { useOnScreen } from "../design-system/useOnScreen";
 
 type CallExitPayload = {
   reason: string | null;
@@ -603,6 +604,7 @@ const CallingWidget: React.FC<Props> = ({
   );
   const takeYourTimePulse = useRef(new Animated.Value(1)).current;
   const [reduceMotion, setReduceMotion] = useState(false);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   // --- ⬆️ END take-your-time state ⬆️ ---
 
   // Register each native <Modal> this widget can present so app-level exclusive
@@ -3042,7 +3044,7 @@ const CallingWidget: React.FC<Props> = ({
     // Pre-call only — mid-call the slot holds a different control entirely,
     // and a call in progress is the worst possible time to be drawing the eye
     // to a button that cannot be pressed.
-    const shouldPulse = !takeYourTimeTried && !isCalling && !reduceMotion;
+    const shouldPulse = !takeYourTimeTried && !isCalling && !reduceMotion && onScreen;
     if (!shouldPulse) {
       takeYourTimePulse.stopAnimation();
       takeYourTimePulse.setValue(1);
@@ -3070,7 +3072,7 @@ const CallingWidget: React.FC<Props> = ({
       pulse.stop();
       takeYourTimePulse.setValue(1);
     };
-  }, [takeYourTimeTried, isCalling, reduceMotion, takeYourTimePulse]);
+  }, [takeYourTimeTried, isCalling, reduceMotion, onScreen, takeYourTimePulse]);
 
   // "I'm done" — the explicit hand-over the backend needs in take-your-time
   // mode, where silence never ends a turn on its own (PhoneCallConfig /
@@ -3223,7 +3225,7 @@ const CallingWidget: React.FC<Props> = ({
     const r2 = createRipple(ripple2, 1000);
     const r3 = createRipple(ripple3, 2000);
 
-    if (shouldShowRipple) {
+    if (shouldShowRipple && onScreen) {
       r1.start();
       r2.start();
       r3.start();
@@ -3240,10 +3242,10 @@ const CallingWidget: React.FC<Props> = ({
       r2.stop();
       r3.stop();
     };
-  }, [ripple1, ripple2, ripple3, shouldShowRipple]);
+  }, [ripple1, ripple2, ripple3, shouldShowRipple, onScreen]);
 
   useEffect(() => {
-    if (!showNotificationDot) {
+    if (!showNotificationDot || !onScreen) {
       suggestionBadgePulse.stopAnimation();
       suggestionBadgePulse.setValue(0);
       return;
@@ -3270,7 +3272,7 @@ const CallingWidget: React.FC<Props> = ({
     return () => {
       pulse.stop();
     };
-  }, [showNotificationDot, suggestionBadgePulse]);
+  }, [showNotificationDot, onScreen, suggestionBadgePulse]);
 
   // --- ⬇️ ADDED: Call Button Expansion & Slide Up Animation ⬇️ ---
   const callBtnScale = useRef(new Animated.Value(1)).current;

@@ -439,8 +439,8 @@ export const IdentityBlock: React.FC = () => {
                   trackColor={colors.surface.track}
                 >
                   {/* The ring's inside IS the avatar's frame (founder 2026-11-27): no blob; the circle cuts
-                      the figure and the body runs on past it, so its bottom never shows. Live: blink, glance, breath. */}
-                  <UserAvatar manifest={user?.avatarManifest} size={SOLO_RING.size - 2 * SOLO_RING.stroke} shape="ring" animate />
+                      the figure and the body runs on past it, so its bottom never shows. A still (2026-11-30): no idle here. */}
+                  <UserAvatar manifest={user?.avatarManifest} size={SOLO_RING.size - 2 * SOLO_RING.stroke} shape="ring" />
                 </ProgressRing>
               </PressableScale>
             </View>

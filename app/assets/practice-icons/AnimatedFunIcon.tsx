@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedProps,
   useSharedValue,
   withDelay,
@@ -19,6 +20,7 @@ import {
   G,
 } from "react-native-svg";
 import { useTheme, easing, useMotion } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Animated variant of the Fun category icon.
@@ -69,11 +71,12 @@ export const AnimatedFunIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
 
   const shine = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(shine); return; }
 
     shine.value = withRepeat(
       withSequence(
@@ -83,7 +86,8 @@ export const AnimatedFunIcon: React.FC<{
       -1,
       false,
     );
-  }, [reduced, shine]);
+    return () => cancelAnimation(shine);
+  }, [reduced, onScreen, shine]);
 
   // Animate the y position of two Rects that serve as the glare bars.
   // Red lens spans roughly y 19.3 → 27.  Blue lens same y range.

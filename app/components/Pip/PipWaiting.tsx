@@ -21,6 +21,7 @@ import { Text, spacing } from "../../design-system";
 // Straight from motion, as PressableScale does: screens' tests mock the barrel without the motion tokens.
 import { duration, easing } from "../../design-system/motion";
 import { PROPS_H, PropsOnly } from "./PipMomentSpot";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * False while the page holding this loader is not the one on screen: the off-screen half of a pager (Buddy's Waiting and
@@ -50,7 +51,10 @@ export const PipWaiting: React.FC<PipWaitingProps> = ({ kind, which = "goldfish"
   const { width } = useWindowDimensions();
   const size = Math.round(Math.min(width * 0.34, 170));
   const loading = kind === "loading";
-  const visible = useContext(PipWaitingVisible);
+  // Off its page (a pager's hidden half) or off the screen in front (a tab behind, a screen under the top one): the
+  // loader is not mounted, and fades in again when it comes back.
+  const onScreen = useOnScreen();
+  const visible = useContext(PipWaitingVisible) && onScreen;
   // A shared value, not an `entering` animation: PipWaiting also shows inside sheets, which are native Modals, and
   // layout animations there are unreliable on Android.
   const shown = useSharedValue(0);

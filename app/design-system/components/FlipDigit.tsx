@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import Animated, {
+  cancelAnimation,
   useAnimatedProps,
   useReducedMotion,
   useSharedValue,
@@ -10,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path, Text as SvgText } from "react-native-svg";
 import { easing } from "../motion";
+import { useOnScreen } from "../useOnScreen";
 
 export interface FlipDigitProps {
   /** The number on the front face. */
@@ -159,9 +161,10 @@ export const FlipDigit: React.FC<FlipDigitProps> = ({
   const reduceMotion = useReducedMotion();
   /** 0 = resting pose, 1 = fully leaned. */
   const lean = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !onScreen) { cancelAnimation(lean); return; }
     lean.value = 0;
     lean.value = withRepeat(
       withSequence(
@@ -179,7 +182,8 @@ export const FlipDigit: React.FC<FlipDigitProps> = ({
       -1,
       false,
     );
-  }, [reduceMotion, restMs, lean]);
+    return () => cancelAnimation(lean);
+  }, [reduceMotion, onScreen, restMs, lean]);
 
   // Index straight into the table. Reads one array entry and one number per
   // frame — no trigonometry, no string building, no allocation on the UI

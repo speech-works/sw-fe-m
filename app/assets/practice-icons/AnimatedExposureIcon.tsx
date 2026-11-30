@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 import { easing, useMotion, useTheme } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /** A clean superhero mask: broad brow, rounded cheeks, and a raised nose bridge. */
 const HOUSING_XML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
@@ -54,11 +55,12 @@ export const AnimatedExposureIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
   const ready = useSharedValue(0);
   const glint = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       cancelAnimation(ready);
       cancelAnimation(glint);
       ready.value = 0;
@@ -92,7 +94,7 @@ export const AnimatedExposureIcon: React.FC<{
       cancelAnimation(ready);
       cancelAnimation(glint);
     };
-  }, [glint, ready, reduced]);
+  }, [glint, ready, reduced, onScreen]);
 
   const maskLiftStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -1.05 * ready.value }],

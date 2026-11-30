@@ -75,6 +75,7 @@ import {
   NOTHING_CHARGED_UNTIL_CONFIRM,
   waitMessageCandidates,
 } from "../../services/purchaseSettlement";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * The pre-purchase sales experience for one program — an immersive, swipeable
@@ -560,9 +561,10 @@ const BuyButton: React.FC<BuyButtonProps> = ({
   const shine = scheme === "dark" ? colors.surface.inverse : null;
   const [w, setW] = useState(0);
   const shimmer = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduceMotion || w === 0 || busy) return;
+    if (reduceMotion || w === 0 || busy || !onScreen) { cancelAnimation(shimmer); return; }
     shimmer.value = withRepeat(
       withDelay(
         SHIMMER_GAP,
@@ -572,7 +574,7 @@ const BuyButton: React.FC<BuyButtonProps> = ({
       false,
     );
     return () => cancelAnimation(shimmer);
-  }, [reduceMotion, w, shimmer, busy]);
+  }, [reduceMotion, w, shimmer, busy, onScreen]);
 
   const sweepStyle = useAnimatedStyle(() => ({
     opacity: interpolate(shimmer.value, [0, 0.15, 0.85, 1], [0, 1, 1, 0]),
@@ -795,8 +797,9 @@ const HookPage: React.FC<HookPageProps> = ({
   };
   const nudge = useSharedValue(0);
   const drift = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !onScreen) { cancelAnimation(nudge); cancelAnimation(drift); return; }
     nudge.value = withRepeat(
       withTiming(1, { duration: 900, easing: easing.loop }),
       -1,
@@ -812,7 +815,7 @@ const HookPage: React.FC<HookPageProps> = ({
       cancelAnimation(nudge);
       cancelAnimation(drift);
     };
-  }, [reduceMotion, nudge, drift]);
+  }, [reduceMotion, onScreen, nudge, drift]);
   const nudgeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: nudge.value * 6 }],
   }));

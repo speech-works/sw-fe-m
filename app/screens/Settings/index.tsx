@@ -43,10 +43,12 @@ import {
   selectNotificationsNeedAttention,
 } from "../../stores/notificationPermission";
 import { showSuccessBottomSheet } from "../../util/functions/bottomSheet";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 const Settings = () => {
   const { colors } = useTheme();
   const m = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const navigation = useNavigation<any>();
   const { logout, deleteAccount } = useContext(AuthContext);
   const { user, fetchUser } = useUserStore();
@@ -85,7 +87,7 @@ const Settings = () => {
   const floatY = useSharedValue(0);
 
   useEffect(() => {
-    if (m.reduced) {
+    if (m.reduced || !onScreen) {
       floatY.value = 0;
       return;
     }
@@ -95,7 +97,7 @@ const Settings = () => {
       true, // yoyo: 0 → -6 → 0
     );
     return () => cancelAnimation(floatY);
-  }, [m.reduced, floatY]);
+  }, [m.reduced, onScreen, floatY]);
 
   const avatarFloatStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: floatY.value }],

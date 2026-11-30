@@ -2,6 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
@@ -34,6 +35,7 @@ import {
   spacing,
   radius,
 } from "../../../../../design-system";
+import { useOnScreen } from "../../../../../design-system/useOnScreen";
 
 /** Vivid accent role per sub-category — keeps each card distinct while the whole
  *  list lives on the dark canvas (the PracticeGrid solid-accent recipe). */
@@ -67,16 +69,18 @@ const Ripple = ({ color, size, loop, offset }: { color: string; size: number; lo
 
 const RippleBackground = ({ color, size }: { color: string; size: number }) => {
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const loop = useSharedValue(0);
 
   React.useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(loop); return; }
     loop.value = withRepeat(
       withTiming(1, { duration: 3000, easing: easing.linear }),
       -1,
       false
     );
-  }, [reduced, loop]);
+    return () => cancelAnimation(loop);
+  }, [reduced, onScreen, loop]);
 
   return (
     <View style={{ position: "absolute", top: 0, left: 0, width: size, height: size, zIndex: -1 }}>

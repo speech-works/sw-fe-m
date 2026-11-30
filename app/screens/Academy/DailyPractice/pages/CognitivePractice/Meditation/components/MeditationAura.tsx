@@ -15,6 +15,7 @@ import {
   useMotion,
   withAlpha,
 } from "../../../../../../../design-system";
+import { useOnScreen } from "../../../../../../../design-system/useOnScreen";
 
 type MeditationAuraProps = {
   size?: number;
@@ -42,12 +43,13 @@ export const MeditationAura: React.FC<MeditationAuraProps> = ({
 }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   const swell = useSharedValue(0);
   const drift = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       // Ambient loops go fully quiet under reduced motion — nothing here is
       // load-bearing, so a still aura loses the user nothing.
       cancelAnimation(swell);
@@ -70,7 +72,7 @@ export const MeditationAura: React.FC<MeditationAuraProps> = ({
       cancelAnimation(swell);
       cancelAnimation(drift);
     };
-  }, [reduced, swell, drift]);
+  }, [reduced, onScreen, swell, drift]);
 
   const coreStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 0.92 + swell.value * 0.1 }],

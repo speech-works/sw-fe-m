@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedProps,
   useSharedValue,
   withDelay,
@@ -11,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml, Svg, Defs, ClipPath, Ellipse, Line, G } from "react-native-svg";
 import { useTheme, easing, useMotion } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Animated variant of the Mirror Work practice icon: a sharp shine sweeps across the mirror glass.
@@ -63,12 +65,13 @@ export const AnimatedMirrorWorkIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
 
   // 0 to 1 loop for the shine
   const shine = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(shine); return; }
     
     shine.value = withRepeat(
       withSequence(
@@ -78,7 +81,8 @@ export const AnimatedMirrorWorkIcon: React.FC<{
       -1,
       false
     );
-  }, [reduced, shine]);
+    return () => cancelAnimation(shine);
+  }, [reduced, onScreen, shine]);
 
   const animatedProps = useAnimatedProps(() => {
     // Sweep diagonally across the ellipse: 

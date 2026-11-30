@@ -13,6 +13,7 @@ import FA5Icon from "react-native-vector-icons/FontAwesome5";
 import { useMotion, useTheme, withAlpha } from "../../design-system";
 import { callerGlyph } from "../../util/callerGlyph";
 import { StageBlobs } from "./StageBlobs";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * The call illustration: one soft field, one object on it.
@@ -73,13 +74,14 @@ const CallerStage: React.FC<{
 }> = ({ available, icon, pulsing = true }) => {
   const { colors, elevation } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const { width } = useWindowDimensions();
   const s = sizes(width, available);
 
   const pulse = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced || !pulsing) return;
+    if (reduced || !pulsing || !onScreen) { cancelAnimation(pulse); return; }
     pulse.value = withRepeat(
       withSequence(
         withTiming(1, { duration: 1400, easing: REasing.out(REasing.quad) }),
@@ -90,7 +92,7 @@ const CallerStage: React.FC<{
       false,
     );
     return () => cancelAnimation(pulse);
-  }, [reduced, pulsing, pulse]);
+  }, [reduced, pulsing, onScreen, pulse]);
 
   // Softer than the incoming-call screen's ring on purpose: there, the pulse is
   // the event; here it is an undertone beneath a headline, and at full strength

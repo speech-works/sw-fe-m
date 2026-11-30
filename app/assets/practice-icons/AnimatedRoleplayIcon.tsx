@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -10,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 import { useTheme, easing, useMotion } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Animated variant of the Roleplay practice icon: the clapperboard snaps shut,
@@ -81,6 +83,7 @@ export const AnimatedRoleplayIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
 
   // 0 = fully open, 1 = snapped shut
   const clap = useSharedValue(0);
@@ -88,7 +91,7 @@ export const AnimatedRoleplayIcon: React.FC<{
   const spark = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(clap); cancelAnimation(spark); return; }
 
     // Slow ambient loop:
     // Wait open -> snap shut (fast) -> wait shut -> open slowly
@@ -111,7 +114,8 @@ export const AnimatedRoleplayIcon: React.FC<{
       -1,
       false
     );
-  }, [reduced, clap, spark]);
+    return () => { cancelAnimation(clap); cancelAnimation(spark); };
+  }, [reduced, onScreen, clap, spark]);
 
   const pivotPxX = (PIVOT_X / 48 - 0.5) * size;
   const pivotPxY = (PIVOT_Y / 48 - 0.5) * size;

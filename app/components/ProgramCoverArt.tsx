@@ -179,6 +179,9 @@ export const CoverBook: React.FC<CoverBookProps> = ({
       <Image
         source={cover.source}
         resizeMode="cover"
+        // Android: decode near the size drawn, not the full 900 x 1200 art (4.3 MB each). A shelf of small tiles held ten
+        // full covers in memory (2026-11-30, Galaxy S22). iOS ignores this.
+        resizeMethod="resize"
         style={[
           styles.bookArt,
           {
