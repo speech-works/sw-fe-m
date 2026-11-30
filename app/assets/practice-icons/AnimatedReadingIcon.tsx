@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedProps,
   useSharedValue,
   withDelay,
@@ -11,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml, Svg, Defs, ClipPath, Circle, Rect, G } from "react-native-svg";
 import { useTheme, easing, useMotion } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -76,12 +78,13 @@ export const AnimatedReadingIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
 
   // 0 → 1: glare sweep across lenses
   const shine = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(shine); return; }
 
     // Glare fires periodically — sweeps across lenses
     shine.value = withRepeat(
@@ -92,7 +95,8 @@ export const AnimatedReadingIcon: React.FC<{
       -1,
       false,
     );
-  }, [reduced, shine]);
+    return () => cancelAnimation(shine);
+  }, [reduced, onScreen, shine]);
 
   // Glare bar x position — sweeps left to right across both lens circles
   // Expanding range from -10 to 60 to ensure the skewed shape fully enters and exits

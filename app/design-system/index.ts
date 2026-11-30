@@ -27,6 +27,7 @@ export { elevation, castShadow, noShadow } from "./elevation";
 export type { ElevationLevel, CastShadowSpec } from "./elevation";
 export { duration, easing, spring, stagger, press } from "./motion";
 export { useMotion, staggerEntering, fadeStaggerEntering, enterPreset, layoutPreset } from "./useMotion";
+export { useOnScreen } from "./useOnScreen";
 export { haptics } from "./haptics";
 
 // Contrast/legibility helpers — pick & verify legible text on any fill (WCAG AA).

@@ -14,6 +14,7 @@ import {
   useMotion,
   withAlpha,
 } from "../../../design-system";
+import { useOnScreen } from "../../../design-system/useOnScreen";
 
 const { width, height } = Dimensions.get("window");
 
@@ -35,13 +36,14 @@ const FLOAT_PERIOD_3 = 8000;
 const LoginBackground = () => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   const float1 = useSharedValue(0);
   const float2 = useSharedValue(0);
   const float3 = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       // Pure ambience — it goes fully quiet, and the orbs simply sit still.
       [float1, float2, float3].forEach((v) => {
         cancelAnimation(v);
@@ -57,7 +59,7 @@ const LoginBackground = () => {
     return () => {
       [float1, float2, float3].forEach(cancelAnimation);
     };
-  }, [reduced, float1, float2, float3]);
+  }, [reduced, onScreen, float1, float2, float3]);
 
   const orb1Style = useAnimatedStyle(() => ({
     transform: [

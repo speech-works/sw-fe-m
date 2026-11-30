@@ -11,6 +11,7 @@ import Svg, { Ellipse, Line, Defs, LinearGradient, Stop } from 'react-native-svg
 import { BlurView } from 'expo-blur';
 
 import type { FaceLandmark3D } from 'expo-face-landmarker/ExpoFaceLandmarker.types';
+import { useOnScreen } from "../../../../../../design-system/useOnScreen";
 
 interface FaceGuideProps {
   landmarks?: FaceLandmark3D[];
@@ -180,28 +181,36 @@ export const FaceGuide: React.FC<FaceGuideProps> = ({
 
   // Breathing pulse — gentler when far/close, none when aligned
   const pulse = useRef(new Animated.Value(1)).current;
+  // Endless loops only while the guide can be seen. Each loop is stopped when it is replaced: before, every change of
+  // alignment started one more loop on the same value and none were ever stopped.
+  const onScreen = useOnScreen();
   useEffect(() => {
-    if (alignment === 'ok') {
+    if (alignment === 'ok' || !onScreen) {
       Animated.timing(pulse, { toValue: 1, duration: 250, useNativeDriver: false }).start();
       return;
     }
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1.03, duration: 1100, useNativeDriver: false }),
         Animated.timing(pulse, { toValue: 1,    duration: 1100, useNativeDriver: false }),
       ])
-    ).start();
-  }, [alignment]);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [alignment, onScreen, pulse]);
 
   const hintText = hintOverride ?? getHint(result);
 
   // ── Sci-fi scan line sweeping vertically across the oval ──
   const scan = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.loop(
+    if (!onScreen) return;
+    const loop = Animated.loop(
       Animated.timing(scan, { toValue: 1, duration: 2400, useNativeDriver: false })
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [onScreen, scan]);
   const scanY = scan.interpolate({
     inputRange: [0, 1],
     outputRange: [ovalCy - ovalRy * 0.92, ovalCy + ovalRy * 0.92],

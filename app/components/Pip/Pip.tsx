@@ -16,11 +16,13 @@ import { BLOB_SCENES } from "./scenes";
 import type { BlobScene } from "./scenes";
 import { haptics } from "../../design-system/haptics";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop, parse } from "react-native-svg";
-import Animated, { Easing, runOnJS, runOnUI, useAnimatedProps, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, makeMutable, runOnJS, runOnUI, useAnimatedProps, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { FACE_MS, HAND_ART, faceGo, faceNow, faceStill, hairElement, hairPath, handColours, overlayIdle, prepare, prepareIdle, solveFrame, solveIdle } from "./core/app.js";
 import PIP_APP from "./pip-app.json";
 import type { AvatarManifest } from "../../types/avatar";
 import { kitKey, liveFigure, STAGE_INFO } from "../KitAvatar/kitLook";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 export type PipVariant = "pip" | "pip-f";
 export type PipMove = "h-palms" | "h-wave" | "h-cheek" | "h-chin" | "h-heart";
@@ -385,14 +387,30 @@ function JellyBox({ mv, jel, piv, u, w, h, children }: { mv: Mv; jel: any; piv: 
   return <Animated.View pointerEvents="none" style={[ABS, { width: w, height: h, transformOrigin: "left top" }, st]}>{children}</Animated.View>;
 }
 
+/**
+ * The prepared bundle as the UI thread reads it: ONE shared value per bundle (and hair pace), made once and shared by every
+ * Pip that draws it. A shared value per Pip copied the whole bundle (idle, faces, every move) into the UI runtime each time
+ * a Pip mounted, and those copies were never given back: about 2 MB per loader opened (2026-11-30, Galaxy S22).
+ */
+const UI_BUN = new WeakMap<Bundle, Map<number, SharedValue<any>>>();
+function uiBundle(B: Bundle, hairEvery: number): SharedValue<any> {
+  let byPace = UI_BUN.get(B);
+  if (!byPace) { byPace = new Map(); UI_BUN.set(B, byPace); }
+  let v = byPace.get(hairEvery);
+  if (!v) { v = makeMutable<any>({ I: B.I, FK: B.FK, PREP: B.PREP, hairEvery }); byPace.set(hairEvery, v); }
+  return v;
+}
+
 /** Pip, drawn live. Decorative: the screen around him says what happened. */
 export const Pip = forwardRef<PipHandle, PipProps>(function Pip({ variant = "pip", look, size, blob = true, blobColour, face = "calm", hold = null, startHidden = false, jelly = true, motionStyle = "v2", scene = null, labJellyHold = false, labNoCut = false, labNoHands = false }, ref) {
   const lookKey = look === undefined ? null : kitKey(look);
   const B = useMemo(() => (lookKey === null ? bundle(variant) : userBundle(look)), [variant, lookKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const uid = useMemo(() => "p" + UID++ + "_", []);
   const reduced = useReducedMotion();
-  const ui = useMemo(() => ({ I: B.I, FK: B.FK, PREP: B.PREP, hairEvery: lookKey === null ? HAIR_EVERY[variant] : 2 }), [B, variant, lookKey]);
-  const bun = useSharedValue<any>(ui);
+  // His idle runs only while he can be seen (his screen in front, the app in front): a Pip under another screen or on
+  // a tab behind kept solving and redrawing every frame. A move in progress just pauses with him.
+  const onScreen = useOnScreen();
+  const bun = useMemo(() => uiBundle(B, lookKey === null ? HAIR_EVERY[variant] : 2), [B, variant, lookKey]);
   const fc = useSharedValue<any>(faceStill(B.FK, face));
   const fs = useSharedValue<any>(solveIdle(B.I, 0, faceNow(B.FK, faceStill(B.FK, face), 0)));
   const hs = useSharedValue<any>(null), hver = useSharedValue(-1), hf = useSharedValue(0);
@@ -424,7 +442,7 @@ export const Pip = forwardRef<PipHandle, PipProps>(function Pip({ variant = "pip
   useEffect(() => { jon.value = labJellyHold ? 2 : jelly && !reduced ? 1 : 0; if (labJellyHold) jel.value = [0.8, 0.5]; else if (!jelly) jel.value = [0, 0]; sz.value = size; }, [jelly, labJellyHold, reduced, size, jon, jel, sz]);
   const bodyStyle = useAnimatedStyle(() => ({ transform: [{ translateX: bx.value }, { translateY: by.value }, { rotate: brot.value + "deg" }, { scale: bsc.value }, { scaleX: bsx.value }, { scaleY: bsy.value }] }));
 
-  useEffect(() => { bun.value = ui; fc.value = faceStill(B.FK, face); hs.value = null; hver.value = -1; }, [ui]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fc.value = faceStill(B.FK, face); hs.value = null; hver.value = -1; }, [bun]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { still.value = reduced ? 1 : 0; }, [reduced, still]);
   useEffect(() => { holdM.value = hold ? hold[0] : ""; holdT.value = hold ? hold[1] : 0; }, [hold, holdM, holdT]);
 
@@ -464,7 +482,7 @@ export const Pip = forwardRef<PipHandle, PipProps>(function Pip({ variant = "pip
       if (moving || jel.value[0] !== 0 || jel.value[1] !== 0) jel.value = moving ? [j1, j2] : [0, 0];
     }
     if (f.hair && f.hair.ver !== hver.value && (hf.value = hf.value + 1) % Bn.hairEvery === 0) { hver.value = f.hair.ver; hs.value = f.hair; }
-  });
+  }, onScreen);
 
   /**
    * motionStyle "v2": the same body motions, acted in layers. The torso leads; the head rides on it a few frames late

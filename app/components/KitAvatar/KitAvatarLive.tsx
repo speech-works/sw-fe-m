@@ -1,6 +1,7 @@
 /**
  * A user avatar, live: the kit idle only (blink, glance, breath). No hand moves, no body moves, no hair motion
- * (founder, 2026-11-27: Home and the Studio preview are live; every other avatar is a still).
+ * (founder, 2026-11-27: the Studio preview is live; every other avatar is a still. Home went still on 2026-11-30: its
+ * avatar redrew a whole new bitmap on every frame).
  *
  * Drawn by Pip's drawer (components/Pip: Figure, the same layers, face rig and blob cut), on the UI thread through a
  * Reanimated frame callback: no React render per frame. Reduced motion: the avatar stands still on its face.
@@ -13,6 +14,7 @@ import type { AvatarManifest } from "../../types/avatar";
 import { Figure, VIEW, makeBundle } from "../Pip/Pip";
 import { faceNow, faceStill, solveIdle } from "../Pip/core/app.js";
 import { RING, kitFace, kitKey, liveFigure } from "./kitLook";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 const IDLE_SEC = 30;   // the idle (blink, glance, breath) is solved once for 30 s, then loops
 let UID = 0;
@@ -23,6 +25,7 @@ function Live({ manifest, size, picture, ring }: { manifest?: AvatarManifest | n
   const face = useMemo(() => kitFace(manifest), [picture]);   // eslint-disable-line react-hooks/exhaustive-deps
   const uid = useMemo(() => "ka" + UID++ + "_", []);
   const reduced = useReducedMotion();
+  const onScreen = useOnScreen();   // the idle runs only while the avatar can be seen
   const I = useSharedValue<any>(B.I), FK = useSharedValue<any>(B.FK);
   const fc = useSharedValue<any>(faceStill(B.FK, face));
   const fs = useSharedValue<any>(solveIdle(B.I, 0, faceNow(B.FK, faceStill(B.FK, face), 0)));
@@ -32,7 +35,7 @@ function Live({ manifest, size, picture, ring }: { manifest?: AvatarManifest | n
   const mv = useMemo(() => ({ fx, fy, bs, tube }), [fx, fy, bs, tube]);
   useFrameCallback((info) => {
     fs.value = solveIdle(I.value, info.timeSinceFirstFrame, faceNow(FK.value, fc.value, info.timestamp));
-  }, !reduced);
+  }, !reduced && onScreen);
   if (ring) {
     // ring: no blob, no blob cut. The circle (kitLook RING, picture units) fills the box and cuts the figure; the body runs
     // on past its lower arc. The drawer's picture is scaled so the circle's diameter is the box.

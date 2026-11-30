@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import Animated, {
+  cancelAnimation,
   Easing,
   SharedValue,
   useAnimatedStyle,
@@ -12,6 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Gradient, useTheme } from "../../../../../../../design-system";
+import { useOnScreen } from "../../../../../../../design-system/useOnScreen";
 
 const { width, height } = Dimensions.get("window");
 const NUM_DROPS = 30;
@@ -83,7 +85,9 @@ interface DropCfg {
 /** One rain streak — a transform-only reanimated fall loop (GPU-composited). */
 const RainDrop: React.FC<{ cfg: DropCfg; color: string }> = ({ cfg, color }) => {
   const y = useSharedValue(-40);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   useEffect(() => {
+    if (!onScreen) { cancelAnimation(y); return; }
     y.value = withDelay(
       cfg.delay,
       withRepeat(
@@ -92,7 +96,8 @@ const RainDrop: React.FC<{ cfg: DropCfg; color: string }> = ({ cfg, color }) => 
         false,
       ),
     );
-  }, [cfg.delay, cfg.duration, y]);
+    return () => cancelAnimation(y);
+  }, [cfg.delay, cfg.duration, onScreen, y]);
 
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: y.value }],
@@ -133,9 +138,10 @@ const Bird: React.FC<{
   const tx = useSharedValue(-80);
   const by = useSharedValue(0);
   const flap = useSharedValue(1);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(tx); cancelAnimation(by); cancelAnimation(flap); return; }
     tx.value = withDelay(
       cfg.delay,
       withRepeat(
@@ -154,7 +160,8 @@ const Bird: React.FC<{
       -1,
       true,
     );
-  }, [cfg, reduced, tx, by, flap]);
+    return () => { cancelAnimation(tx); cancelAnimation(by); cancelAnimation(flap); };
+  }, [cfg, reduced, onScreen, tx, by, flap]);
 
   const style = useAnimatedStyle(() => ({
     opacity: sun.value,

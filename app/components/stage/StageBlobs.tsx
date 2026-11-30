@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { easing, useMotion, useTheme, withAlpha } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Blob wash, per scheme — and the two are NOT the same number.
@@ -65,6 +66,7 @@ export const StageBlobs: React.FC<{
 }> = ({ size, layers = 2 }) => {
   const { colors, scheme } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   const driftA = useSharedValue(0);
   const driftB = useSharedValue(0);
@@ -72,7 +74,7 @@ export const StageBlobs: React.FC<{
   const driftD = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       [driftA, driftB, driftC, driftD].forEach((v) => {
         cancelAnimation(v);
         v.value = 0.5;
@@ -90,7 +92,7 @@ export const StageBlobs: React.FC<{
     return () => {
       [driftA, driftB, driftC, driftD].forEach(cancelAnimation);
     };
-  }, [reduced, driftA, driftB, driftC, driftD]);
+  }, [reduced, onScreen, driftA, driftB, driftC, driftD]);
 
   const frontBlobStyle = useAnimatedStyle(() => {
     const a = (driftA.value - 0.5) * 2;

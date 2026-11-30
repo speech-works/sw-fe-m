@@ -46,7 +46,8 @@ export interface PipStageProps extends PipProps {
    *  hero behind Pip changes (night, heat, rays) and the sheet stays as it is. */
   backClip?: number;
   /** true: Pip is not drawn; only the effect's props play (Home's bird, the loading timer, the notification bell: founder
-   *  2026-11-28). His beats still run, unseen, so the effect's timing is unchanged. */
+   *  2026-11-28). He is not mounted at all (2026-11-30): a hidden Pip still solved his idle every frame and cost memory on
+   *  each mount. The effect's timing comes from the stage's own clock, so it is unchanged; `pip` on the handle is null. */
   hideFigure?: boolean;
   /** true: between two fire()s the effect's last frame stays drawn instead of the stage going blank (a looping loader,
    *  whose last pose is its first: founder 2026-11-30, "it should not disappear"). */
@@ -117,7 +118,7 @@ export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipSt
   useImperativeHandle(ref, () => ({ get pip() { return pipRef.current; }, fire }), [fire]);
   const noShift = useSharedValue(0), shift = figureY ?? noShift;
   const figSt = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
-  const figure = (
+  const figure = hideFigure ? null : (
     <Animated.View style={[{ position: "absolute", left: Math.round((stageW - pip.size) / 2), top }, hideFigure && { opacity: 0 }, figSt]}>
       <Pip ref={pipRef} {...pip} scene={"scene" in pip ? pip.scene : effect?.scene ?? null} />
     </Animated.View>);

@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useTheme } from "../useTheme";
 import { duration, easing } from "../motion";
+import { useOnScreen } from "../useOnScreen";
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -24,15 +25,16 @@ export const Skeleton: React.FC<SkeletonProps> = ({ width = "100%", height = 16,
   const { colors } = useTheme();
   const opacity = useSharedValue(0.6);
   const reduced = useReducedMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !onScreen) {
       opacity.value = 0.6;
       return;
     }
     opacity.value = withRepeat(withTiming(1, { duration: duration.shimmer, easing: easing.loop }), -1, true);
     return () => cancelAnimation(opacity);
-  }, [reduced, opacity]);
+  }, [reduced, onScreen, opacity]);
 
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
 

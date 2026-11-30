@@ -20,6 +20,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { useOnScreen } from "../../../../design-system/useOnScreen";
 
 const { width, height } = Dimensions.get("window");
 
@@ -49,6 +50,7 @@ export const FocusLamp: React.FC<{
   focus: boolean;
 }> = ({ focus }) => {
   const reduced = useReducedMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   // 1 = lamp hanging in place, 0 = retracted above the screen.
   const drop = useSharedValue(focus ? 1 : 0);
@@ -79,14 +81,14 @@ export const FocusLamp: React.FC<{
   }, [focus, reduced, drop, lit]);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(sway); return; }
     sway.value = withRepeat(
       withTiming(1, { duration: 3000, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
     return () => cancelAnimation(sway);
-  }, [reduced, sway]);
+  }, [reduced, onScreen, sway]);
 
   const rigStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, drop.value * 1.4),

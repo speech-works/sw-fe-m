@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { easing, radius, withAlpha } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * The app's celebration light rig, in two sizes.
@@ -105,9 +106,10 @@ const Rays: React.FC<{
 }> = ({ reduced, color, size, intensity, gradientId }) => {
   const rot = useSharedValue(0);
   const pulse = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(rot); cancelAnimation(pulse); return; }
     rot.value = withRepeat(
       withTiming(1, { duration: BURST_PERIOD, easing: easing.linear }),
       -1,
@@ -118,7 +120,7 @@ const Rays: React.FC<{
       cancelAnimation(rot);
       cancelAnimation(pulse);
     };
-  }, [reduced, rot, pulse]);
+  }, [reduced, onScreen, rot, pulse]);
 
   /*
    * EVERY REDUCED-MOTION BRANCH HERE RETURNS AN IDENTITY TRANSFORM RATHER THAN
@@ -206,16 +208,18 @@ const Bloom: React.FC<{
 }> = ({ reduced, color, size, intensity, gradientId }) => {
   const t = useSharedValue(0);
   const pulse = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
     t.value = withTiming(1, { duration: 700, easing: easing.out });
-    if (reduced) return;
+    return () => cancelAnimation(t);
+  }, [t]);
+  // The pulse is endless: only while the screen can be seen (the bloom-in above never replays).
+  useEffect(() => {
+    if (reduced || !onScreen) { cancelAnimation(pulse); return; }
     pulse.value = withRepeat(withTiming(1, { duration: 3200, easing: easing.loop }), -1, true);
-    return () => {
-      cancelAnimation(t);
-      cancelAnimation(pulse);
-    };
-  }, [reduced, t, pulse]);
+    return () => cancelAnimation(pulse);
+  }, [reduced, onScreen, pulse]);
 
   const style = useAnimatedStyle(() => {
     // Identity transform, not an omitted key — see the note on Rays.
@@ -260,7 +264,9 @@ const Sparkle: React.FC<{
   size: number;
 }> = ({ index, color, box, dx, dy, size }) => {
   const t = useSharedValue(0);
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   useEffect(() => {
+    if (!onScreen) { cancelAnimation(t); return; }
     t.value = withDelay(
       420 + index * 260,
       withRepeat(
@@ -273,7 +279,7 @@ const Sparkle: React.FC<{
       ),
     );
     return () => cancelAnimation(t);
-  }, [index, t]);
+  }, [index, onScreen, t]);
 
   const style = useAnimatedStyle(() => ({
     opacity: interpolate(t.value, [0, 0.5, 1], [0, 0.85, 0]),

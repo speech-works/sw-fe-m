@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -26,6 +27,7 @@ import {
 import { DayStep } from "../../util/packs/stepList";
 import { TeachPart } from "../../util/packs/teachParts";
 import { ON_ORANGE_TRACK, sheetFill } from "./zoneSheet";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * ── THE DAY PLAYER'S OWN CHROME ─────────────────────────────────────────────
@@ -189,11 +191,13 @@ export function DayGlow({ day }: { day: number }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
+  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const pulse = useSharedValue(1);
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(pulse); pulse.value = 1; return; }
     pulse.value = withRepeat(withTiming(1.04, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [reduced, pulse]);
+    return () => cancelAnimation(pulse);
+  }, [reduced, onScreen, pulse]);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return (
     <Animated.View style={[styles.glow, anim]} accessibilityLabel={`Day ${day}`}>

@@ -4,6 +4,7 @@ import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop, G } from 'react-na
 import { MirrorBehaviorSignal } from '../types';
 
 import type { FaceLandmark3D } from 'expo-face-landmarker/ExpoFaceLandmarker.types';
+import { useOnScreen } from "../../../../../../design-system/useOnScreen";
 
 // ── Holographic mesh tessellation ────────────────────────────────────────────
 // A curated subset of the MediaPipe face mesh — feature outlines + cheek/forehead
@@ -101,14 +102,18 @@ export const FacialOutlines: React.FC<FacialOutlinesProps> = ({
 }) => {
   // Breathing shimmer on the whole holographic layer
   const breath = useRef(new Animated.Value(0.55)).current;
+  const onScreen = useOnScreen();   // endless loops only while this can be seen, stopped on unmount
   useEffect(() => {
-    Animated.loop(
+    if (!onScreen) return;
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(breath, { toValue: 0.9, duration: 1600, useNativeDriver: true }),
         Animated.timing(breath, { toValue: 0.55, duration: 1600, useNativeDriver: true }),
       ])
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [onScreen, breath]);
 
   if (!viewSize || !landmarks || landmarks.length < 478) return null;
 

@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -9,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SvgXml } from "react-native-svg";
 import { useTheme, easing, useMotion } from "../../design-system";
+import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
  * Animated variant of the Poems practice icon: the quill wiggles gently
@@ -81,8 +83,9 @@ const TwinkleStar: React.FC<{
   // 0 → dim/small, 1 → bright/full. Static mid-glow when motion is reduced.
   const t = useSharedValue(reduced ? 0.8 : 0.15);
 
+  const onScreen = useOnScreen();   // endless loops only while the icon can be seen
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(t); return; }
     t.value = withDelay(
       delay,
       withRepeat(
@@ -91,7 +94,8 @@ const TwinkleStar: React.FC<{
         true,
       ),
     );
-  }, [reduced, delay, t]);
+    return () => cancelAnimation(t);
+  }, [reduced, onScreen, delay, t]);
 
   const style = useAnimatedStyle(() => ({
     opacity: 0.15 + 0.85 * t.value,
@@ -124,10 +128,11 @@ export const AnimatedPoemsIcon: React.FC<{
 }> = ({ size = 56, housing }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
+  const onScreen = useOnScreen();
   const rotate = useSharedValue(0);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !onScreen) { cancelAnimation(rotate); return; }
     rotate.value = -WIGGLE_DEG;
     rotate.value = withRepeat(
       withTiming(WIGGLE_DEG, {
@@ -137,7 +142,8 @@ export const AnimatedPoemsIcon: React.FC<{
       -1,
       true,
     );
-  }, [reduced, rotate]);
+    return () => cancelAnimation(rotate);
+  }, [reduced, onScreen, rotate]);
 
   // Pivot the rotation on the quill nib instead of the view centre, so the
   // feather tip sweeps out past the housing while the nib stays planted.

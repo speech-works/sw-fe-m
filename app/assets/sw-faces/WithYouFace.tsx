@@ -1,9 +1,12 @@
 import React, { useEffect } from "react";
+import { useOnScreen } from "../../design-system/useOnScreen";
 import { useSharedValue, useAnimatedProps, withDelay, withRepeat, withSequence, withTiming, Easing, cancelAnimation } from "react-native-reanimated";
 import { LinearGradient, Stop } from "react-native-svg";
 import { FaceShell, Glow, SvgIconProps, Path, G, Rect, Circle, Defs, ClipPath, AnimatedG } from "./faceKit";
 
-const BeerMug = ({ isRight, sa }: { isRight: boolean; sa: boolean }) => {
+const BeerMug = ({ isRight, sa: saProp }: { isRight: boolean; sa: boolean }) => {
+  const onScreen = useOnScreen();
+  const sa = saProp && onScreen;   // endless loops only while the face can be seen
   const t = useSharedValue(0);
   const splash = useSharedValue(0);
 

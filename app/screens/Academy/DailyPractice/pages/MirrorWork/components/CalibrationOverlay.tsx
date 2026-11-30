@@ -10,6 +10,7 @@ import { View, Text, StyleSheet, Animated, Platform } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Icon from 'react-native-vector-icons/Ionicons';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { useOnScreen } from "../../../../../../design-system/useOnScreen";
 
 interface CalibrationOverlayProps {
   /** Progress 0–1. */
@@ -43,15 +44,21 @@ export const CalibrationOverlay: React.FC<CalibrationOverlayProps> = ({
       Animated.timing(opacity, { toValue: 1, duration: 400, useNativeDriver: true }),
       Animated.spring(scale, { toValue: 1, friction: 7, tension: 90, useNativeDriver: true }),
     ]).start();
+  }, []);
 
-    // Subtle breathing pulse on the ring's inner glow
-    Animated.loop(
+  // Subtle breathing pulse on the ring's inner glow: endless, so only while it can be seen, and stopped on unmount
+  const onScreen = useOnScreen();
+  useEffect(() => {
+    if (!onScreen) return;
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1.04, duration: 1400, useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 1, duration: 1400, useNativeDriver: true }),
       ])
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [onScreen, pulse]);
 
   // Animate progress ring
   useEffect(() => {

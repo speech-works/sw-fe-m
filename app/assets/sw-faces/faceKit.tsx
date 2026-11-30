@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect } from "react";
+import { useOnScreen } from "../../design-system/useOnScreen";
 import { View } from "react-native";
 import Animated, {
   useAnimatedProps,
@@ -526,8 +527,10 @@ export const FaceShell: React.FC<SvgIconProps & { bg: string; children: React.Re
 }) => {
   const w = width || size;
   const h = height || size;
+  // Endless loops only while the face can be seen (its screen in front, the app in front).
+  const onScreen = useOnScreen();
   return (
-    <AnimCtx.Provider value={!!shouldAnimate}>
+    <AnimCtx.Provider value={!!shouldAnimate && onScreen}>
       <View style={{ width: w as any, height: h as any, borderRadius: (Number(w) || 48) / 2, overflow: "hidden" }}>
         <Svg width={w} height={h} viewBox="0 0 48 48" fill="none" {...rest}>
           <FaceDefs />
