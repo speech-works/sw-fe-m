@@ -1,0 +1,73 @@
+{
+ "pick": {
+  "id": "A",
+  "name": "Same four, new style",
+  "people": [
+   {
+    "x": -40,
+    "w": 250,
+    "parts": {
+     "hair": "hair.bobside",
+     "eyewear": "eyewear.round",
+     "face": "face.smile",
+     "collar": "collar.mandarin"
+    },
+    "colors": {
+     "skin": "#F5D5BC",
+     "hair": "#9B9691",
+     "collar": "#3E7D63",
+     "eyewear": "#3A3A42"
+    }
+   },
+   {
+    "x": 625,
+    "w": 225,
+    "parts": {
+     "hair": "hair.coilybig",
+     "eyewear": "eyewear.star",
+     "face": "face.smile",
+     "collar": "collar.rollneck"
+    },
+    "colors": {
+     "skin": "#4E3325",
+     "hair": "#241E1A",
+     "collar": "#C08A4E",
+     "eyewear": "#2F8F8A"
+    }
+   },
+   {
+    "x": 140,
+    "w": 260,
+    "parts": {
+     "headgear": "headgear.turban",
+     "beard": "beard.full",
+     "face": "face.smile",
+     "collar": "collar.mandarin"
+    },
+    "colors": {
+     "skin": "#C68642",
+     "hair": "#241E1A",
+     "beard": "#241E1A",
+     "headgear": "#2F8F8A",
+     "collar": "#EDEDF0"
+    }
+   },
+   {
+    "x": 315,
+    "w": 265,
+    "parts": {
+     "hair": "hair.pigtailbows",
+     "face": "face.laugh",
+     "collar": "collar.v4_pp_strings_n"
+    },
+    "colors": {
+     "skin": "#E8B98A",
+     "hair": "#C9A05A",
+     "collar": "#3A5A8C",
+     "hairAccent": "#E8785B"
+    }
+   }
+  ],
+  "note": "Founder picks: P1 A (2026-12-01), the K3 cast (older woman, turban, pigtails, coily + star glasses) redrawn with the app's avatar kit; P2 A (same day), the older woman gets a side-part grey bob and dark round glasses. Listed back to front."
+ }
+}

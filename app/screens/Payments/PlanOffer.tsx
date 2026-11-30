@@ -6,10 +6,10 @@ import type { PlanCardView, PlanKey } from "../../util/functions/paywallView";
 /**
  * THE PLAN SCREEN (founder pick K3, 10 Nov 2026).
  *
- * The top is the website's orange layer: the headline, then people from the
- * program-cover art kit, cut by the website's speech-bubble edge
- * (assets/membership/plan-scene.png, built from
- * Desktop/SW-Release-2026-11-06/screens/paywall-G-2026-11-10/kit-scenes/build.cjs).
+ * The top is the website's orange layer: the headline, then four people drawn
+ * with the app's avatar kit (founder pick P1 A, 1 Dec 2026), cut by the
+ * website's speech-bubble edge (assets/membership/plan-scene.png, built by
+ * design/plan-scene/build.cjs).
  * The space above the bubble's pointer is left empty on purpose.
  *
  * Below it: two plan rows and the dock (button and renewal terms), which
@@ -41,8 +41,15 @@ export interface PlanOfferProps {
 }
 
 const SCENE = require("../../assets/membership/plan-scene.png");
-// The art is 390 x 273.
+// The same people and edge with a plain orange sky (no clouds, sparkles or
+// birds), for very short screens (founder pick P3 A, 1 Dec 2026).
+const SCENE_TIGHT = require("../../assets/membership/plan-scene-tight.png");
+// Both pictures are 390 x 273.
 const SCENE_RATIO = 390 / 273;
+// The top 22% of the full art is empty sky (clouds and faces sit below it).
+const SKY_CROP = 0.22;
+// In the plain-sky copy the heads start 47.5% down; keep a little sky above them.
+const TIGHT_CROP = 0.43;
 const ORANGE = palette.orange[400];
 /** A no-break space: holds one line of text height without showing anything. */
 const BLANK = "\u00A0";
@@ -68,11 +75,14 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
   const [roomH, setRoomH] = useState(0);
   const [headH, setHeadH] = useState(0);
   const fullH = width / SCENE_RATIO;
-  // The top 22% of the art is empty sky (clouds and faces sit below it), so
-  // that is all a short screen may crop. Past that, the top area scrolls.
-  const minH = fullH * 0.78;
-  const sceneH =
-    roomH > 0 && headH > 0 ? Math.min(fullH, Math.max(minH, roomH - headH)) : fullH;
+  // A short screen crops the art's empty sky first. A very short one switches
+  // to the plain-sky copy, which may crop down to just above the heads, so
+  // every face still shows. Past that, the top area scrolls.
+  const minH = fullH * (1 - SKY_CROP);
+  const tightMinH = fullH * (1 - TIGHT_CROP);
+  const room = roomH > 0 && headH > 0 ? roomH - headH : fullH;
+  const tight = room < minH;
+  const sceneH = tight ? Math.max(tightMinH, room) : Math.min(fullH, room);
   const onGround = colors.premium.onGround;
   const muted = colors.premium.onGroundMuted;
 
@@ -192,12 +202,12 @@ export const PlanOffer: React.FC<PlanOfferProps> = ({
         </View>
         <View style={[styles.grow, styles.orangeFill]} />
         {/* When space is short, the art gives up its empty sky first: it is
-            cropped from the TOP, so the faces, the bubble edge and its
-            pointer always show whole. Only if even that does not fit does
-            this area scroll. */}
+            cropped from the TOP, so the faces and the bubble edge show whole.
+            When very short, the plain-sky copy is cropped down to just above
+            the heads. Only if even that does not fit does this area scroll. */}
         <View style={[styles.sceneBox, { height: sceneH }]}>
           <Image
-            source={SCENE}
+            source={tight ? SCENE_TIGHT : SCENE}
             style={{ width, height: fullH }}
             resizeMode="stretch"
             accessible={false}
