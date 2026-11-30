@@ -60,7 +60,7 @@ module.exports = {
   expo: {
     name: "Speechworks",
     slug: "sw-fe-m",
-    version: "1.0.4",
+    version: "1.0.5",
     sdkVersion: "53.0.0",
     // Over-the-air updates (EAS Update): lets us ship JS-only fixes without a
     // Play Store rebuild + review. `runtimeVersion` uses the "appVersion"
