@@ -112,6 +112,12 @@ describe("paywallView", () => {
       expect(v.showManageLink).toBe(true);
     });
 
+    it("holds Switch to yearly while the yearly price is still loading", () => {
+      const v = view(monthlyApple, { pricesLoading: true });
+      expect(v.cta).toMatchObject({ kind: "upgrade", enabled: false });
+      expect(view(monthlyApple).cta).toMatchObject({ kind: "upgrade", enabled: true });
+    });
+
     it("a monthly member cannot select a disabled card by tapping it", () => {
       const v = view(monthlyApple, { picked: "monthly" });
       expect(v.selectedPlan).toBe("annual");
@@ -140,6 +146,11 @@ describe("paywallView", () => {
     it("says Pricing unavailable rather than a dash price", () => {
       const v = view(free, { annualKnown: false });
       expect(v.cta).toMatchObject({ label: "Pricing unavailable", enabled: false });
+    });
+
+    it("says Loading prices while the store prices are on their way", () => {
+      const v = view(free, { monthlyKnown: false, annualKnown: false, pricesLoading: true });
+      expect(v.cta).toMatchObject({ label: "Loading prices", enabled: false });
     });
 
     it("the current plan footnote says Renews when it renews", () => {
