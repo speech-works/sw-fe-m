@@ -36,6 +36,7 @@ import { GoalRow } from "./GoalRow";
 import { prefillAnswers } from "./prefill";
 import { reportSummary, reportTitle } from "./labels";
 import { defaultPlannedDay } from "./PlannedDayPicker";
+import { askForReviewSoon } from "../../../util/functions/askForReview";
 
 /**
  * ===========================================================================
@@ -136,12 +137,14 @@ const GoalsReportScreen = () => {
    * there can be nothing to go back TO, and "Done" would do nothing at all.
    */
   const leave = useCallback(() => {
+    // A finished program is the best moment to ask for a store rating.
+    if (closed) askForReviewSoon();
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
     }
     navigation.navigate("Explore", {});
-  }, [navigation]);
+  }, [navigation, closed]);
 
   const allAnswered = useMemo(
     () => goals.length > 0 && goals.every((g) => answers[g.id]),

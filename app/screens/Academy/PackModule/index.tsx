@@ -101,6 +101,10 @@ import {
 } from "../../../util/packs/dayRefresh";
 import { dayStepKey, resumeStepIndex } from "../../../util/packs/dayStep";
 import { recordDayFinished } from "../../../util/packs/furthestDay";
+import {
+  askForReviewSoon,
+  noteActiveDay,
+} from "../../../util/functions/askForReview";
 
 type PackModuleScreenRouteProp = RouteProp<
   {
@@ -1186,6 +1190,7 @@ const PackModuleScreen = () => {
       // skipTally is null unless they answered the "why" question, and null is
       // the honest signal for "unknown" -- see completeModule.
       await completeModule(packId, module.id, skipTally);
+      noteActiveDay();
       // the furthest day reached, on the phone (checked once the day is saved; a failure answers "no")
       setFurthestDay(await recordDayFinished(packId, module.orderIndex));
       // A finished day opens at step 1 again.
@@ -1556,14 +1561,23 @@ const PackModuleScreen = () => {
             It also said "Dashboard", which is not a place in this app. The tab
             is called Home.
           */
-          onNext={nextModuleId ? handleNextModule : null}
+          // Leaving a finished day is a good moment to ask for a store
+          // rating. askForReviewSoon decides whether it is actually shown.
+          onNext={
+            nextModuleId
+              ? () => {
+                  handleNextModule();
+                  askForReviewSoon();
+                }
+              : null
+          }
           // Same no-dead-ends rule as everywhere else on this screen: if
           // there is no stack to go back to, go Home rather than nowhere.
-          onHome={() =>
-            navigation.canGoBack()
-              ? navigation.goBack()
-              : navigateToHomeFallback()
-          }
+          onHome={() => {
+            if (navigation.canGoBack()) navigation.goBack();
+            else navigateToHomeFallback();
+            askForReviewSoon();
+          }}
         />
       </ScreenView>
     );
