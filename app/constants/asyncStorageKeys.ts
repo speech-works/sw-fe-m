@@ -39,6 +39,9 @@ export const ASYNC_KEYS_NAME = {
   // (`user_preferences.discoverable`) and only the server's. This decides
   // whether the ask is made loudly or sits quietly, never whether they appear.
   SW_ZSTORE_DISCOVERY_PROMPT: "SW_ZSTORE_DISCOVERY_PROMPT",
+  // When we last showed the store rating sheet, and the days something was
+  // finished. Per device, holds no entitlement. See stores/reviewPrompt.
+  SW_ZSTORE_REVIEW_PROMPT: "SW_ZSTORE_REVIEW_PROMPT",
   // Whether the user has asked to be left alone about finishing onboarding.
   // Holds NO entitlement — whether onboarding is COMPLETE is the server's
   // answer (`hasCompletedOnboarding`) and only the server's. This decides
