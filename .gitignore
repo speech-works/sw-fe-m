@@ -117,3 +117,8 @@ SECRETS.md
 app/screens/Academy/DailyPractice/pages/MirrorWork/REBUILD_SPEC.md
 app/util/analytics/analytics-tracking-map.md
 .lab/
+
+# Store API keys: never in the repo (they live in ~/.appstoreconnect and ~/.config/speechworks)
+AuthKey_*.p8
+*service-account*.json
+speechworks-play-billing-*.json
