@@ -51,9 +51,11 @@ jest.mock("../../constants/features", () => ({
 
 const mockCreatePurchaseIntent = jest.fn();
 const mockCancelPurchaseIntent = jest.fn();
+const mockMarkPurchaseIntentPending = jest.fn();
 jest.mock("../../api", () => ({
   createPurchaseIntent: (...args: unknown[]) => mockCreatePurchaseIntent(...args),
   cancelPurchaseIntent: (...args: unknown[]) => mockCancelPurchaseIntent(...args),
+  markPurchaseIntentPending: (...args: unknown[]) => mockMarkPurchaseIntentPending(...args),
 }));
 
 jest.mock("../../stores/user", () => ({
@@ -652,5 +654,38 @@ describe("sign-out: this session's payment memory does not reach the next accoun
     expect(await clearOpenCheckout("nothing-here")).toBe(true);
     (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error("disk"));
     expect(await clearOpenCheckout("panic")).toBe(false);
+  });
+});
+
+describe("D2: the app tells the server which checkout the store holds as pending", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it("marks the checkout when the store says pending", async () => {
+    mockMarkPurchaseIntentPending.mockReset().mockResolvedValue(undefined);
+    mockPurchaseStoreProduct.mockRejectedValueOnce(storeError(C.PAYMENT_PENDING_ERROR));
+    expect(await purchaseCatalogItem("panic")).toEqual({ status: "pending", kind: "store_pending" });
+    await flush();
+    expect(mockMarkPurchaseIntentPending).toHaveBeenCalledTimes(1);
+    expect(mockMarkPurchaseIntentPending).toHaveBeenCalledWith("intent-1");
+  });
+
+  it("marks nothing for an unclear answer, a purchase or a cancel", async () => {
+    mockMarkPurchaseIntentPending.mockReset().mockResolvedValue(undefined);
+    mockPurchaseStoreProduct.mockRejectedValueOnce(storeError(C.NETWORK_ERROR));
+    expect(await purchaseCatalogItem("panic")).toEqual({ status: "pending", kind: "unclear" });
+    mockPurchaseStoreProduct.mockRejectedValueOnce(
+      Object.assign(storeError(C.PURCHASE_CANCELLED_ERROR), { userCancelled: true }),
+    );
+    await purchaseCatalogItem("dating");
+    await flush();
+    expect(mockMarkPurchaseIntentPending).not.toHaveBeenCalled();
+  });
+
+  it("a failed mark (offline, an older server) changes nothing", async () => {
+    mockMarkPurchaseIntentPending.mockReset().mockRejectedValue(Object.assign(new Error("HTTP 404"), { response: { status: 404 } }));
+    mockPurchaseStoreProduct.mockRejectedValueOnce(storeError(C.PAYMENT_PENDING_ERROR));
+    expect(await purchaseCatalogItem("panic")).toEqual({ status: "pending", kind: "store_pending" });
+    await flush();
+    expect((await loadOpenCheckout("user-1", "panic"))?.charge).toBe("store_pending");
   });
 });
