@@ -37,8 +37,6 @@ import GoalsAskScreen from "../Programs/GoalsAsk";
 import GoalsReportScreen from "../Programs/GoalsReport";
 import RealLifeChallenge from "../Academy/DailyPractice/pages/RealLifeChallenge";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
-import PhoneCallScreen from "../Academy/DailyPractice/pages/Exposure/PhoneCall"; // LAB-TEMP
-import FirstCallScreen from "../FirstCall"; // LAB-TEMP
 import { useUserStore } from "../../stores/user";
 import { installLabApi, patchLabScenario, setLabScenario } from "./labApi";
 import ProgramSalesFlow from "../Programs/ProgramSalesFlow";
@@ -280,8 +278,7 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
 
   if (!ready) return null;
   const moduleId = `mod-d${spec.day}`;
-  const labCall = (globalThis as any).__labCall as string | undefined; // LAB-TEMP
-  const first = labCall ? (labCall.startsWith("fc") ? "FirstCall" : "PhoneCallScreen") : spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : spec.kind === "paydock" ? "PayDock" : "Home";
+  const first = spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : spec.kind === "paydock" ? "PayDock" : "Home";
   const formBlock = blocks.find((b: any) => b.type === "FORM") ;
   const initial: Record<string, any> = {
     PackModule: { packId: PACK_ID, moduleId, initialBlockIndex: Math.max(0, spec.step - 1) },
@@ -315,8 +312,6 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
               <Stack.Screen name="ProgramGoalsAsk" component={GoalsAskScreen} />
               <Stack.Screen name="ProgramGoalsReport" component={GoalsReportScreen} />
               <Stack.Screen name="PayDock">{() => <PayDock pay={spec.pay} />}</Stack.Screen>
-              <Stack.Screen name="PhoneCallScreen" component={PhoneCallScreen} initialParams={{}} />
-              <Stack.Screen name="FirstCall" component={FirstCallScreen} initialParams={{ offer: { available: true, scenario: { activityId: "ex-lab", callerName: "Maya", callerDesignation: "A friend of a friend", icon: "user", action: null } } }} />
               <Stack.Screen name="Missing" component={Missing} />
             </Stack.Navigator>
           </NavigationContainer>
