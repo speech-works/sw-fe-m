@@ -37,6 +37,8 @@ import GoalsAskScreen from "../Programs/GoalsAsk";
 import GoalsReportScreen from "../Programs/GoalsReport";
 import RealLifeChallenge from "../Academy/DailyPractice/pages/RealLifeChallenge";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
+import PhoneCallScreen from "../Academy/DailyPractice/pages/Exposure/PhoneCall"; // LAB-TEMP
+import FirstCallScreen from "../FirstCall"; // LAB-TEMP
 import { useUserStore } from "../../stores/user";
 import { installLabApi, patchLabScenario, setLabScenario } from "./labApi";
 import ProgramSalesFlow from "../Programs/ProgramSalesFlow";
@@ -115,6 +117,8 @@ async function seedPayment(pay: LabPay | undefined) {
     markProgramPending(PAY_KEY, "other_account");
   }
 }
+/** Payment previews and their restores, one at a time across mounts. */
+let labPayQueue: Promise<void> = Promise.resolve();
 async function clearPayment() {
   clearProgramPending(PAY_KEY);
   forgetJustOwned(PAY_KEY);
@@ -223,17 +227,28 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
     useUserStore.setState({ user: { id: "lab-user", email: "lab@example.test", firstName: "Sam", name: "Sam" } as any });
     // Payment previews only: keep the phone's real open-checkout records aside
     // and put them back after, so a lab run never loses a real payment wait.
+    // Previews run one after another (labPayQueue): a new one starts only once
+    // the last one has put the real records back.
     let alive = true;
     let flip: ReturnType<typeof setTimeout> | null = null;
     let saved: string | null = null;
-    const setup = (async () => {
-      if (!paying) return;
-      saved = await AsyncStorage.getItem(ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS).catch(() => null);
+    let backedUp = false;
+    const setup = labPayQueue.then(async () => {
+      if (!paying || !alive) return;
+      try {
+        saved = await AsyncStorage.getItem(ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS);
+        backedUp = true;
+      } catch (error) {
+        // No backup, no touching storage: the real records stay as they are.
+        console.warn("[lab] could not back up the open checkouts; payment preview skipped", error);
+        return;
+      }
       if (!alive) return;
       await clearPayment();
       if (!alive) return;
       await seedPayment(spec.pay);
-    })();
+    });
+    labPayQueue = setup.catch(() => {});
     void setup.then(() => {
       if (!alive) return;
       setReady(true);
@@ -246,10 +261,12 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
       off();
       if (!paying) return;
       // after any seed write still in flight, then the real records come back
-      void setup.finally(async () => {
+      const restore = setup.catch(() => {}).then(async () => {
+        if (!backedUp) return;
         await clearPayment();
         if (saved !== null) await AsyncStorage.setItem(ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS, saved).catch(() => {});
       });
+      labPayQueue = restore.catch(() => {});
     };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // web: run the actions once the screen is up
@@ -263,7 +280,8 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
 
   if (!ready) return null;
   const moduleId = `mod-d${spec.day}`;
-  const first = spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : spec.kind === "paydock" ? "PayDock" : "Home";
+  const labCall = (globalThis as any).__labCall as string | undefined; // LAB-TEMP
+  const first = labCall ? (labCall.startsWith("fc") ? "FirstCall" : "PhoneCallScreen") : spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : spec.kind === "paydock" ? "PayDock" : "Home";
   const formBlock = blocks.find((b: any) => b.type === "FORM") ;
   const initial: Record<string, any> = {
     PackModule: { packId: PACK_ID, moduleId, initialBlockIndex: Math.max(0, spec.step - 1) },
@@ -297,6 +315,8 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
               <Stack.Screen name="ProgramGoalsAsk" component={GoalsAskScreen} />
               <Stack.Screen name="ProgramGoalsReport" component={GoalsReportScreen} />
               <Stack.Screen name="PayDock">{() => <PayDock pay={spec.pay} />}</Stack.Screen>
+              <Stack.Screen name="PhoneCallScreen" component={PhoneCallScreen} initialParams={{}} />
+              <Stack.Screen name="FirstCall" component={FirstCallScreen} initialParams={{ offer: { available: true, scenario: { activityId: "ex-lab", callerName: "Maya", callerDesignation: "A friend of a friend", icon: "user", action: null } } }} />
               <Stack.Screen name="Missing" component={Missing} />
             </Stack.Navigator>
           </NavigationContainer>
