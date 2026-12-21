@@ -18,6 +18,15 @@
 // exists, so they stay retryable whatever their code.
 import { PURCHASES_ERROR_CODE } from "react-native-purchases";
 import { baseProductId } from "./selectStoreProduct";
+import { OTHER_ACCOUNT_TITLE, type CheckoutOpenKind } from "./checkoutCopy";
+
+export type { CheckoutOpenKind };
+export {
+  START_DAY_ONE_LABEL,
+  boughtTitle,
+  checkoutOpenLine,
+  dayOneLine,
+} from "./checkoutCopy";
 
 /** Where in the purchase the store error came from. */
 export type StorePhase = "lookup" | "purchase";
@@ -55,12 +64,14 @@ const NOT_CHARGED_CODES: ReadonlySet<string> = new Set([
   PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR,
   PURCHASES_ERROR_CODE.PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR,
   PURCHASES_ERROR_CODE.INELIGIBLE_ERROR,
-  // The store refused the payment itself (declined card, store outage, bad
-  // purchase): no transaction exists, so nothing was taken. Treating these as
-  // "payment received" hid Buy from someone whose card simply failed.
-  PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR,
+  // The store refused the payment itself (a declined card, a bad purchase):
+  // no transaction exists, so nothing was taken. Treating it as "payment
+  // received" hid Buy from someone whose card simply failed.
   PURCHASES_ERROR_CODE.PURCHASE_INVALID_ERROR,
-  PURCHASES_ERROR_CODE.PRODUCT_REQUEST_TIMED_OUT_ERROR,
+  // STORE_PROBLEM_ERROR and PRODUCT_REQUEST_TIMED_OUT_ERROR are NOT here any
+  // more (C9, founder 2026-12-20). From the purchase call both can follow a
+  // real charge, so "not charged" was a guess, and on iPhone a "Try again"
+  // could charge twice. They are in UNCLEAR_CODES below.
   PURCHASES_ERROR_CODE.INSUFFICIENT_PERMISSIONS_ERROR,
   PURCHASES_ERROR_CODE.CONFIGURATION_ERROR,
   PURCHASES_ERROR_CODE.INVALID_CREDENTIALS_ERROR,
@@ -111,7 +122,14 @@ const UNCLEAR_CODES: ReadonlySet<string> = new Set([
   PURCHASES_ERROR_CODE.RECEIPT_ALREADY_IN_USE_ERROR,
   // Same as RECEIPT_ALREADY_IN_USE_ERROR, for a subscription on another user.
   PURCHASES_ERROR_CODE.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR,
+  // The store had a problem while it ran the purchase (an App Store or Play
+  // outage, a dropped reply). It can come after Apple or Google took the
+  // money. The wait ends by the store check, never by a guess (C8).
+  PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR,
+  // The store did not answer in time. The payment may have gone through.
+  PURCHASES_ERROR_CODE.PRODUCT_REQUEST_TIMED_OUT_ERROR,
 ]);
+
 
 export function classifyStoreError(
   code: string | undefined,
@@ -251,6 +269,29 @@ export const CHECKING_PAYMENT_LABEL = "Checking your payment…";
 /** F3, the one-time note above Buy once it is certain nothing was paid. */
 export const NO_PAYMENT_NOTE =
   "No payment went through. Nothing was charged. You can buy it now.";
+/**
+ * C8, the one-time note above Buy once an unclear or store-pending payment
+ * is certain not to have gone through (founder, N14, 2026-12-20). Buy is the
+ * "Try again".
+ */
+export const PAYMENT_FAILED_NOTE =
+  "The payment did not go through. You were not charged.";
+
+/** C11, the line while the store may still hold an earlier payment. */
+export function earlierPaymentWithStoreLine(platformOS: string = "android"): string {
+  return platformOS === "ios"
+    ? "Your last payment is still with the App Store."
+    : "Your last payment is still with Google Play.";
+}
+
+/**
+ * C11, the disabled Buy button while the store may still hold an earlier
+ * payment. Up to 3 days on Google Play and 26 hours on the App Store, so it
+ * names who we wait for and shows no spinner (founder, F2, 2026-12-21).
+ */
+export function waitingForStoreLabel(platformOS: string = "android"): string {
+  return platformOS === "ios" ? "Waiting for the App Store" : "Waiting for Google Play";
+}
 
 /**
  * What the Buy button of a program (or the credit top-up) may do right now.
@@ -259,11 +300,18 @@ export const NO_PAYMENT_NOTE =
  *  finishing_earlier  F1: the earlier purchase is being finished. Disabled.
  *  checking_payment   F3: an open checkout is being checked. Disabled.
  */
-export type BuyNote = "earlier_finished" | "no_payment";
+export type BuyNote = "earlier_finished" | "no_payment" | "payment_failed";
 export type BuyGate =
   | { state: "ready"; note: BuyNote | null }
   | { state: "finishing_earlier" }
-  | { state: "checking_payment" };
+  | { state: "checking_payment" }
+  /**
+   * C11: Google refused Buy because a purchase of the same price tier is
+   * still open, and that purchase may be a payment Google Play still holds
+   * as pending. Finishing cannot end it, and "Your last purchase has
+   * finished" would be false. No Buy until it ends.
+   */
+  | { state: "earlier_pending" };
 
 export const BUY_READY: BuyGate = { state: "ready", note: null };
 
@@ -273,11 +321,26 @@ export interface BuyGateView {
   line: string | null;
   /** The disabled button's label (with a spinner), or null for normal Buy. */
   busyLabel: string | null;
+  /** False: the busy button shows no spinner (a wait of days). Default true. */
+  spinner?: boolean;
   /** The one-time note above Buy (neutral info icon), or null. */
   note: string | null;
 }
 
-export function buyGateView(gate: BuyGate, product: SettleProduct): BuyGateView {
+export function buyGateView(
+  gate: BuyGate,
+  product: SettleProduct,
+  platformOS: string = "android",
+): BuyGateView {
+  if (gate.state === "earlier_pending") {
+    return {
+      line: earlierPaymentWithStoreLine(platformOS),
+      busyLabel: waitingForStoreLabel(platformOS),
+      // This wait can last days, so nothing spins (founder, F2, 2026-12-21).
+      spinner: false,
+      note: null,
+    };
+  }
   if (gate.state === "finishing_earlier") {
     return { line: EARLIER_PURCHASE_WAIT_LINE, busyLabel: PLEASE_WAIT_LABEL, note: null };
   }
@@ -297,6 +360,9 @@ export function buyGateView(gate: BuyGate, product: SettleProduct): BuyGateView 
   if (gate.note === "no_payment") {
     return { line: null, busyLabel: null, note: NO_PAYMENT_NOTE };
   }
+  if (gate.note === "payment_failed") {
+    return { line: null, busyLabel: null, note: PAYMENT_FAILED_NOTE };
+  }
   return { line: null, busyLabel: null, note: null };
 }
 
@@ -313,7 +379,13 @@ export const NOTHING_CHARGED_UNTIL_CONFIRM = "Nothing is charged until you confi
  */
 export function waitMessageCandidates(product: SettleProduct): string[] {
   return product === "program"
-    ? [EARLIER_PURCHASE_WAIT_LINE, EARLIER_PURCHASE_DONE_PROGRAM_NOTE, NO_PAYMENT_NOTE]
+    ? [
+        EARLIER_PURCHASE_WAIT_LINE,
+        EARLIER_PURCHASE_DONE_PROGRAM_NOTE,
+        NO_PAYMENT_NOTE,
+        PAYMENT_FAILED_NOTE,
+        earlierPaymentWithStoreLine("android"),
+      ]
     : [EARLIER_PURCHASE_WAIT_LINE, EARLIER_PURCHASE_DONE_CREDITS_NOTE];
 }
 
@@ -736,6 +808,225 @@ export function f3RoundVerdict(
 /** Records older than this are dropped (the backend's intent TTL). */
 export const OPEN_CHECKOUT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// ── C8: an unclear or store-pending payment, checked again ────────────────
+//
+// A record whose purchase call came back "unclear" (a network drop, a store
+// problem) or "store_pending" (a slow card on Google Play, Ask to Buy on
+// iPhone) used to lock Buy until the 7-day expiry. The founder approved
+// (C8 = A, 2026-12-20): send it through the same "certain no payment" check
+// as F3, once it is safe to ask.
+//
+//  unclear        once the backend's checkout hold is over (17 minutes with
+//                 slack). By then a real payment has had time to reach
+//                 RevenueCat and the webhook.
+//  store_pending  once the store itself can no longer complete it. Apple's
+//                 Ask to Buy request lapses after 24 hours. Google does not
+//                 publish one number for a one-time product, so we wait 3
+//                 days. Until then Buy stays hidden: a double charge is worse
+//                 than a wait. (On Android, Google also refuses a second buy
+//                 of the same tier while one is pending.)
+//  after_charge   never. The store said it charged.
+
+/** How long a store-pending payment can still complete, per store. */
+export function storePendingLapseMs(platformOS: string): number {
+  return platformOS === "ios"
+    ? 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000
+    : 3 * 24 * 60 * 60 * 1000;
+}
+
+/** The instant a charged record may be checked for "no payment", or null. */
+export function chargeRecheckAt(
+  checkout: Pick<OpenCheckout, "charge" | "startedAt" | "holdEndsAt">,
+  platformOS: string,
+): number | null {
+  if (checkout.charge === "unclear") return checkout.holdEndsAt;
+  if (checkout.charge === "store_pending") {
+    return checkout.startedAt + storePendingLapseMs(platformOS);
+  }
+  return null;
+}
+
+/**
+ * The C8 rule. True only when every signal agrees nothing was paid for an
+ * unclear or store-pending record: not owned, the time above has passed, the
+ * backend released the checkout (not "paid"), the store answered just now,
+ * and it lists no purchase of this product since the checkout started.
+ */
+export function certainNoPaymentAfterCharge(
+  e: NoPaymentEvidence & { platformOS: string },
+): boolean {
+  if (e.owned) return false;
+  const at = chargeRecheckAt(e.checkout, e.platformOS);
+  if (at === null || e.now < at) return false;
+  if (!e.intentReleased) return false;
+  return e.storeSynced && !e.storeHasPurchase;
+}
+
+/**
+ * Is a store read FRESH, not RevenueCat's cache? `requestDate` is the time
+ * RevenueCat's server answered. On iPhone `getCustomerInfo` hands back the
+ * cache even when it is stale, so an old read is never proof that the store
+ * has nothing.
+ *
+ * Fresh when it is newer than the cached answer read just before the ask
+ * (`before`; this test does not care how far the phone's clock is off), or,
+ * with no cached answer to compare, when it is no older than the ask by our
+ * clock less the slack. Unreadable answers "not fresh", which keeps the wait.
+ */
+export function freshStoreRead(
+  requestDate: unknown,
+  { askedAt, before }: { askedAt: number; before: unknown },
+): boolean {
+  if (typeof requestDate !== "string") return false;
+  const at = Date.parse(requestDate);
+  if (!Number.isFinite(at)) return false;
+  const was = typeof before === "string" ? Date.parse(before) : NaN;
+  if (Number.isFinite(was) && at > was) return true;
+  return at >= askedAt - STORE_CLOCK_SLACK_MS;
+}
+
+// ── C11: an earlier payment the store may still hold as pending ───────────
+//
+// Google refuses a purchase of a tier while an earlier purchase of it is
+// open, and a payment Google holds as pending counts as open. Finishing
+// (restore) posts and consumes only payments that went through, so it cannot
+// end a pending one. Two signals say one may be pending:
+//  (a) this phone has a store-pending record of the same tier that has not
+//      lapsed (another program bought on the same price tier), or
+//  (b) Google refused this tier again after a finish step ran in this
+//      session: whatever it still holds is not a finished payment.
+// Either one, with nothing newly posted by the finish step, means "Your last
+// payment is still with Google Play." and no Buy.
+
+/** When the F1 finish step last ran to the end, per tier, this session. */
+const tierFinishedAt = new Map<string, number>();
+/** Tiers Google refused again after a finish step, with that step's time. */
+const tiersHeld = new Map<string, number>();
+
+export function noteEarlierFinished(productId: string, at: number): void {
+  tierFinishedAt.set(baseProductId(productId), at);
+}
+
+/** Google refused this tier. After a finish step that means it still holds one. */
+export function noteTierRefused(productId: string): void {
+  const tier = baseProductId(productId);
+  const finishedAt = tierFinishedAt.get(tier);
+  if (finishedAt !== undefined) tiersHeld.set(tier, finishedAt);
+}
+
+/** Since when Google is known to hold this tier after a finish, or null. */
+export function tierHeldSince(productId: string): number | null {
+  return tiersHeld.get(baseProductId(productId)) ?? null;
+}
+
+/** The finish step posted a new purchase of this tier: the hold is over. */
+export function clearTierHeld(productId: string): void {
+  tiersHeld.delete(baseProductId(productId));
+}
+
+/**
+ * The latest purchase of `productId` in a store transaction list (ms), or
+ * null. Unreadable entries are skipped: here a purchase that cannot be read
+ * must not count as "the pending one completed".
+ */
+export function latestStorePurchaseOf(transactions: unknown, productId: string): number | null {
+  if (!Array.isArray(transactions)) return null;
+  const wanted = baseProductId(productId);
+  let latest: number | null = null;
+  for (const t of transactions) {
+    if (!t || typeof t !== "object") continue;
+    const { productIdentifier, purchaseDate } = t as {
+      productIdentifier?: unknown;
+      purchaseDate?: unknown;
+    };
+    if (typeof productIdentifier !== "string" || baseProductId(productIdentifier) !== wanted) {
+      continue;
+    }
+    const at = typeof purchaseDate === "string" ? Date.parse(purchaseDate) : NaN;
+    if (Number.isFinite(at)) latest = latest === null ? at : Math.max(latest, at);
+  }
+  return latest;
+}
+
+/**
+ * True when an earlier payment of this tier may still be pending with the
+ * store, so the note "Your last purchase has finished" would be false.
+ *
+ * Not pending once the finish step just posted a purchase of this tier, or
+ * once the store lists one made since the pending began (Google completed it,
+ * and RevenueCat may have posted it on its own).
+ */
+export function earlierPaymentMayBePending(input: {
+  /** earlierPurchaseSuspectSince's answer: non-null means one was just posted. */
+  suspectSince: number | null;
+  /** The store's transaction list after the finish step. */
+  after: unknown;
+  /** tierHeldSince's answer. */
+  heldSince: number | null;
+  /** Every open-checkout record of this user. */
+  records: readonly OpenCheckout[];
+  productId: string;
+  now: number;
+  platformOS: string;
+}): boolean {
+  if (input.suspectSince !== null) return false;
+  const latest = latestStorePurchaseOf(input.after, input.productId);
+  const completedSince = (since: number) =>
+    latest !== null && latest >= since - STORE_CLOCK_SLACK_MS;
+  if (input.heldSince !== null && !completedSince(input.heldSince)) return true;
+  const tier = baseProductId(input.productId);
+  return input.records.some(
+    (r) =>
+      r.charge === "store_pending" &&
+      !r.noCharge &&
+      baseProductId(r.productId) === tier &&
+      input.now < r.startedAt + storePendingLapseMs(input.platformOS) &&
+      !completedSince(r.startedAt),
+  );
+}
+
+// ── P5: one answer to "is a payment open for this program?" ──────────────
+//
+// Home, the Programs shelf and the program page must agree. The answer comes
+// from this phone's open-checkout records (openCheckout.ts) and this
+// session's pending latch (below), read through this one function.
+
+export function checkoutOpenKind(
+  catalogKey: string,
+  records: readonly OpenCheckout[],
+  latched: PendingKind | null,
+): CheckoutOpenKind | null {
+  if (latched === "other_account") return "other_account";
+  if (latched !== null) return "pending";
+  // A record the store said had no charge (only the release call failed) is
+  // not a payment. The program page releases it and offers Buy.
+  return records.some((r) => r.catalogKey === catalogKey && !r.noCharge)
+    ? "pending"
+    : null;
+}
+
+/**
+ * Programs whose open payment went through in this session, so Home can say
+ * "<program> is yours. Day 1: ..." In memory: a cold start forgets it, and
+ * the program then shows as owned in the ordinary way.
+ */
+const justOwned = new Set<string>();
+
+export function markJustOwned(catalogKey: string): void {
+  if (justOwned.has(catalogKey)) return;
+  justOwned.add(catalogKey);
+  notifyCheckoutsChanged();
+}
+
+export function justOwnedKeys(): string[] {
+  return Array.from(justOwned);
+}
+
+/** Day 1 was started (or the card cannot be shown): stop showing it. */
+export function forgetJustOwned(catalogKey: string): void {
+  if (justOwned.delete(catalogKey)) notifyCheckoutsChanged();
+}
+
 // ── Paid on the other account ─────────────────────────────────────────────
 //
 // One store account (Apple account, Google Play account) can sit under two
@@ -743,7 +1034,7 @@ export const OPEN_CHECKOUT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // the account that paid (one payment, one account). So when B's purchase ends
 // up with A, B's wait can never end, and "it unlocks on its own" is untrue.
 
-export const OTHER_ACCOUNT_TITLE = "Paid on your other account";
+export { OTHER_ACCOUNT_TITLE };
 
 /** The store account named the way the person knows it on this phone. */
 export function storeAccountName(platformOS: string): string {
@@ -886,15 +1177,22 @@ export function pendingLine(
 const pendingPrograms = new Map<string, PendingKind>();
 
 export function markProgramPending(catalogKey: string, kind: PendingKind): void {
+  if (pendingPrograms.get(catalogKey) === kind) return;
   pendingPrograms.set(catalogKey, kind);
+  notifyCheckoutsChanged();
 }
 
 export function programPending(catalogKey: string): PendingKind | null {
   return pendingPrograms.get(catalogKey) ?? null;
 }
 
+/** Every program latched as pending in this session. */
+export function pendingProgramKeys(): string[] {
+  return Array.from(pendingPrograms.keys());
+}
+
 export function clearProgramPending(catalogKey: string): void {
-  pendingPrograms.delete(catalogKey);
+  if (pendingPrograms.delete(catalogKey)) notifyCheckoutsChanged();
 }
 
 /** The credit top-up waiting for its grant, and the balance it started from. */
@@ -934,6 +1232,9 @@ export function __resetPendingForTests(): void {
   pendingPrograms.clear();
   attempts.clear();
   pendingCredits = null;
+  tierFinishedAt.clear();
+  tiersHeld.clear();
+  justOwned.clear();
 }
 
 // ── "Purchases may have changed, read again" ──────────────────────────────
@@ -959,6 +1260,31 @@ export function notifyPurchasesMayHaveChanged(): void {
       l();
     } catch (error) {
       console.error("[purchaseSettlement] listener failed:", error);
+    }
+  }
+}
+
+// ── "An open checkout changed" ────────────────────────────────────────────
+//
+// Fired when a record on this phone is written or cleared (openCheckout.ts),
+// when the pending latch changes, and when a program is marked just owned.
+// Home and the Programs shelf listen and read checkoutOpenKind again.
+
+const checkoutListeners = new Set<Listener>();
+
+export function onCheckoutsChanged(listener: Listener): () => void {
+  checkoutListeners.add(listener);
+  return () => {
+    checkoutListeners.delete(listener);
+  };
+}
+
+export function notifyCheckoutsChanged(): void {
+  for (const l of Array.from(checkoutListeners)) {
+    try {
+      l();
+    } catch (error) {
+      console.error("[purchaseSettlement] checkout listener failed:", error);
     }
   }
 }

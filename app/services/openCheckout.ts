@@ -14,7 +14,17 @@
 // user-scoped keys (ASYNC_KEYS_NAME), and each record carries its user id.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ASYNC_KEYS_NAME } from "../constants/asyncStorageKeys";
-import { OPEN_CHECKOUT_MAX_AGE_MS, type OpenCheckout } from "./purchaseSettlement";
+import {
+  OPEN_CHECKOUT_MAX_AGE_MS,
+  checkoutOpenKind,
+  clearProgramPending,
+  markJustOwned,
+  notifyCheckoutsChanged,
+  pendingProgramKeys,
+  programPending,
+  type CheckoutOpenKind,
+  type OpenCheckout,
+} from "./purchaseSettlement";
 
 const KEY = ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS;
 
@@ -68,6 +78,8 @@ async function writeAll(records: Records): Promise<void> {
   } catch (error) {
     console.warn("[openCheckout] write failed:", error);
   }
+  // Home and the Programs shelf read the open checkouts again (P5).
+  notifyCheckoutsChanged();
 }
 
 /** The open checkout for this user and program, or null. */
@@ -111,4 +123,52 @@ export async function clearOpenCheckout(catalogKey: string): Promise<void> {
   if (!(catalogKey in all)) return;
   delete all[catalogKey];
   await writeAll(all);
+}
+
+/**
+ * P5: every program of this user with an open payment, and what kind. The one
+ * reader for Home, the Programs shelf and anything else that picks an offer,
+ * a buy line or a program card: the records on this phone plus this
+ * session's pending latch, through checkoutOpenKind.
+ *
+ * Signing out wipes the records (ASYNC_KEYS_NAME), so a payment still open
+ * then is forgotten here. A server field ("payment open" per offer) is planned
+ * for that.
+ */
+export async function loadOpenCheckoutKinds(
+  userId: string | null | undefined,
+): Promise<Record<string, CheckoutOpenKind>> {
+  const records = await loadAllOpenCheckouts(userId);
+  const keys = new Set<string>([
+    ...records.map((r) => r.catalogKey),
+    ...pendingProgramKeys(),
+  ]);
+  const out: Record<string, CheckoutOpenKind> = {};
+  for (const key of keys) {
+    const kind = checkoutOpenKind(key, records, programPending(key));
+    if (kind) out[key] = kind;
+  }
+  return out;
+}
+
+/**
+ * The server now says these programs are owned. Any open payment for one of
+ * them went through: clear its record and latch, and mark it just owned so
+ * Home can say "<program> is yours." Ownership is only ever the server's
+ * answer; this only tidies what the phone was holding.
+ */
+export async function settleOwnedCheckouts(
+  userId: string | null | undefined,
+  owned: readonly { key: string; owned: boolean }[],
+): Promise<string[]> {
+  const open = await loadOpenCheckoutKinds(userId);
+  const settled: string[] = [];
+  for (const item of owned) {
+    if (!item.owned || !open[item.key]) continue;
+    settled.push(item.key);
+    clearProgramPending(item.key);
+    await clearOpenCheckout(item.key);
+    markJustOwned(item.key);
+  }
+  return settled;
 }

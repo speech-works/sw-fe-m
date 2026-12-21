@@ -57,10 +57,14 @@ import { STORE_SUBSCRIPTIONS_URL } from "../util/functions/paywallView";
 import { baseProductId, selectStoreProduct } from "./selectStoreProduct";
 import { httpStatus } from "../util/functions/apiError";
 import {
+  certainNoPaymentAfterCharge,
+  chargeRecheckAt,
   checkoutStartedNow,
   classifyStoreError,
+  clearProgramPending,
   finishRetryDelayMs,
   foreignItemMatchesAttempt,
+  freshStoreRead,
   grantCheckVerdict,
   intentConflictFrom,
   lastAttempt,
@@ -348,6 +352,10 @@ export type PurchaseOutcome =
    */
   | { status: "earlier_purchase_open" };
 
+/** The cautious line for an error that may have followed a charge. */
+const MAYBE_CHARGED_MESSAGE =
+  "Something went wrong. If you were charged, tap Restore Purchases before you try again.";
+
 /**
  * ── WHAT THE USER IS TOLD WHEN A PURCHASE FAILS ──────────────────────────────
  *
@@ -364,7 +372,15 @@ export type PurchaseOutcome =
  * digits ("1", "2", …) rather than numbers. Compare against the enum members,
  * never against a number literal.
  */
-export function storeErrorMessage(code: string | undefined): string {
+export function storeErrorMessage(
+  code: string | undefined,
+  /**
+   * Where the error came from. "lookup" (the default) is before any payment
+   * sheet exists. "purchase" is the purchase call, after which a store
+   * problem or a timeout can follow a real charge (C9).
+   */
+  phase: StorePhase = "lookup",
+): string {
   switch (code) {
     // The store took the payment attempt and the bank or Apple/Google said no.
     case PURCHASES_ERROR_CODE.PURCHASE_INVALID_ERROR:
@@ -396,8 +412,12 @@ export function storeErrorMessage(code: string | undefined): string {
       return "We couldn't reach the store. Check your connection and try again.";
 
     // The store itself is unhappy (App Store / Play outage, sandbox trouble).
+    // Before the payment sheet (the product lookup) nothing can have been
+    // charged. From the purchase call it can follow a real charge (C9), so
+    // there it gets the cautious catch-all below, never "not charged".
     case PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR:
     case PURCHASES_ERROR_CODE.PRODUCT_REQUEST_TIMED_OUT_ERROR:
+      if (phase === "purchase") return MAYBE_CHARGED_MESSAGE;
       return "The payment did not go through, so you were not charged. Please try again.";
 
     // A charge is in flight AT THIS MOMENT. "Try again" is the one thing that
@@ -428,7 +448,7 @@ export function storeErrorMessage(code: string | undefined): string {
     // sentence carry that button (ExhaustionSheet and Payments), so the advice
     // is never a dead end.
     default:
-      return "Something went wrong. If you were charged, tap Restore Purchases before you try again.";
+      return MAYBE_CHARGED_MESSAGE;
   }
 }
 
@@ -468,7 +488,7 @@ function outcomeFromStoreError(
       return { status: "pending", kind: "unclear" };
     }
   }
-  return { status: "error", message: storeErrorMessage(code) };
+  return { status: "error", message: storeErrorMessage(code, phase) };
 }
 
 /**
@@ -643,7 +663,20 @@ export async function releaseCheckout(
  * On Android the earlier payment reaches RevenueCat here, its webhook resolves
  * the checkout that was open when it was made, and that program is granted.
  */
-export async function finishOpenStorePurchases(): Promise<CustomerInfo | null> {
+export async function finishOpenStorePurchases(
+  {
+    /**
+     * iOS only: drop RevenueCat's cached customer info first, so the read goes
+     * to the network. `getCustomerInfo` otherwise answers from the cache even
+     * when it is stale (purchases-ios CustomerInfoManager, `.cachedOrFetched`).
+     * A network read also posts any StoreKit transaction left unfinished
+     * before it fetches, so a payment whose receipt post failed shows up in it.
+     * Never prompts. Used by the "no payment" checks, where a stale cache could
+     * reopen Buy after a real charge.
+     */
+    fresh = false,
+  }: { fresh?: boolean } = {},
+): Promise<CustomerInfo | null> {
   if (!purchasesAvailable()) return null;
   configurePurchases();
   try {
@@ -654,6 +687,7 @@ export async function finishOpenStorePurchases(): Promise<CustomerInfo | null> {
     }
     if (Platform.OS === "android") return await Purchases.restorePurchases();
     // iOS: read only. No sync, no restore, so no sign-in prompt (see above).
+    if (fresh) await Purchases.invalidateCustomerInfoCache();
     return await Purchases.getCustomerInfo();
   } catch (error) {
     console.warn("[purchases] finishing open store purchases failed:", error);
@@ -663,15 +697,19 @@ export async function finishOpenStorePurchases(): Promise<CustomerInfo | null> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The store's transaction list as RevenueCat has it now (cached), or null. */
-async function knownStoreTransactions(): Promise<unknown> {
+/** RevenueCat's customer info as it has it now (often cached), or null. */
+async function cachedCustomerInfo(): Promise<CustomerInfo | null> {
   try {
-    const info = await Purchases.getCustomerInfo();
-    return info?.nonSubscriptionTransactions ?? null;
+    return (await Purchases.getCustomerInfo()) ?? null;
   } catch (error) {
     console.warn("[purchases] could not read customer info:", error);
     return null;
   }
+}
+
+/** The store's transaction list as RevenueCat has it now (cached), or null. */
+async function knownStoreTransactions(): Promise<unknown> {
+  return (await cachedCustomerInfo())?.nonSubscriptionTransactions ?? null;
 }
 
 /** What the F1 finish step saw: the store's list before it, and after it. */
@@ -713,8 +751,18 @@ export async function finishEarlierPurchase(
 export async function storeCheckForCheckout(
   checkout: Pick<OpenCheckout, "productId" | "startedAt">,
 ): Promise<{ synced: boolean; hasPurchase: boolean }> {
-  const info = await finishOpenStorePurchases();
+  const askedAt = Date.now();
+  // The cached answer's date, read before the ask, so a fresh one can be told
+  // from it whatever the phone's clock says.
+  const before = (await cachedCustomerInfo())?.requestDate ?? null;
+  const info = await finishOpenStorePurchases({ fresh: true });
   if (!info) return { synced: false, hasPurchase: true };
+  // An answer that is not newer is RevenueCat's cache, not the store now. It
+  // proves nothing about a payment made since, so it is not a sync.
+  if (!freshStoreRead(info.requestDate, { askedAt, before })) {
+    console.warn("[purchases] the store check got a cached answer; checking again later.");
+    return { synced: false, hasPurchase: true };
+  }
   return {
     synced: true,
     hasPurchase: storeHasPurchaseSince(
@@ -723,6 +771,63 @@ export async function storeCheckForCheckout(
       checkout.startedAt,
     ),
   };
+}
+
+/** What one C8 round decided for an unclear or store-pending checkout. */
+export type ChargedRecheck =
+  /** Too early to ask (the hold, or the store's own limit, is not over). */
+  | "not_due"
+  /** The grant landed. */
+  | "landed"
+  /** The server lists the payment as another Speechworks account's. */
+  | "other_account"
+  /** Certain nothing was paid. The record is cleared: Buy, with the note. */
+  | "no_payment"
+  /** A payment may exist, or a signal could not be read. Keep waiting. */
+  | "keep_waiting";
+
+/**
+ * C8: one round of the check for a checkout whose purchase call came back
+ * "unclear" or "store_pending". In this order, and stopping at the first
+ * that is not a clear "nothing":
+ *  1. is it time? (chargeRecheckAt)
+ *  2. our server: did the grant land? (`confirmOwned`, the forced reconcile)
+ *  3. the store, a fresh read: any purchase of this tier since the start?
+ *  4. our server: release the checkout. "paid" or no answer keeps the wait.
+ * Only when all agree (certainNoPaymentAfterCharge) is the record cleared and
+ * "no_payment" returned. Never opens a store sheet, never prompts.
+ */
+export async function recheckChargedCheckout(
+  checkout: OpenCheckout,
+  confirmOwned: () => Promise<"landed" | "waiting" | "other_account">,
+  {
+    now = () => Date.now(),
+    platformOS = Platform.OS,
+  }: { now?: () => number; platformOS?: string } = {},
+): Promise<ChargedRecheck> {
+  const at = chargeRecheckAt(checkout, platformOS);
+  if (at === null) return "keep_waiting";
+  if (now() < at) return "not_due";
+  const owned = await confirmOwned();
+  if (owned !== "waiting") return owned;
+  const store = await storeCheckForCheckout(checkout);
+  if (!store.synced || store.hasPurchase) return "keep_waiting";
+  const released = checkout.intentId
+    ? (await releaseCheckout(checkout.intentId)) === "released"
+    : false;
+  const certain = certainNoPaymentAfterCharge({
+    checkout,
+    now: now(),
+    owned: false,
+    intentReleased: released,
+    storeSynced: store.synced,
+    storeHasPurchase: store.hasPurchase,
+    platformOS,
+  });
+  if (!certain) return "keep_waiting";
+  clearProgramPending(checkout.catalogKey);
+  await clearOpenCheckout(checkout.catalogKey);
+  return "no_payment";
 }
 
 /**

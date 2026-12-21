@@ -17,13 +17,21 @@ import {
   devPaymentsHooks,
   finishEarlierPurchase,
   purchaseCatalogItem,
+  recheckChargedCheckout,
   releaseCheckout,
   storeCheckForCheckout,
 } from "../../services/purchases";
 import {
   BUY_READY,
   buyGateView,
+  chargeRecheckAt,
   checkoutFromConflict,
+  clearTierHeld,
+  earlierPaymentMayBePending,
+  markJustOwned,
+  noteEarlierFinished,
+  noteTierRefused,
+  tierHeldSince,
   decideAfterEarlierFinished,
   earlierPurchaseSuspectSince,
   f3RoundVerdict,
@@ -51,6 +59,7 @@ import {
   loadOpenCheckout,
   saveOpenCheckout,
 } from "../../services/openCheckout";
+import type { FinishedEarlierPurchase } from "../../services/purchases";
 import { useUserStore } from "../../stores/user";
 import { PaymentProblemLink } from "../../components/PaymentProblemLink";
 import { OtherAccountNotice } from "../../components/OtherAccountNotice";
@@ -129,6 +138,11 @@ async function ownedProgramKeys(): Promise<string[] | null> {
 const OPEN_CHECKOUT_RECHECK_MS = 10_000;
 /** F1: after the earlier purchase finished, how long to look for THIS grant. */
 const EARLIER_FINISHED_GRANT_LOOK_MS = 4_000;
+/**
+ * C8 and C11: how long the slower checks rest between rounds. Each round asks
+ * our server and the store, so a minute, not seconds.
+ */
+const SLOW_RECHECK_MS = 60_000;
 
 /**
  * Day one's module id, for the restart path.
@@ -459,6 +473,8 @@ const ProgramDetailScreen = () => {
       void clearOpenCheckout(offer.key);
       openCheckoutRef.current = null;
       setGate(BUY_READY);
+      // P5: Home leads with "<program> is yours. Day 1: ..." until day 1 starts.
+      markJustOwned(offer.key);
       // WITHOUT THIS, "Open" HAS NOWHERE TO SEND THEM. `ownedState` reads
       // `progress`, and the mount-time effect above only fetches it when the pack
       // is ALREADY owned — a purchase made mid-visit never triggers that fetch,
@@ -644,6 +660,9 @@ const ProgramDetailScreen = () => {
               },
               Date.now(),
             );
+          // On disk too (P5), so Home and the Programs shelf know a checkout is
+          // open, and leaving and coming back does not bring Buy back.
+          if (!stored && userId) void saveOpenCheckout(openCheckoutRef.current);
           setGate({ state: "checking_payment" });
           break;
         }
@@ -656,6 +675,9 @@ const ProgramDetailScreen = () => {
             ...payProps,
             reason: "earlier_purchase_open",
           });
+          // C11: refused again after a finish step ran in this session means
+          // Google still holds a payment of this tier, most likely a pending one.
+          noteTierRefused(offer.tierProductId);
           setGate({ state: "finishing_earlier" });
           break;
         case "paused":
@@ -731,6 +753,7 @@ const ProgramDetailScreen = () => {
           if (!match?.owned) return;
           clearProgramPending(catalogKey);
           void clearOpenCheckout(catalogKey);
+          markJustOwned(catalogKey);
           setOwned(true);
           if (match.packId) await fetchProgress(match.packId);
         } catch (error) {
@@ -746,11 +769,125 @@ const ProgramDetailScreen = () => {
   confirmPurchaseRef.current = confirmPurchase;
 
   /**
+   * What to do once the F1 finish step has run: look once for THIS program's
+   * grant, because the earlier purchase may have been for this very program,
+   * then decide between the note + Buy, a bounded F3 wait, the pending screen,
+   * or (C11) "Your last payment is still with Google Play." Shared by the F1
+   * wait and the C11 re-check, so both decide the same way.
+   */
+  type EarlierVerdict =
+    | { kind: "done" }
+    | { kind: "paid"; pendingKind: "after_charge" | "store_pending" }
+    | { kind: "wait"; checkout: OpenCheckout }
+    | { kind: "earlier_pending" }
+    | { kind: "note" };
+  const decideEarlier = useCallback(
+    async (
+      target: OfferItem,
+      finished: FinishedEarlierPurchase,
+      ownedBefore: string[] | null,
+      attemptStartedAt: number,
+      isAlive: () => boolean,
+    ): Promise<EarlierVerdict | null> => {
+      noteEarlierFinished(target.tierProductId, Date.now());
+      const result = await confirmPurchaseRef.current({
+        userInitiated: true,
+        timeoutMs: EARLIER_FINISHED_GRANT_LOOK_MS,
+      });
+      if (!isAlive()) return null;
+      if (result === "landed") return { kind: "done" };
+      if (result === "other_account") {
+        setCharged(true);
+        return { kind: "done" };
+      }
+      // ZERO RISK OF A DOUBLE CHARGE. Google sells the SKU again now. If the
+      // earlier purchase may have paid for THIS program (its record survives,
+      // or the store just posted a purchase of this product that no other
+      // program explains), its grant can still be on the way: a BOUNDED wait
+      // in F3 (at most 17 minutes), never the note + Buy straight away.
+      const [prior, records, ownedNow] = await Promise.all([
+        loadOpenCheckout(userId, target.key),
+        loadAllOpenCheckouts(userId),
+        ownedProgramKeys(),
+      ]);
+      if (!isAlive()) return null;
+      const suspectSince = earlierPurchaseSuspectSince({
+        before: finished.before,
+        after: finished.after,
+        productId: target.tierProductId,
+        attemptStartedAt,
+      });
+      // The finish step posted a purchase of this tier: whatever Google held
+      // has gone through.
+      if (suspectSince !== null) clearTierHeld(target.tierProductId);
+      const decision = decideAfterEarlierFinished({
+        prior,
+        suspectSince,
+        otherRecords: records.filter((r) => r.catalogKey !== target.key),
+        newlyOwnedOthers: newlyOwnedOthers(ownedBefore, ownedNow, target.key),
+        othersOwnedBefore: ownedBefore,
+        userId: userId ?? "",
+        catalogKey: target.key,
+        productId: target.tierProductId,
+        now: Date.now(),
+      });
+      if (decision.kind !== "note") return decision;
+      // C11: the note says "Your last purchase has finished". If a payment of
+      // this tier may still be pending with Google, it has not, and Google
+      // will refuse Buy again. Say so, and offer no Buy.
+      if (
+        earlierPaymentMayBePending({
+          suspectSince,
+          after: finished.after,
+          heldSince: tierHeldSince(target.tierProductId),
+          records: records.filter((r) => r.catalogKey !== target.key),
+          productId: target.tierProductId,
+          now: Date.now(),
+          platformOS: Platform.OS,
+        })
+      ) {
+        return { kind: "earlier_pending" };
+      }
+      return { kind: "note" };
+    },
+    [userId],
+  );
+
+  /** Put an F1 or C11 verdict on screen. */
+  const applyEarlierVerdict = useCallback(
+    (target: OfferItem, verdict: EarlierVerdict) => {
+      if (verdict.kind === "done") return;
+      if (verdict.kind === "paid") {
+        // This program's earlier store call came back as PAID. Never Buy
+        // again: the usual "Payment received" pending screen, with "Problem
+        // with a payment?", until the grant lands (a parked one needs a manual
+        // grant).
+        markProgramPending(target.key, verdict.pendingKind);
+        setPendingKind(verdict.pendingKind);
+        setSettleTimedOut(true);
+        setCharged(true);
+        return;
+      }
+      if (verdict.kind === "wait") {
+        openCheckoutRef.current = verdict.checkout;
+        // On disk too, so leaving and coming back does not bring Buy back.
+        if (userId) void saveOpenCheckout(verdict.checkout);
+        setGate({ state: "checking_payment" });
+        return;
+      }
+      if (verdict.kind === "earlier_pending") {
+        setGate((g) => (g.state === "earlier_pending" ? g : { state: "earlier_pending" }));
+        return;
+      }
+      setGate({ state: "ready", note: "earlier_finished" });
+    },
+    [userId],
+  );
+
+  /**
    * F1: finish the earlier open purchase while this screen is open, with a
-   * backoff (finishEarlierPurchase). Once it finished, look once for THIS
-   * program's grant, because the earlier purchase may have been for this very
-   * program. Otherwise Buy comes back with its one-time note. Nothing here
-   * starts a purchase.
+   * backoff (finishEarlierPurchase), then decide (decideEarlier). Nothing
+   * here starts a purchase.
    */
   useEffect(() => {
     if (gate.state !== "finishing_earlier" || !offer || owned) return;
@@ -763,67 +900,107 @@ const ProgramDetailScreen = () => {
       const ownedBefore = await ownedProgramKeys();
       const finished = await finishEarlierPurchase(() => alive);
       if (!finished || !alive) return;
-      const result = await confirmPurchaseRef.current({
-        userInitiated: true,
-        timeoutMs: EARLIER_FINISHED_GRANT_LOOK_MS,
-      });
-      if (!alive) return;
-      if (result === "landed") return;
-      if (result === "other_account") {
-        setCharged(true);
-        return;
-      }
-      // ZERO RISK OF A DOUBLE CHARGE. Google sells the SKU again now. If the
-      // earlier purchase may have paid for THIS program (its record survives,
-      // or the store just posted a purchase of this product that no other
-      // program explains), its grant can still be on the way: a BOUNDED wait
-      // in F3 (at most 17 minutes), never the note + Buy straight away.
-      const [prior, records, ownedNow] = await Promise.all([
-        loadOpenCheckout(userId, offer.key),
-        loadAllOpenCheckouts(userId),
-        ownedProgramKeys(),
-      ]);
-      if (!alive) return;
-      const decision = decideAfterEarlierFinished({
-        prior,
-        suspectSince: earlierPurchaseSuspectSince({
-          before: finished.before,
-          after: finished.after,
-          productId: offer.tierProductId,
-          attemptStartedAt,
-        }),
-        otherRecords: records.filter((r) => r.catalogKey !== offer.key),
-        newlyOwnedOthers: newlyOwnedOthers(ownedBefore, ownedNow, offer.key),
-        othersOwnedBefore: ownedBefore,
-        userId: userId ?? "",
-        catalogKey: offer.key,
-        productId: offer.tierProductId,
-        now: Date.now(),
-      });
-      if (decision.kind === "paid") {
-        // This program's earlier store call came back as PAID. Never Buy
-        // again: the usual "Payment received" pending screen, with "Problem
-        // with a payment?", until the grant lands (a parked one needs a manual
-        // grant).
-        markProgramPending(offer.key, decision.pendingKind);
-        setPendingKind(decision.pendingKind);
-        setSettleTimedOut(true);
-        setCharged(true);
-        return;
-      }
-      if (decision.kind === "wait") {
-        openCheckoutRef.current = decision.checkout;
-        // On disk too, so leaving and coming back does not bring Buy back.
-        if (userId) void saveOpenCheckout(decision.checkout);
-        setGate({ state: "checking_payment" });
-        return;
-      }
-      setGate({ state: "ready", note: "earlier_finished" });
+      const verdict = await decideEarlier(
+        offer,
+        finished,
+        ownedBefore,
+        attemptStartedAt,
+        () => alive,
+      );
+      if (verdict && alive) applyEarlierVerdict(offer, verdict);
     })();
     return () => {
       alive = false;
     };
-  }, [gate.state, offer, owned, userId]);
+  }, [gate.state, offer, owned, decideEarlier, applyEarlierVerdict]);
+
+  /**
+   * C11: "Your last payment is still with Google Play." Ask again every
+   * minute, the same way: finish what can be finished, and decide. When the
+   * pending payment completes (or lapses), the decision moves on by itself.
+   */
+  useEffect(() => {
+    if (gate.state !== "earlier_pending" || !offer || owned) return;
+    let alive = true;
+    const attemptStartedAt =
+      lastAttempt(programAttemptKey(offer.key))?.startedAt ?? Date.now();
+    void (async () => {
+      while (alive) {
+        await new Promise((r) => setTimeout(r, SLOW_RECHECK_MS));
+        if (!alive) return;
+        const ownedBefore = await ownedProgramKeys();
+        const finished = await finishEarlierPurchase(() => alive);
+        if (!finished || !alive) return;
+        const verdict = await decideEarlier(
+          offer,
+          finished,
+          ownedBefore,
+          attemptStartedAt,
+          () => alive,
+        );
+        if (!verdict || !alive) return;
+        if (verdict.kind === "earlier_pending") continue;
+        applyEarlierVerdict(offer, verdict);
+        return;
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [gate.state, offer, owned, decideEarlier, applyEarlierVerdict]);
+
+  /**
+   * C8: a payment whose purchase call came back "unclear", or that the store
+   * holds as pending. It used to keep this screen on "We are checking your
+   * payment" until the 7-day expiry, even when nothing was paid. Now, once it
+   * is safe to ask (chargeRecheckAt: the checkout hold for "unclear", the
+   * store's own limit for "store_pending"), each round asks our server
+   * (owned?), the store (a fresh read: any purchase of this tier since the
+   * checkout started?), and then releases the checkout. Only when all agree
+   * (certainNoPaymentAfterCharge) does Buy come back, with "The payment did
+   * not go through. You were not charged." once. Anything short of that keeps
+   * the wait. A payment the store said it took ("after_charge") is never
+   * checked this way.
+   */
+  useEffect(() => {
+    if (!charged || owned || !offer) return;
+    if (pendingKind !== "unclear" && pendingKind !== "store_pending") return;
+    let alive = true;
+    void (async () => {
+      while (alive) {
+        const record = await loadOpenCheckout(userId, offer.key);
+        if (!alive) return;
+        const at = record ? chargeRecheckAt(record, Platform.OS) : null;
+        // No record (another account, or it was wiped): nothing to check
+        // against, so the wait stays as it was.
+        if (!record || at === null) return;
+        const verdict = await recheckChargedCheckout(
+          record,
+          () => confirmPurchaseRef.current({ userInitiated: true, timeoutMs: 0 }),
+          { platformOS: Platform.OS },
+        );
+        if (!alive) return;
+        // The grant (or "paid on your other account") is already on screen.
+        if (verdict === "landed" || verdict === "other_account") return;
+        if (verdict === "no_payment") {
+          setCharged(false);
+          setPendingKind(null);
+          setSettleTimedOut(false);
+          setGate({ state: "ready", note: "payment_failed" });
+          return;
+        }
+        const left = at - Date.now();
+        const wait =
+          verdict === "not_due"
+            ? Math.min(Math.max(left, 1_000), SLOW_RECHECK_MS)
+            : SLOW_RECHECK_MS;
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [charged, owned, offer, pendingKind, userId]);
 
   /**
    * F3: an open checkout for this program. Keep asking our server whether the
@@ -1400,7 +1577,7 @@ const ProgramDetailScreen = () => {
     );
   }
 
-  const gateView = buyGateView(gate, "program");
+  const gateView = buyGateView(gate, "program", Platform.OS);
 
   // NOT OWNED — the immersive, conversion-focused sales flow. Every honesty rule
   // above still holds: the flow only PRESENTS the offer/brochure it's handed and
@@ -1416,6 +1593,7 @@ const ProgramDetailScreen = () => {
       pausedLine={purchasesPaused ? PURCHASES_PAUSED_LINE : null}
       statusLine={gateView.line}
       busyLabel={gateView.busyLabel}
+      busySpinner={gateView.spinner ?? true}
       note={gateView.note}
       onBuyTapped={() => setGate(gateAfterBuyTap)}
       onBuy={handleBuy}

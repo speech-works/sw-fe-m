@@ -32,6 +32,10 @@ import { getPackProgress, getRecommendedPack } from "../../api/packs";
 import { track } from "../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
 import PriceTag from "../../components/PriceTag";
+import { useOpenCheckouts } from "../../hooks/useOpenCheckouts";
+import { settleOwnedCheckouts } from "../../services/openCheckout";
+import { checkoutOpenLine, onPurchasesMayHaveChanged } from "../../services/purchaseSettlement";
+import { useUserStore } from "../../stores/user";
 import {
   size,
   Page,
@@ -122,6 +126,27 @@ const ProgramsScreen = () => {
     offerStoreIds(offers?.items ?? []),
   );
 
+  /**
+   * P5: programs with an open payment. Their cards show the wait where the
+   * price was, never a buy line (the same shared answer as Home and the
+   * program page).
+   */
+  const userId = useUserStore((s) => s.user?.id ?? null);
+  const checkouts = useOpenCheckouts();
+  const hasOpenCheckout = Object.keys(checkouts.open).length > 0;
+  /** The line for a card whose payment is open, or null for the price. */
+  const checkoutLineFor = (item: OfferItem): string | null => {
+    const kind = item.owned ? null : (checkouts.open[item.key] ?? null);
+    return kind ? checkoutOpenLine(kind, item.title) : null;
+  };
+  const [offersNonce, setOffersNonce] = useState(0);
+  // A payment may have gone through (app to the front, new customer info
+  // from the store): read the offers again while one is open.
+  useEffect(() => {
+    if (!hasOpenCheckout) return;
+    return onPurchasesMayHaveChanged(() => setOffersNonce((n) => n + 1));
+  }, [hasOpenCheckout]);
+
   // Refetched on focus so returning from a purchase shows the pack as owned
   // without a manual pull-to-refresh.
   useFocusEffect(
@@ -132,6 +157,8 @@ const ProgramsScreen = () => {
         .then((data) => {
           if (cancelled) return;
           setOffers(data);
+          // An open payment the server now lists as owned went through.
+          void settleOwnedCheckouts(userId, data.items ?? []);
         })
         .catch((error) => {
           console.error("[Programs] Failed to load offers:", error);
@@ -143,7 +170,7 @@ const ProgramsScreen = () => {
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [userId, offersNonce]),
   );
 
   /**
@@ -447,7 +474,7 @@ const ProgramsScreen = () => {
               lime achieves anywhere in this design. The hue keeps its meaning
               and finally gets a ground that suits it. */}
           <View style={styles.stubRow}>
-            <View style={[styles.claimChip, { backgroundColor: ink }]}>
+            {checkoutLineFor(item) ? null : <View style={[styles.claimChip, { backgroundColor: ink }]}>
               <Icon
                 name={icons.star}
                 size={size.iconInline}
@@ -456,7 +483,7 @@ const ProgramsScreen = () => {
               <Text variant="eyebrow" color={colors.accent.lime}>
                 TOP MATCH
               </Text>
-            </View>
+            </View>}
             <Text
               variant="label"
               color={withAlpha(ink, INK_MUTED)}
@@ -487,14 +514,18 @@ const ProgramsScreen = () => {
             {item.title}
           </Text>
 
-          {item.match?.reason ? (
+          {item.match?.reason && !checkoutLineFor(item) ? (
             <Text variant="body" color={ink} style={styles.heroReason}>
               {item.match.reason}
             </Text>
           ) : null}
 
           {/* ── 2. the deal, as one object ───────────────────────────────── */}
-          {item.owned ? null : (
+          {item.owned ? null : checkoutLineFor(item) ? (
+            <Text variant="body" color={ink}>
+              {checkoutLineFor(item)}
+            </Text>
+          ) : (
             <View
               style={[
                 styles.dealPanel,
@@ -637,7 +668,9 @@ const ProgramsScreen = () => {
           <View style={styles.coverHeroTop}>
             <CoverBook cover={cover} width={HERO_COVER_W} radius={radius.md + 2} />
             <View style={styles.coverHeroWords}>
-              <View
+              {/* F3 (founder, 2026-12-21): while a payment is open the card
+                  stops selling, as on Home. No TOP MATCH, no reason. */}
+              {checkoutLineFor(item) ? null : <View
                 style={[
                   styles.claimChip,
                   styles.coverHeroClaim,
@@ -652,7 +685,7 @@ const ProgramsScreen = () => {
                 <Text variant="eyebrow" color={colors.accent.lime}>
                   TOP MATCH
                 </Text>
-              </View>
+              </View>}
               <Text variant="eyebrow" color="secondary" numberOfLines={2}>
                 {programEyebrow(item)}
               </Text>
@@ -662,7 +695,7 @@ const ProgramsScreen = () => {
                 numberOfLines={3}
                 style={styles.coverHeroTitle}
               />
-              {item.match?.reason ? (
+              {item.match?.reason && !checkoutLineFor(item) ? (
                 <Text
                   variant="bodySm"
                   color="secondary"
@@ -680,7 +713,13 @@ const ProgramsScreen = () => {
               { borderTopColor: colors.border.hairline },
             ]}
           >
-            {item.owned ? null : (
+            {item.owned ? null : checkoutLineFor(item) ? (
+              <View style={styles.coverHeroPrice}>
+                <Text variant="bodySm" color="secondary">
+                  {checkoutLineFor(item)}
+                </Text>
+              </View>
+            ) : (
               <View style={styles.coverHeroPrice}>
                 <PriceTag
                   priceInr={item.priceInr}
@@ -697,7 +736,7 @@ const ProgramsScreen = () => {
                 ) : null}
               </View>
             )}
-            {perk && !item.owned ? (
+            {perk && !item.owned && !checkoutLineFor(item) ? (
               <View style={styles.dealPerk}>
                 <Icon
                   name={icons.gift}
@@ -755,15 +794,21 @@ const ProgramsScreen = () => {
         style={styles.tileTitle}
       />
       <View style={styles.tilePrice}>
-        <PriceTag
-          priceInr={item.priceInr}
-          anchorInr={item.anchorPriceInr}
-          priceUsd={item.priceUsd}
-          anchorUsd={item.anchorPriceUsd}
-          store={storePrices[item.tierProductId]}
-          storeAnchor={storePriceFor(storePrices, item.anchorTierProductId)}
-          compact
-        />
+        {checkoutLineFor(item) ? (
+          <Text variant="caption" color="secondary">
+            {checkoutLineFor(item)}
+          </Text>
+        ) : (
+          <PriceTag
+            priceInr={item.priceInr}
+            anchorInr={item.anchorPriceInr}
+            priceUsd={item.priceUsd}
+            anchorUsd={item.anchorPriceUsd}
+            store={storePrices[item.tierProductId]}
+            storeAnchor={storePriceFor(storePrices, item.anchorTierProductId)}
+            compact
+          />
+        )}
       </View>
       {item.arcDays ? (
         <Text variant="caption" color="tertiary" numberOfLines={1}>
@@ -1054,7 +1099,7 @@ const ProgramsScreen = () => {
                   </Text>
                 </View>
               )
-            ) : (
+            ) : checkoutLineFor(item) ? null : (
               <PriceTag
                 priceInr={item.priceInr}
                 anchorInr={item.anchorPriceInr}
@@ -1066,6 +1111,13 @@ const ProgramsScreen = () => {
               />
             )}
           </View>
+
+          {/* P5: a payment for it is open. The wait, where the price was. */}
+          {checkoutLineFor(item) ? (
+            <Text variant="bodySm" color="secondary">
+              {checkoutLineFor(item)}
+            </Text>
+          ) : null}
 
           {/* THE BLURB IS GONE, AND THAT IS THE POINT. Every card used to carry a
               marketing sentence AND this one, stacked at nearly the same weight —

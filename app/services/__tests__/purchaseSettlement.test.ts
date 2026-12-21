@@ -172,13 +172,22 @@ describe("classifyStoreError", () => {
   });
 
   it("keeps Buy for a declined or refused payment: nothing was taken", () => {
-    for (const code of [
-      C.STORE_PROBLEM_ERROR,
-      C.PURCHASE_INVALID_ERROR,
-      C.PRODUCT_REQUEST_TIMED_OUT_ERROR,
-      C.PURCHASE_NOT_ALLOWED_ERROR,
-    ]) {
+    for (const code of [C.PURCHASE_INVALID_ERROR, C.PURCHASE_NOT_ALLOWED_ERROR]) {
       expect(classifyStoreError(code, "purchase")).toBe("retryable_before_charge");
+    }
+  });
+
+  // C9 (founder, 2026-12-20): both can follow a real charge, so from the
+  // purchase call they wait like any unclear error, never "not charged".
+  it("waits on a store problem or a store timeout from the purchase call", () => {
+    for (const code of [C.STORE_PROBLEM_ERROR, C.PRODUCT_REQUEST_TIMED_OUT_ERROR]) {
+      expect(classifyStoreError(code, "purchase")).toBe("unclear");
+    }
+  });
+
+  it("keeps both retryable before the payment sheet (the product lookup)", () => {
+    for (const code of [C.STORE_PROBLEM_ERROR, C.PRODUCT_REQUEST_TIMED_OUT_ERROR]) {
+      expect(classifyStoreError(code, "lookup")).toBe("retryable_before_charge");
     }
   });
 

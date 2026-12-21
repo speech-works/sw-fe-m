@@ -22,6 +22,13 @@ import type { OfferItem } from "../../api/users";
 import type { StorePrice } from "../../services/priceDisplay";
 import CoverSlide from "./CoverSlide";
 import { programCoverFor } from "../../util/packs/programCover";
+import {
+  START_DAY_ONE_LABEL,
+  boughtTitle,
+  checkoutOpenShortLine,
+  dayOneLine,
+  type CheckoutOpenKind,
+} from "../../services/checkoutCopy";
 
 /**
  * One program in the Home carousel, in two tiers.
@@ -94,6 +101,18 @@ export interface OfferSlideProps {
    * when the top offer leads a shelf for somebody who finished what they own.
    */
   eyebrow?: string;
+  /**
+   * A payment for this program is open (P5). The slide keeps its place and
+   * shape, but draws the wait where the price and the reason were: no buy
+   * line until the store is done.
+   */
+  checkout?: CheckoutOpenKind | null;
+  /**
+   * That payment went through in this session (P5): "<program> is yours.
+   * Day 1: <title>." and the action starts day 1. `dayOneTitle` is null when
+   * the brochure could not be read; the slide then says only the first line.
+   */
+  bought?: { dayOneTitle: string | null } | null;
   /** Revealed at the exact contact frame of the full-screen rubber die. */
   onPress: (item: OfferItem) => void;
 }
@@ -104,14 +123,23 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
   storeAnchor,
   highlight,
   eyebrow,
+  checkout = null,
+  bought = null,
   onPress,
 }) => {
   const { colors, elevation } = useTheme();
   const eyebrowText = offerSlideEyebrow(item, eyebrow);
+  // Neither an open payment nor a program just bought is for sale here, so
+  // neither shows a price or the top-match treatment.
+  const forSale = !checkout && !bought;
+  const lit = !!highlight && forSale;
+  const titleText = bought ? boughtTitle(item.title) : item.title;
+  const ctaLabel = bought ? START_DAY_ONE_LABEL : CTA_LABEL;
+  const ctaIcon = bought ? icons.play : icons.journey;
 
   // Only ever rendered when the backend supplied one. With `signalLevel:
   // "none"` the backend sends no match, and `selectForYou` drops it anyway.
-  const reason = item.match?.reason ?? null;
+  const reason = forSale ? (item.match?.reason ?? null) : null;
 
   const fill = colors.accent[REC_HERO_ACCENT];
   const ink = colors.accentOn[REC_HERO_ACCENT];
@@ -155,14 +183,14 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
   // Reserved for the card's own ink, so nothing here can be mistaken for a
   // `text.*` role that would flip with the scheme — this fill is dark in both.
   const heroInk = "#FFFFFF";
-  if (__DEV__ && highlight) {
+  if (__DEV__ && lit) {
     // Copy spans the whole card, so its worst ground is the lightest stop.
     assertContrast(heroInk, liftStop, "OfferSlide top-match ramp (light stop)");
   }
 
   // Every part of the tier difference, in one object. Both skins name the same
   // keys, so neither can quietly drop a part the other has.
-  const skin = highlight
+  const skin = lit
     ? {
         bg: liftStop,
         // Rendered as a layer INSIDE the same card node, not as a different
@@ -290,7 +318,13 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
 
   // Both tiers print this as bare copy in the same slot — the reason is marked
   // by ink, not by a container.
-  const support = reason ?? item.blurb ?? null;
+  const support = checkout
+    ? checkoutOpenShortLine(checkout)
+    : bought
+      ? bought.dayOneTitle
+        ? dayOneLine(bought.dayOneTitle)
+        : null
+      : (reason ?? item.blurb ?? null);
   const supportColor = reason ? skin.reasonText : skin.blurbText;
 
   /**
@@ -307,8 +341,11 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
    */
   const cover = programCoverFor(item.key, item.coverImage);
   if (cover) {
-    const ctaBg = highlight ? colors.text.primary : colors.surface.control;
-    const ctaInk = highlight ? colors.background.canvas : colors.text.primary;
+    // "Start day 1" is the one thing to do once it is bought, so it takes the
+    // top match's bright pill (founder, F4, 2026-12-21).
+    const loudCta = lit || !!bought;
+    const ctaBg = loudCta ? colors.text.primary : colors.surface.control;
+    const ctaInk = loudCta ? colors.background.canvas : colors.text.primary;
     return (
       <PressableScale
         scaleTo={0.98}
@@ -318,11 +355,11 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
         <CoverSlide
           cover={cover}
           radius={skin.radius}
-          border={highlight ? undefined : colors.border.default}
+          border={lit ? undefined : colors.border.default}
           elevate={skin.elevate}
           label={
             <>
-              {highlight ? (
+              {lit ? (
                 <View
                   style={[
                     styles.chip,
@@ -341,16 +378,20 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
               </Text>
             </>
           }
-          title={item.title}
+          title={titleText}
           note={
             support ? (
-              <Text variant="caption" color="secondary" numberOfLines={2}>
+              <Text
+                variant="caption"
+                color="secondary"
+                numberOfLines={checkout ? 3 : 2}
+              >
                 {support}
               </Text>
             ) : null
           }
           detail={
-            <PriceTag
+            !forSale ? null : <PriceTag
               priceInr={item.priceInr}
               anchorInr={item.anchorPriceInr}
               priceUsd={item.priceUsd}
@@ -367,13 +408,13 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
                 {
                   backgroundColor: ctaBg,
                   borderColor: colors.border.strong,
-                  borderWidth: highlight ? 0 : borderWidth.hairline,
+                  borderWidth: loudCta ? 0 : borderWidth.hairline,
                 },
               ]}
             >
-              <Icon name={icons.journey} size={CTA_ICON} color={ctaInk} />
+              <Icon name={ctaIcon} size={CTA_ICON} color={ctaInk} />
               <Text variant="title" color={ctaInk} numberOfLines={1}>
-                {CTA_LABEL}
+                {ctaLabel}
               </Text>
             </View>
           }
@@ -444,26 +485,33 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
                 {eyebrowText}
               </Text>
             </View>
-            <PriceTag
-              priceInr={item.priceInr}
-              anchorInr={item.anchorPriceInr}
-              priceUsd={item.priceUsd}
-              anchorUsd={item.anchorPriceUsd}
-              store={store}
-              storeAnchor={storeAnchor}
-              compact
-              ink={skin.priceInk}
-            />
+            {forSale ? (
+              <PriceTag
+                priceInr={item.priceInr}
+                anchorInr={item.anchorPriceInr}
+                priceUsd={item.priceUsd}
+                anchorUsd={item.anchorPriceUsd}
+                store={store}
+                storeAnchor={storeAnchor}
+                compact
+                ink={skin.priceInk}
+              />
+            ) : null}
           </View>
 
           <Text variant={skin.titleVariant} color={skin.title} numberOfLines={2}>
-            {item.title}
+            {titleText}
           </Text>
 
           {/* Two lines, not three — a truncated third line of reason is worth
-              less than the air that keeps these blocks apart. */}
+              less than the air that keeps these blocks apart. The open-payment
+              line is the exception: it must be read whole. */}
           {support ? (
-            <Text variant="bodySm" color={supportColor} numberOfLines={2}>
+            <Text
+              variant="bodySm"
+              color={supportColor}
+              numberOfLines={checkout ? 3 : 2}
+            >
               {support}
             </Text>
           ) : null}
@@ -483,9 +531,9 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
               },
             ]}
           >
-            <Icon name={icons.journey} size={CTA_ICON} color={skin.ctaInk} />
+            <Icon name={ctaIcon} size={CTA_ICON} color={skin.ctaInk} />
             <Text variant="title" color={skin.ctaInk} numberOfLines={1}>
-              {CTA_LABEL}
+              {ctaLabel}
             </Text>
           </View>
 
