@@ -15,13 +15,16 @@
  *   programpage=390x844,owned|notowned[,scrolled][,dark|light]      the program page
  *   programs=390x844,yours|browse                                   the Programs screen
  *   home=390x844[,day1|day2]                                        the Home "For you" card
+ *   pay=pending|other|bought (with home=, programs=)                a payment for the dating program is open on this
+ *       phone (pending), was made on another account (other), or completes 2.5 s after the screen opens (bought)
+ *   paydock=390x844,pay=failed|earlier|earlierios|checking          the sales page with that line under Buy
  * Actions (do=), run in order after the screen has loaded (web only; they tap the real buttons):
  *   tap:<text>  tap the button or text with that label     pick:<n>  tap the n-th (1-based) quiz answer
  *   steps  reading  check  next  finish  back              wait:<ms>  scroll:<px>  type:<text> (types in the first box)
  * Example (quiz question, answered, answer sheet open):  #program=390x844,day1,step=5,do=pick:2;tap:Check,dark
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import { NavigationContainer, NavigationIndependentTree, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from "react-native-safe-area-context";
@@ -35,10 +38,25 @@ import GoalsReportScreen from "../Programs/GoalsReport";
 import RealLifeChallenge from "../Academy/DailyPractice/pages/RealLifeChallenge";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
 import { useUserStore } from "../../stores/user";
-import { installLabApi, setLabScenario } from "./labApi";
+import { installLabApi, patchLabScenario, setLabScenario } from "./labApi";
+import ProgramSalesFlow from "../Programs/ProgramSalesFlow";
+import { getPackBrochure } from "../../api/packs";
+import { getOffers, type OfferItem } from "../../api/users";
+import type { PackBrochure } from "../../api/packs/types";
+import { clearOpenCheckout, saveOpenCheckout } from "../../services/openCheckout";
+import {
+  buyGateView,
+  clearProgramPending,
+  forgetJustOwned,
+  markProgramPending,
+  notifyPurchasesMayHaveChanged,
+  type BuyGate,
+} from "../../services/purchaseSettlement";
 import { DATING_RAW } from "./fixtures/datingPack";
 
-export type LabKind = "program" | "practice" | "form" | "programpage" | "programs" | "home";
+export type LabKind = "program" | "practice" | "form" | "programpage" | "programs" | "home" | "paydock";
+/** The payment lab (pay=): see the link list at the top of this file. */
+export type LabPay = "pending" | "other" | "bought" | "failed" | "earlier" | "earlierios" | "checking";
 export type LabSpec = {
   kind: LabKind; w: number; h: number; dark: boolean | null;
   day: number; step: number; part: number; done: number[]; acts: string[];
@@ -47,11 +65,13 @@ export type LabSpec = {
   bare: boolean;
   /** practice= only: the same practice screen opened OUTSIDE a program (no pack context), to check it keeps its own look. */
   plain?: boolean;
+  /** pay= only: the payment state to set up (home, programs, paydock). */
+  pay?: LabPay;
 };
 
 /** Reads a lab link (the text after "#"). Null when it is not one of ours. */
 export function parseLabHash(hash: string): LabSpec | null {
-  const m = decodeURIComponent(hash.replace(/^#/, "")).match(/^(program|steps|reading|practice|form|programpage|programs|home)=(\d+)x(\d+)((?:,.*)?)$/);
+  const m = decodeURIComponent(hash.replace(/^#/, "")).match(/^(program|steps|reading|practice|form|programpage|programs|home|paydock)=(\d+)x(\d+)((?:,.*)?)$/);
   if (!m) return null;
   const [, word, w, h, rest] = m;
   const kind: LabKind = word === "steps" || word === "reading" ? "program" : (word as LabKind);
@@ -72,6 +92,7 @@ export function parseLabHash(hash: string): LabSpec | null {
     else if (t === "yours") spec.yours = true;
     else if (t === "bare") spec.bare = true;
     else if (t === "noprogram") spec.plain = true;
+    else if ((v = t.match(/^pay=(pending|other|bought|failed|earlier|earlierios|checking)$/))) spec.pay = v[1] as LabPay;
   }
   return spec;
 }
@@ -81,6 +102,44 @@ export const labLink = (word: string, w: number, h: number, rest: string[], dark
 
 const Stack = createNativeStackNavigator<any>();
 const PACK_ID = "pack-dating";
+const PAY_KEY = "dating_intimacy";
+
+/** pay=pending|other|bought: the phone's record of an open payment for the dating program, as ProgramDetail leaves it. */
+async function seedPayment(pay: LabPay | undefined) {
+  if (pay === "pending" || pay === "bought") {
+    const now = Date.now();
+    await saveOpenCheckout({ userId: "lab-user", catalogKey: PAY_KEY, intentId: "lab-intent", productId: "tier_" + PAY_KEY, startedAt: now, holdEndsAt: now + 17 * 60_000, noCharge: false, charge: "store_pending" } as any);
+  } else if (pay === "other") {
+    markProgramPending(PAY_KEY, "other_account");
+  }
+}
+async function clearPayment() {
+  clearProgramPending(PAY_KEY);
+  forgetJustOwned(PAY_KEY);
+  await clearOpenCheckout(PAY_KEY);
+}
+
+/** paydock=: the real sales page with the line the program page would show under Buy for that state. */
+function PayDock({ pay }: { pay: LabPay | undefined }) {
+  const [data, setData] = useState<{ brochure: PackBrochure; offer: OfferItem } | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const [brochure, offers] = await Promise.all([getPackBrochure(PACK_ID), getOffers()]);
+      const offer = offers.items.find((i) => i.key === PAY_KEY);
+      if (offer) setData({ brochure, offer });
+    })();
+  }, []);
+  if (!data) return null;
+  const gate: BuyGate =
+    pay === "earlier" || pay === "earlierios" ? { state: "earlier_pending" }
+      : pay === "checking" ? { state: "checking_payment" }
+        : { state: "ready", note: "payment_failed" };
+  const view = buyGateView(gate, "program", pay === "earlierios" ? "ios" : "android");
+  return (
+    <ProgramSalesFlow brochure={data.brochure} offer={data.offer} isFounder={false} bonusEligible={false} purchasing={false}
+      statusLine={view.line} busyLabel={view.busyLabel} busySpinner={view.spinner ?? true} note={view.note} onBuy={() => {}} onBack={() => {}} />
+  );
+}
 
 // ---- web only: the tap / scroll driver ---------------------------------------------------------------------------------
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -155,11 +214,20 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
   // sample data on, real client back when this screen goes away
   useEffect(() => {
     try { if (Platform.OS === "web") Object.keys(localStorage).filter((k) => k.startsWith("pack-") || k.includes("doneBlocks") || k.includes("done-blocks")).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
-    setLabScenario({ owned: spec.owned, currentDay: spec.kind === "home" ? spec.day : Math.max(spec.day, 1), doneDays: spec.kind === "home" && spec.day > 1 ? [1] : [], doneBlocks: doneIds });
+    const paying = !!spec.pay;
+    setLabScenario({ owned: paying ? false : spec.owned, currentDay: spec.kind === "home" ? spec.day : Math.max(spec.day, 1), doneDays: spec.kind === "home" && spec.day > 1 ? [1] : [], doneBlocks: doneIds,
+      ...(paying ? { activeProgram: false, progressStatus: "NOT_STARTED" as const } : {}) });
     const off = installLabApi();
     useUserStore.setState({ user: { id: "lab-user", email: "lab@example.test", firstName: "Sam", name: "Sam" } as any });
-    setReady(true);
-    return off;
+    let flip: ReturnType<typeof setTimeout> | null = null;
+    void (async () => {
+      await clearPayment();
+      await seedPayment(spec.pay);
+      setReady(true);
+      // bought: the store finishes and the server starts to list the program as owned
+      if (spec.pay === "bought") flip = setTimeout(() => { patchLabScenario({ owned: true }); notifyPurchasesMayHaveChanged(); }, 2500);
+    })();
+    return () => { if (flip) clearTimeout(flip); if (paying) void clearPayment(); off(); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // web: run the actions once the screen is up
   useEffect(() => {
@@ -172,7 +240,7 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
 
   if (!ready) return null;
   const moduleId = `mod-d${spec.day}`;
-  const first = spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : "Home";
+  const first = spec.kind === "program" ? "PackModule" : spec.kind === "practice" ? (spec.plain ? "RealLifeChallenge" : "PackModule") : spec.kind === "form" ? "PackForm" : spec.kind === "programpage" ? "ProgramDetail" : spec.kind === "programs" ? "Programs" : spec.kind === "paydock" ? "PayDock" : "Home";
   const formBlock = blocks.find((b: any) => b.type === "FORM") ;
   const initial: Record<string, any> = {
     PackModule: { packId: PACK_ID, moduleId, initialBlockIndex: Math.max(0, spec.step - 1) },
@@ -183,7 +251,8 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
   };
   const acts = spec.kind === "practice" ? [] : [];
   void acts;
-  const Home = () => <View style={{ flex: 1, justifyContent: "center", paddingTop: 60, paddingHorizontal: 16 }}><ForYouCarousel /></View>;
+  // In a vertical ScrollView, as on the real Home: a native horizontal ScrollView in a plain column can shrink to nothing.
+  const Home = () => <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingTop: 60, paddingHorizontal: 16 }}><ForYouCarousel /></ScrollView>;
   const Missing = ({ route }: any) => <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: dark ? "#fff" : "#000", textAlign: "center" }}>Lab: the screen "{route.name}" is not part of the preview.</Text></View>;
   const nav = dark ? DarkTheme : DefaultTheme;
   return (
@@ -204,6 +273,7 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
               <Stack.Screen name="RealLifeChallenge" component={RealLifeChallenge} initialParams={initial.RealLifeChallenge} />
               <Stack.Screen name="ProgramGoalsAsk" component={GoalsAskScreen} />
               <Stack.Screen name="ProgramGoalsReport" component={GoalsReportScreen} />
+              <Stack.Screen name="PayDock">{() => <PayDock pay={spec.pay} />}</Stack.Screen>
               <Stack.Screen name="Missing" component={Missing} />
             </Stack.Navigator>
           </NavigationContainer>

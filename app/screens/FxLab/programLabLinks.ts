@@ -37,4 +37,16 @@ export const PROGRAM_LAB_LINKS: { group: string; items: LabItem[] }[] = [
     { label: "Home card, day 1", word: "home", rest: ["day1"] },
     { label: "Home card, day 2", word: "home", rest: ["day2"] },
   ] },
+  { group: "Payment states (C8, C11, P5)", items: [
+    { label: "Home: no payment", word: "home", rest: ["pay=checking"] },
+    { label: "Home: payment open", word: "home", rest: ["pay=pending"] },
+    { label: "Home: other account", word: "home", rest: ["pay=other"] },
+    { label: "Home: payment done", word: "home", rest: ["pay=bought"] },
+    { label: "Programs: no payment", word: "programs", rest: ["pay=checking"] },
+    { label: "Programs: payment open", word: "programs", rest: ["pay=pending"] },
+    { label: "Page: payment failed", word: "paydock", rest: ["pay=failed"] },
+    { label: "Page: Google Play", word: "paydock", rest: ["pay=earlier"] },
+    { label: "Page: App Store", word: "paydock", rest: ["pay=earlierios"] },
+    { label: "Page: checking", word: "paydock", rest: ["pay=checking"] },
+  ] },
 ];
