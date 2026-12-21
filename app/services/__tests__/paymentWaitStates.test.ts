@@ -792,6 +792,8 @@ describe("F3 on the money path", () => {
 
   it("asks the store (Android), and reads its purchases of this product since the start", async () => {
     onPlatform("android");
+    // The cache read before each ask is old, so each answer below is fresh.
+    mockGetCustomerInfo.mockResolvedValue(customerInfo([], CACHED));
     const startedAt = Date.parse("2026-11-08T10:00:00.000Z");
     const paid = customerInfo([
       { productIdentifier: "sw.tier.999", purchaseDate: "2026-11-08T10:00:05.000Z" },

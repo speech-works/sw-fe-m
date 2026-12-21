@@ -92,6 +92,7 @@ import {
   noteTierRefused,
   onCheckoutsChanged,
   programPending,
+  resetSessionPaymentState,
   storePendingLapseMs,
   tierHeldSince,
   waitMessageCandidates,
@@ -106,6 +107,7 @@ import {
   START_DAY_ONE_LABEL,
 } from "../checkoutCopy";
 import {
+  clearOpenCheckout,
   loadOpenCheckout,
   loadOpenCheckoutKinds,
   saveOpenCheckout,
@@ -292,6 +294,10 @@ describe("C8: a fresh store read, never RevenueCat's cache", () => {
   it("is not fresh when it is the same answer as the cache, or unreadable", () => {
     const same = "2026-12-20T09:00:00.000Z";
     expect(freshStoreRead(same, { askedAt, before: same })).toBe(false);
+    // Same as the cache, even when that cache is close to the ask by our clock.
+    const near = "2026-12-20T09:59:00.000Z";
+    expect(freshStoreRead(near, { askedAt, before: near })).toBe(false);
+    expect(freshStoreRead("2026-12-20T09:58:00.000Z", { askedAt, before: near })).toBe(false);
     expect(freshStoreRead(undefined, { askedAt, before: null })).toBe(false);
     expect(freshStoreRead("not a date", { askedAt, before: null })).toBe(false);
   });
@@ -394,6 +400,17 @@ describe("C8: one round of the check (recheckChargedCheckout)", () => {
     expect(saved?.charge).toBe("store_pending");
     return saved as OpenCheckout;
   }
+
+  it("the record cannot be deleted: keeps waiting, so Buy never flips back", async () => {
+    const r = await unclearRecordFromANetworkDrop();
+    // The record is the only one, so deleting it removes the storage key.
+    (AsyncStorage.removeItem as jest.Mock).mockRejectedValueOnce(new Error("disk"));
+    expect(
+      await recheckChargedCheckout(r, waiting, { now: () => r.holdEndsAt + 1, platformOS: "android" }),
+    ).toBe("keep_waiting");
+    expect(programPending("panic")).toBe("unclear");
+    expect((await loadOpenCheckout("user-1", "panic"))?.charge).toBe("unclear");
+  });
 
   it("store_pending, then it completes: the grant lands, Buy never comes back", async () => {
     const r = await storePendingRecord();
@@ -514,6 +531,12 @@ describe("C11: an earlier payment of the same tier may still be pending", () => 
     expect(tierHeldSince("sw.tier.999")).toBeNull();
   });
 
+  it("(b) a hold ends with the store's pending window", () => {
+    const lapse = storePendingLapseMs("android");
+    expect(earlierPaymentMayBePending({ ...base, heldSince: now - lapse + HOUR })).toBe(true);
+    expect(earlierPaymentMayBePending({ ...base, heldSince: now - lapse - 1 })).toBe(false);
+  });
+
   it("not pending once the finish step posted one, or the store lists one since", () => {
     expect(
       earlierPaymentMayBePending({ ...base, records: [otherPending], suspectSince: now - 60_000 }),
@@ -609,5 +632,25 @@ describe("P5: one answer to 'is a payment open for this program?'", () => {
     ]) {
       expect(line).not.toMatch(/—/);
     }
+  });
+});
+
+describe("sign-out: this session's payment memory does not reach the next account", () => {
+  it("clears the pending latch, the just-bought programs and the tier holds", async () => {
+    markProgramPending("panic", "unclear");
+    markJustOwned("dating");
+    noteEarlierFinished("sw.tier.999", Date.now());
+    noteTierRefused("sw.tier.999");
+    resetSessionPaymentState();
+    expect(programPending("panic")).toBeNull();
+    expect(justOwnedKeys()).toEqual([]);
+    expect(tierHeldSince("sw.tier.999")).toBeNull();
+    expect(await loadOpenCheckoutKinds("user-2")).toEqual({});
+  });
+
+  it("clearOpenCheckout says whether the record is really gone", async () => {
+    expect(await clearOpenCheckout("nothing-here")).toBe(true);
+    (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error("disk"));
+    expect(await clearOpenCheckout("panic")).toBe(false);
   });
 });

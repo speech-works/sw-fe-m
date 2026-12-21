@@ -15,11 +15,13 @@ import { forgetJustOwned } from "../../services/purchaseSettlement";
  * the card names the real first day. The card stays until day 1 is started:
  * each focus asks the program's progress, and a program that is no longer
  * NOT_STARTED is forgotten. A failed read keeps the card, without the day line
- * when the brochure is missing.
+ * when the brochure is missing, unless the active program already says this
+ * program has started (`startedPackId`): then its own card stays.
  */
 export function useJustBought(
   offers: Offers | null,
   justOwned: readonly string[],
+  startedPackId: string | null = null,
 ): BoughtProgram[] {
   const [loaded, setLoaded] = useState<Record<string, BoughtProgram>>({});
   const [focusNonce, setFocusNonce] = useState(0);
@@ -46,7 +48,10 @@ export function useJustBought(
           getPackProgress(packId).catch(() => null),
         ]);
         if (!alive) return;
-        if (progress && progress.packStatus !== PackStatus.NOT_STARTED) {
+        const started = progress
+          ? progress.packStatus !== PackStatus.NOT_STARTED
+          : startedPackId === packId;
+        if (started) {
           // Day 1 is under way: the ordinary in-progress card takes over.
           forgetJustOwned(item.key);
           continue;
@@ -60,7 +65,7 @@ export function useJustBought(
     };
     // `wanted` names the items; the list itself is rebuilt every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, focusNonce]);
+  }, [wanted, focusNonce, startedPackId]);
 
   return items.flatMap((i) => (loaded[i.key] ? [loaded[i.key]] : []));
 }

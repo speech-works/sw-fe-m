@@ -71,15 +71,19 @@ async function readAll(): Promise<Records> {
   }
 }
 
-async function writeAll(records: Records): Promise<void> {
+/** True when the write reached storage. */
+async function writeAll(records: Records): Promise<boolean> {
+  let ok = true;
   try {
     if (Object.keys(records).length === 0) await AsyncStorage.removeItem(KEY);
     else await AsyncStorage.setItem(KEY, JSON.stringify(records));
   } catch (error) {
     console.warn("[openCheckout] write failed:", error);
+    ok = false;
   }
   // Home and the Programs shelf read the open checkouts again (P5).
   notifyCheckoutsChanged();
+  return ok;
 }
 
 /** The open checkout for this user and program, or null. */
@@ -118,11 +122,21 @@ export async function updateOpenCheckout(
   await writeAll(all);
 }
 
-export async function clearOpenCheckout(catalogKey: string): Promise<void> {
-  const all = await readAll();
-  if (!(catalogKey in all)) return;
+/**
+ * Drop the record for this program. True when it is gone from storage; false
+ * when storage could not be read or written, so the record may still be there.
+ */
+export async function clearOpenCheckout(catalogKey: string): Promise<boolean> {
+  let all: Records;
+  try {
+    all = parseOpenCheckouts(await AsyncStorage.getItem(KEY), Date.now());
+  } catch (error) {
+    console.warn("[openCheckout] read failed:", error);
+    return false;
+  }
+  if (!(catalogKey in all)) return true;
   delete all[catalogKey];
-  await writeAll(all);
+  return writeAll(all);
 }
 
 /**

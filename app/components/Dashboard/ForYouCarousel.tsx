@@ -323,16 +323,22 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
    * comes out of `buildShelf`. The render below and the two analytics events
    * read this one object, so neither event can name a card that is not shown.
    */
-  const bought: BoughtProgram[] = useJustBought(offers, checkouts.justOwned);
-  const view: ShelfView = withCheckouts(
-    buildShelf({
-      offers,
-      offersLoading: loading && !offers,
-      active,
-      selection,
-    }),
-    { open: checkouts.open, bought },
+  const bought: BoughtProgram[] = useJustBought(
+    offers,
+    checkouts.justOwned,
+    active.program?.packStarted ? active.program.packId : null,
   );
+  const shelf: ShelfView = buildShelf({
+    offers,
+    offersLoading: loading && !offers,
+    active,
+    selection,
+  });
+  // In crisis the shelf stays exactly as buildShelf made it, also when it
+  // still carries the program they are in the middle of.
+  const view: ShelfView = offers?.crisisSupport
+    ? shelf
+    : withCheckouts(shelf, { open: checkouts.open, bought });
   const viewRef = useRef<ShelfView>(view);
   viewRef.current = view;
   // One lookup for the whole carousel rather than one per slide, covering each

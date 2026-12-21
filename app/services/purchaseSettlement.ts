@@ -868,9 +868,9 @@ export function certainNoPaymentAfterCharge(
  * cache even when it is stale, so an old read is never proof that the store
  * has nothing.
  *
- * Fresh when it is newer than the cached answer read just before the ask
+ * Fresh only when it is newer than the cached answer read just before the ask
  * (`before`; this test does not care how far the phone's clock is off), or,
- * with no cached answer to compare, when it is no older than the ask by our
+ * with no readable cached answer to compare, when it is no older than the ask by our
  * clock less the slack. Unreadable answers "not fresh", which keeps the wait.
  */
 export function freshStoreRead(
@@ -881,7 +881,9 @@ export function freshStoreRead(
   const at = Date.parse(requestDate);
   if (!Number.isFinite(at)) return false;
   const was = typeof before === "string" ? Date.parse(before) : NaN;
-  if (Number.isFinite(was) && at > was) return true;
+  // A cached answer to compare with decides alone: the same date again is
+  // the same cached answer, however close it is to the ask by our clock.
+  if (Number.isFinite(was)) return at > was;
   return at >= askedAt - STORE_CLOCK_SLACK_MS;
 }
 
@@ -973,7 +975,15 @@ export function earlierPaymentMayBePending(input: {
   const latest = latestStorePurchaseOf(input.after, input.productId);
   const completedSince = (since: number) =>
     latest !== null && latest >= since - STORE_CLOCK_SLACK_MS;
-  if (input.heldSince !== null && !completedSince(input.heldSince)) return true;
+  // A hold ends with the store's pending window too: a payment the store let
+  // lapse leaves no purchase behind, and Buy must come back.
+  if (
+    input.heldSince !== null &&
+    input.now < input.heldSince + storePendingLapseMs(input.platformOS) &&
+    !completedSince(input.heldSince)
+  ) {
+    return true;
+  }
   const tier = baseProductId(input.productId);
   return input.records.some(
     (r) =>
@@ -1193,6 +1203,19 @@ export function pendingProgramKeys(): string[] {
 
 export function clearProgramPending(catalogKey: string): void {
   if (pendingPrograms.delete(catalogKey)) notifyCheckoutsChanged();
+}
+
+/**
+ * Sign-out: forget this session's payment memory (the pending latch, the
+ * "just bought" programs and the tier holds), so the next account on this
+ * phone never sees a wait or a card that belongs to the last one.
+ */
+export function resetSessionPaymentState(): void {
+  pendingPrograms.clear();
+  justOwned.clear();
+  tierFinishedAt.clear();
+  tiersHeld.clear();
+  notifyCheckoutsChanged();
 }
 
 /** The credit top-up waiting for its grant, and the balance it started from. */

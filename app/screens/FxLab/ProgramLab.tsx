@@ -43,6 +43,8 @@ import ProgramSalesFlow from "../Programs/ProgramSalesFlow";
 import { getPackBrochure } from "../../api/packs";
 import { getOffers, type OfferItem } from "../../api/users";
 import type { PackBrochure } from "../../api/packs/types";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ASYNC_KEYS_NAME } from "../../constants/asyncStorageKeys";
 import { clearOpenCheckout, saveOpenCheckout } from "../../services/openCheckout";
 import {
   buyGateView,
@@ -219,15 +221,36 @@ export function ProgramLab({ spec, dark }: { spec: LabSpec; dark: boolean }) {
       ...(paying ? { activeProgram: false, progressStatus: "NOT_STARTED" as const } : {}) });
     const off = installLabApi();
     useUserStore.setState({ user: { id: "lab-user", email: "lab@example.test", firstName: "Sam", name: "Sam" } as any });
+    // Payment previews only: keep the phone's real open-checkout records aside
+    // and put them back after, so a lab run never loses a real payment wait.
+    let alive = true;
     let flip: ReturnType<typeof setTimeout> | null = null;
-    void (async () => {
+    let saved: string | null = null;
+    const setup = (async () => {
+      if (!paying) return;
+      saved = await AsyncStorage.getItem(ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS).catch(() => null);
+      if (!alive) return;
       await clearPayment();
+      if (!alive) return;
       await seedPayment(spec.pay);
+    })();
+    void setup.then(() => {
+      if (!alive) return;
       setReady(true);
       // bought: the store finishes and the server starts to list the program as owned
       if (spec.pay === "bought") flip = setTimeout(() => { patchLabScenario({ owned: true }); notifyPurchasesMayHaveChanged(); }, 2500);
-    })();
-    return () => { if (flip) clearTimeout(flip); if (paying) void clearPayment(); off(); };
+    });
+    return () => {
+      alive = false;
+      if (flip) clearTimeout(flip);
+      off();
+      if (!paying) return;
+      // after any seed write still in flight, then the real records come back
+      void setup.finally(async () => {
+        await clearPayment();
+        if (saved !== null) await AsyncStorage.setItem(ASYNC_KEYS_NAME.SW_OPEN_CHECKOUTS, saved).catch(() => {});
+      });
+    };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // web: run the actions once the screen is up
   useEffect(() => {

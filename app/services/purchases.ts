@@ -825,8 +825,11 @@ export async function recheckChargedCheckout(
     platformOS,
   });
   if (!certain) return "keep_waiting";
+  // Buy comes back only once the record is really gone. Otherwise reopening
+  // the program would read it again and wait once more; keep the wait and let
+  // the next check try again.
+  if (!(await clearOpenCheckout(checkout.catalogKey))) return "keep_waiting";
   clearProgramPending(checkout.catalogKey);
-  await clearOpenCheckout(checkout.catalogKey);
   return "no_payment";
 }
 
