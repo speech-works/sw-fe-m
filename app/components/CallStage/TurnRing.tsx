@@ -16,18 +16,21 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { SoftGlow } from "../SoftGlow";
 import { haptics, useOnScreen, useTheme } from "../../design-system";
 import type { AvatarManifest } from "../../types/avatar";
-import { CALLER_BACKDROP } from "./callerLooks";
+import { CALLER_BACKDROP, CALLER_BLOB, ME_BLOB } from "./callerLooks";
 import { CallPerson, type PersonMood } from "./CallPerson";
 import type { StagePhase } from "./phase";
+import { blobPath, closed } from "./shapes";
 
 /** Everything is drawn on this square; the screen scales it to the room it has. */
 export const RING_BOX = 410;
-/** The circle the drawing needs clear, with the picture and the widest wave. */
-export const RING_REACH = 330;
+/** The circle the drawing needs clear: the outer layer with the user's picture. Ringing waves may pass it. */
+export const RING_REACH = 296;
+/** Where thrown words land: low on the layers, never on the face. */
+export const CATCH_AT = 92;
 
 const MID = RING_BOX / 2;
 const CALLER = 188;
@@ -40,6 +43,8 @@ const ME_SMALL = 0.72;
 const POINTS = 72;
 const STREAK = 24;
 const GLOW = 640;
+/** How curvy the layers are at rest. */
+const SOFT = 1.7;
 
 /** The microphone level that counts as speaking, and how long a gap still belongs to it. */
 const SPEAKING = 0.06;
@@ -60,69 +65,114 @@ const speech = (t: number) => {
   return v < 0.06 ? 0.06 : v > 1 ? 1 : v;
 };
 
-/**
- * A closed soft line. Their voice moves all of it. My voice starts at my
- * picture and fades as it runs round. On my turn the line leans towards me, and
- * it keeps leaning in silence.
- */
-const ringPath = (r: number, k: number, t: number, them: number, me: number, lean: number) => {
+/** A phone ring: two swells, then a rest. */
+const cadence = (t: number) => {
   "worklet";
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let i = 0; i < POINTS; i++) {
-    const a = (i / POINTS) * Math.PI * 2;
-    let d = Math.abs(a - HOME);
-    if (d > Math.PI) d = Math.PI * 2 - d;
-    const rr =
-      r +
-      them * k * (4.2 * Math.sin(3 * a + t * 3) + 2.6 * Math.sin(4 * a - t * 4.1)) +
-      me * k * 9 * Math.exp(-0.85 * d) * Math.sin(6 * d - t * 11) +
-      lean * k * 15 * Math.exp((-d * d) / 1.1) * (1 + 0.12 * Math.sin(t * 1.7));
-    xs.push(MID + rr * Math.cos(a));
-    ys.push(MID + rr * Math.sin(a));
-  }
-  const last = POINTS - 1;
-  let path = `M${((xs[last] + xs[0]) / 2).toFixed(2)} ${((ys[last] + ys[0]) / 2).toFixed(2)}`;
-  for (let i = 0; i < POINTS; i++) {
-    const j = (i + 1) % POINTS;
-    path += `Q${xs[i].toFixed(2)} ${ys[i].toFixed(2)} ${((xs[i] + xs[j]) / 2).toFixed(2)} ${((ys[i] + ys[j]) / 2).toFixed(2)}`;
-  }
-  return `${path}Z`;
+  const p = t % 2.3;
+  const hit = (from: number) => (p > from && p < from + 0.5 ? Math.sin(((p - from) / 0.5) * Math.PI) ** 2 : 0);
+  return hit(0.1) + hit(0.65);
 };
 
-const Ring: React.FC<{ r: number; k: number; low: number; t: SV; them: SV; me: SV; lean: SV; color: string }> = ({
+const Blob: React.FC<{
+  id: string;
+  box: number;
+  r: number;
+  amp: number;
+  t: SV;
+  voice: SV;
+  /** Their voice has no level to read, so it moves like speech. */
+  talk?: boolean;
+  tones: { from: string; to: string };
+}> = ({ id, box, r, amp, t, voice, talk, tones }) => {
+  const props = useAnimatedProps(() => ({
+    d: blobPath(box / 2, r, amp, t.value, voice.value * (talk ? speech(t.value) : 1)),
+  }));
+  return (
+    <Svg width={box} height={box} style={{ position: "absolute", left: (2 * r - box) / 2, top: (2 * r - box) / 2 }}>
+      <Defs>
+        <RadialGradient id={id} cx="38%" cy="22%" r="85%">
+          <Stop offset="0" stopColor={tones.from} />
+          <Stop offset="1" stopColor={tones.to} />
+        </RadialGradient>
+      </Defs>
+      <APath animatedProps={props} fill={`url(#${id})`} />
+    </Svg>
+  );
+};
+
+/**
+ * How far a layer is from the middle at one angle. It is never a plain circle.
+ * Their voice moves all of it. My voice starts at my picture and fades as it runs
+ * round. On my turn it leans towards me, and it keeps leaning in silence.
+ */
+const layerAt = (a: number, r: number, k: number, t: number, them: number, me: number, lean: number, soft: number) => {
+  "worklet";
+  let d = Math.abs(a - HOME) % (Math.PI * 2);
+  if (d > Math.PI) d = Math.PI * 2 - d;
+  return (
+    r +
+    soft * (3.1 * Math.sin(3 * a + t * 0.8 + 0.6) + 2.3 * Math.sin(2 * a - t * 0.6 + 1)) +
+    them * k * (4.2 * Math.sin(3 * a + t * 3) + 2.6 * Math.sin(4 * a - t * 4.1)) +
+    me * k * 9 * Math.exp(-0.85 * d) * Math.sin(6 * d - t * 11) +
+    lean * k * 15 * Math.exp((-d * d) / 1.1) * (1 + 0.12 * Math.sin(t * 1.7))
+  );
+};
+
+const ringPath = (r: number, k: number, t: number, them: number, me: number, lean: number, soft: number) => {
+  "worklet";
+  return closed(MID, POINTS, (a) => {
+    "worklet";
+    return layerAt(a, r, k, t, them, me, lean, soft);
+  });
+};
+
+const Ring: React.FC<{ r: number; k: number; fill: number; t: SV; them: SV; me: SV; lean: SV; ringing: SV; caught: SV; color: string }> = ({
   r,
   k,
-  low,
+  fill,
   t,
   them,
   me,
   lean,
+  ringing,
+  caught,
   color,
 }) => {
   const props = useAnimatedProps(() => ({
-    d: ringPath(r, k, t.value, them.value * speech(t.value), me.value, lean.value),
-    strokeOpacity: low + (0.98 - low) * Math.min(1, Math.max(them.value * 0.8, me.value, lean.value * 0.6)),
+    d: ringPath(
+      r + caught.value * 9,
+      k,
+      t.value + (r === INNER ? 0.5 : 0),
+      them.value * speech(t.value) + ringing.value * cadence(t.value),
+      me.value,
+      lean.value,
+      SOFT,
+    ),
   }));
-  return <APath animatedProps={props} stroke={color} strokeWidth={2} fill="none" />;
+  return <APath animatedProps={props} fill={color} fillOpacity={fill} />;
 };
 
-/** Ringing: soft circles leave the caller, one after the other. */
-const Ripple: React.FC<{ i: number; t: SV; color: string }> = ({ i, t, color }) => {
+/** Ringing: the layer itself leaves the caller, in waves. */
+const Wave: React.FC<{ i: number; t: SV; color: string }> = ({ i, t, color }) => {
   const props = useAnimatedProps(() => {
-    const f = (t.value / 1.9 + i / 3) % 1;
-    return { r: INNER + f * 85, opacity: (1 - f) * (f < 0.12 ? f / 0.12 : 1) * 0.6 };
+    const p = t.value / 2.3 - i * 0.24;
+    const f = p < 0 ? 0 : p % 1;
+    return {
+      d: ringPath(OUTER + f * 78, 1, t.value - i * 0.4, 0.55 + f * 1.1, 0, 0, 1.8),
+      opacity: (1 - f) * (1 - f) * Math.min(1, f / 0.08) * 0.2,
+    };
   });
-  return <ACircle animatedProps={props} cx={MID} cy={MID} stroke={color} strokeWidth={2} fill="none" />;
+  return <APath animatedProps={props} fill={color} />;
 };
 
-/** The turn on its way along the ring: a light with a tail. */
-const Streak: React.FC<{ i: number; at: SV; on: SV; color: string }> = ({ i, at, on, color }) => {
+/** The turn on its way along the edge of the outer layer: a light with a tail. */
+const Streak: React.FC<{ i: number; at: SV; on: SV; t: SV; lean: SV; color: string }> = ({ i, at, on, t, lean, color }) => {
   const props = useAnimatedProps(() => {
     const a = at.value - i * 0.026;
+    const r = layerAt(a, OUTER, 1, t.value, 0, 0, lean.value, SOFT);
     return {
-      cx: MID + OUTER * Math.cos(a),
-      cy: MID + OUTER * Math.sin(a),
+      cx: MID + r * Math.cos(a),
+      cy: MID + r * Math.sin(a),
       opacity: on.value * (1 - i / STREAK) * (i === 0 ? 1 : 0.55),
     };
   });
@@ -157,7 +207,11 @@ export const TurnRing: React.FC<{
   me: AvatarManifest;
   /** The user asked for help: the other person looks at them, not away. */
   helping: boolean;
-}> = ({ phase, micLevel, caller, me, helping }) => {
+  /** The user threw their words up to them, so the turn does not also run along the edge. */
+  thrown: boolean;
+  /** Goes to 1 and back when the words arrive. */
+  caught: SV;
+}> = ({ phase, micLevel, caller, me, helping, thrown, caught }) => {
   const { colors, scheme } = useTheme();
   const reduced = useReducedMotion();
   const onScreen = useOnScreen();
@@ -169,6 +223,7 @@ export const TurnRing: React.FC<{
   const mine = useSharedValue(0);
   const myTurn = useSharedValue(0);
   const lean = useSharedValue(0);
+  const ringing = useSharedValue(0);
   const streakAt = useSharedValue(0);
   const streakOn = useSharedValue(0);
   const callerPop = useSharedValue(1);
@@ -218,6 +273,7 @@ export const TurnRing: React.FC<{
     const soft = { duration: 380, easing: Easing.out(Easing.cubic) };
     const isMine = phase === "me";
 
+    ringing.value = withTiming(phase === "dial" ? 1 : 0, soft);
     them.value = withTiming(phase === "them" ? 1 : 0, soft);
     myTurn.value = isMine ? 1 : 0;
     lean.value = withDelay(isMine && !reduced ? 300 : 0, withTiming(isMine ? 1 : 0, soft));
@@ -251,7 +307,7 @@ export const TurnRing: React.FC<{
     const toMe = isMine && from === "them";
     const toThem = from === "me" && (phase === "think" || phase === "them");
     if (toMe || toThem) haptics.light();
-    if ((toMe || toThem) && !reduced) {
+    if ((toMe || (toThem && !thrown)) && !reduced) {
       streakAt.value = toMe ? -Math.PI * 1.15 : HOME + 0.3;
       streakAt.value = withTiming(toMe ? HOME - 0.2 : HOME + Math.PI * 1.32, {
         duration: 640,
@@ -268,7 +324,7 @@ export const TurnRing: React.FC<{
 
   // Both people rest at a fixed size. A size that never stops changing makes iOS
   // draw them blurry; the ring and their faces already show who is talking.
-  const callerStyle = useAnimatedStyle(() => ({ transform: [{ scale: callerPop.value }] }));
+  const callerStyle = useAnimatedStyle(() => ({ transform: [{ scale: callerPop.value + caught.value * 0.05 }] }));
   const meStyle = useAnimatedStyle(() => {
     const r = OUTER + mine.value * 3;
     return {
@@ -296,18 +352,18 @@ export const TurnRing: React.FC<{
       {phase === "dial" && !reduced ? (
         <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)}>
           <Svg width={RING_BOX} height={RING_BOX}>
-            {[0, 1, 2].map((i) => (
-              <Ripple key={i} i={i} t={t} color={line} />
+            {[0, 1].map((i) => (
+              <Wave key={i} i={i} t={t} color={line} />
             ))}
           </Svg>
         </Animated.View>
       ) : null}
       <Svg width={RING_BOX} height={RING_BOX} style={StyleSheet.absoluteFill}>
-        <Ring r={INNER} k={0.7} low={0.6} t={t} them={them} me={mine} lean={lean} color={line} />
-        <Ring r={OUTER} k={1} low={0.38} t={t} them={them} me={mine} lean={lean} color={line} />
+        <Ring r={OUTER} k={1} fill={0.13} t={t} them={them} me={mine} lean={lean} ringing={ringing} caught={caught} color={line} />
+        <Ring r={INNER} k={0.7} fill={0.2} t={t} them={them} me={mine} lean={lean} ringing={ringing} caught={caught} color={line} />
         {inCall && !reduced
           ? Array.from({ length: STREAK }, (_, i) => STREAK - 1 - i).map((i) => (
-              <Streak key={i} i={i} at={streakAt} on={streakOn} color={line} />
+              <Streak key={i} i={i} at={streakAt} on={streakOn} t={t} lean={lean} color={line} />
             ))
           : null}
       </Svg>
@@ -326,11 +382,12 @@ export const TurnRing: React.FC<{
       ) : null}
       {caller ? (
         <Animated.View style={[styles.caller, callerStyle]}>
+          <Blob id="callerBlob" box={CALLER + 32} r={CALLER / 2} amp={13} t={t} voice={them} talk tones={dark ? CALLER_BLOB.dark : CALLER_BLOB.light} />
           <CallPerson
             look={caller}
             size={CALLER}
             fill={1.34}
-            backdrop={dark ? CALLER_BACKDROP.dark : CALLER_BACKDROP.light}
+            backdrop="transparent"
             mood={phase === "think" && helping ? "help" : phase === "me" && hush ? "hush" : CALLER_MOOD[phase]}
             nods={nods}
           />
@@ -338,7 +395,8 @@ export const TurnRing: React.FC<{
       ) : null}
       {inCall ? (
         <Animated.View style={[styles.me, meStyle]}>
-          <CallPerson look={me} size={ME} fill={1.3} backdrop={colors.accent.info} mood={speaking ? "talk" : "smile"} />
+          <Blob id="meBlob" box={ME + 16} r={ME / 2} amp={6.5} t={t} voice={mine} tones={ME_BLOB} />
+          <CallPerson look={me} size={ME} fill={1.3} backdrop="transparent" mood={speaking ? "talk" : "smile"} />
         </Animated.View>
       ) : null}
     </View>

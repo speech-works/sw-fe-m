@@ -83,7 +83,6 @@ export const icons = {
   call: "phone-call", // call a hotline
   hangUp: "call-end", // end a call
   takeYourTime: "hand-left", // a pause does not end your turn
-  passTurn: "arrow-up", // hand the turn to the other person on a call
   askForHelp: "chat-help", // on a call: ask the other person to make it easier
   listen: "ear", // listen
   heart: "heart",

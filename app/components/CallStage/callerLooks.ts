@@ -107,3 +107,9 @@ export function callerLook(name: string, job = ""): AvatarManifest {
 
 /** The circle behind the person on the call. Art, like the kit's own backdrops. */
 export const CALLER_BACKDROP = { dark: "#B79CEB", light: "#C9B5F2" } as const;
+/** The soft shapes behind the two people: lighter at the top left. */
+export const CALLER_BLOB = {
+  dark: { from: "#CDB8F6", to: "#9F80DE" },
+  light: { from: "#DCCDF9", to: "#B79CEB" },
+} as const;
+export const ME_BLOB = { from: "#8CC0FF", to: "#4A8BEA" } as const;

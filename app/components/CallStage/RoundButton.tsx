@@ -14,12 +14,11 @@ export const RoundButton: React.FC<{
   size: number;
   tone?: Tone;
   iconColor?: string;
-  disabled?: boolean;
   /** For a button that stays pressed. */
   selected?: boolean;
   /** A small mark on the corner: ready, or something to do. */
   badge?: "ok" | "todo";
-}> = ({ icon, label, onPress, size, tone = "quiet", iconColor, disabled = false, selected, badge }) => {
+}> = ({ icon, label, onPress, size, tone = "quiet", iconColor, selected, badge }) => {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const [fill, ink, edge] = {
@@ -35,18 +34,17 @@ export const RoundButton: React.FC<{
     >
       <PressableScale
         onPress={onPress}
-        disabled={disabled}
         haptic
         scaleTo={0.92}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled, selected }}
+        accessibilityState={{ selected }}
         style={[styles.round, { width: size, height: size, backgroundColor: fill }, edge]}
       >
         <Icon
           name={icon}
           size={Math.round(size * 0.4)}
-          color={disabled ? colors.text.disabled : (iconColor ?? ink)}
+          color={iconColor ?? ink}
         />
       </PressableScale>
       {badge ? (

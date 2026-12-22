@@ -209,7 +209,7 @@ const THINKING_LABEL_DELAY_MS = 350;
 const MISSED_SPEECH_WATCHDOG_MS = 2600;
 const LOCAL_SPEECH_COOLDOWN_MS = 650;
 const LOCAL_SPEECH_RMS_THRESHOLD = 0.018;
-const HELP_WAIT_MS = 12_000;
+const REPLY_WAIT_MS = 12_000;
 const POST_PLAYBACK_READY_DELAY_MS = 120;
 const VISUAL_USER_LISTENING_DELAY_MS = 180;
 const VISUAL_INTERRUPT_MIN_MS = 300;
@@ -565,7 +565,9 @@ const CallingWidget: React.FC<Props> = ({
   const voiceTimerRef = useRef(new VoiceTimer());
   /** The server on this call can help (it says so when it is ready). */
   const [canHelp, setCanHelp] = useState(false);
-  const [helping, setHelping] = useState(false);
+  /** The big button was tapped: help, or an answer after "I'm done", is on its way. */
+  const [waiting, setWaiting] = useState<"help" | "answer" | null>(null);
+  const helping = waiting === "help";
   // --- ⬇️ ADDED: Cost control state ⬇️ ---
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
   const [idleCountdown, setIdleCountdown] = useState<number | null>(null);
@@ -1576,13 +1578,13 @@ const CallingWidget: React.FC<Props> = ({
   }, []);
   // --- ⬆️ END OF MODIFICATION ⬆️ ---
 
-  // Help is on its way until they speak. If it never comes the turn is the
-  // user's again, and they can ask once more.
+  // It is on its way until they speak. If it never comes the turn is the
+  // user's again, and they can tap once more.
   useEffect(() => {
-    if (!helping) return;
-    const timer = setTimeout(() => setHelping(false), HELP_WAIT_MS);
+    if (!waiting) return;
+    const timer = setTimeout(() => setWaiting(null), REPLY_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [helping]);
+  }, [waiting]);
 
   // (Ringtone functions are unchanged)
   const startRingTone = () => {
@@ -2065,7 +2067,7 @@ const CallingWidget: React.FC<Props> = ({
     isMutedRef.current = false;
     setCanHelp(false);
     setSpoke(false);
-    setHelping(false);
+    setWaiting(null);
     voiceTimerRef.current.reset();
     setIdleWarningVisible(false);
     setIdleCountdown(null);
@@ -2434,7 +2436,7 @@ const CallingWidget: React.FC<Props> = ({
     ).catch((error) => {
       console.warn("Error handling call end:", error);
     });
-    setHelping(false);
+    setWaiting(null);
     setIdleWarningVisible(false);
     setIdleCountdown(null);
     if (idleCountdownRef.current) {
@@ -2551,7 +2553,7 @@ const CallingWidget: React.FC<Props> = ({
           syncUserListeningState();
           callDebugLog("[Mic] Activating mic via 'turn: user' command.");
           isMicActive.current = true;
-          setHelping(false);
+          setWaiting(null);
           dismissIdleWarning();
         }
         break;
@@ -2566,7 +2568,8 @@ const CallingWidget: React.FC<Props> = ({
         markBackendSpeechProgress();
         dismissIdleWarning();
         setSpoke(true);
-        setHelping(false);
+        // Words end the wait for help. After "I'm done" they are what was handed over.
+        setWaiting((now) => (now === "help" ? null : now));
         // A final transcript means the server ended the caller's turn (in
         // "Take your time" mode, only after "I'm done"): a filler may follow.
         if (data.isFinal === true) {
@@ -3032,18 +3035,21 @@ const CallingWidget: React.FC<Props> = ({
   // "I'm done" — the explicit hand-over the backend needs in take-your-time
   // mode, where silence never ends a turn on its own (PhoneCallConfig /
   // index.ts's takeYourTimeMode branch reads WsEventType.END_OF_TURN).
-  const sendEndOfTurn = () => {
-    try {
-      ws.current?.send(JSON.stringify({ type: "end_of_turn" }));
-      callDebugLog("[WS] Sent end_of_turn");
-    } catch {}
+  const sendEndOfTurn = (): boolean => {
+    if (ws.current?.readyState !== WebSocket.OPEN) return false;
+    ws.current.send(JSON.stringify({ type: "end_of_turn" }));
+    callDebugLog("[WS] Sent end_of_turn");
+    // The turn is theirs from the tap on, so nobody can tap twice.
+    setWaiting("answer");
+    return true;
   };
 
   // The user is stuck: the other person makes the question easier.
-  const askForHelp = () => {
-    if (ws.current?.readyState !== WebSocket.OPEN) return;
+  const askForHelp = (): boolean => {
+    if (ws.current?.readyState !== WebSocket.OPEN) return false;
     ws.current.send(JSON.stringify({ type: "help" }));
-    setHelping(true);
+    setWaiting("help");
+    return true;
   };
 
   // Headset enforcement now happens inside `startCall` so we can surface
@@ -3122,10 +3128,10 @@ const CallingWidget: React.FC<Props> = ({
   }, [isCalling, visualCallState]);
 
   useEffect(() => {
-    if (visualCallState === "agent_playing") setHelping(false);
+    if (visualCallState === "agent_playing") setWaiting(null);
   }, [visualCallState]);
 
-  const phase = stagePhase({ state: visualCallState, isCalling, isConnecting, pickedUp, helping });
+  const phase = stagePhase({ state: visualCallState, isCalling, isConnecting, pickedUp, waiting: waiting !== null });
   const them = agentName?.trim() || "Your caller";
   const askAgain = missedSpeechCueVisible && missedSpeechCueCount >= 2;
   const stageLine = (): StageLine => {

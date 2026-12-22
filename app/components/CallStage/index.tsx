@@ -1,10 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutUp,
   useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,7 +26,8 @@ import {
 import type { AvatarManifest } from "../../types/avatar";
 import { bigButton, type StagePhase } from "./phase";
 import { RoundButton } from "./RoundButton";
-import { RING_BOX, RING_REACH, TurnRing } from "./TurnRing";
+import { TALK_SIZE, TalkButton } from "./TalkButton";
+import { CATCH_AT, RING_BOX, RING_REACH, TurnRing } from "./TurnRing";
 
 export interface StageLine {
   text: string;
@@ -59,24 +63,28 @@ interface Props {
   onHangUp: () => void;
   muted: boolean;
   onMute: () => void;
-  onPassTurn: () => void;
+  /** Like onHelp: false when it could not be sent. */
+  onPassTurn: () => boolean;
 
   /** The user has said something since the other person last spoke. */
   spoke: boolean;
   canHelp: boolean;
   /** Help was asked for and is on its way. */
   helping: boolean;
-  onHelp: () => void;
+  onHelp: () => boolean;
 }
 
 const SIDE = 64;
-const MAIN = 88;
-const BARS = [0.55, 0.85, 1, 0.8, 0.5];
+const MAIN = TALK_SIZE;
+/** Mute and end call, from the middle, when nothing is between them. The space left is a button wide. */
+const NEAR = SIDE;
+/** While they glide in, a tap meant for the middle must not end the call. */
+const GLIDE_GUARD_MS = 450;
 
-/** Moves only with the user's own voice. */
-const VoiceBar: React.FC<{ share: number; level: SharedValue<number>; color: string }> = ({ share, level, color }) => {
-  const grow = useAnimatedStyle(() => ({ height: 5 + 21 * share * level.value }));
-  return <Animated.View style={[styles.bar, { backgroundColor: color }, grow]} />;
+/** A side button that moves towards the middle. Its own part, so it is in place from its first frame. */
+const Glide: React.FC<{ by: number; at: SharedValue<number>; children: React.ReactNode }> = ({ by, at, children }) => {
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: by * at.value }] }));
+  return <Animated.View style={place}>{children}</Animated.View>;
 };
 
 /**
@@ -90,12 +98,45 @@ export const CallStage: React.FC<Props> = (p) => {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const [room, setRoom] = useState({ y: 0, width: 0, height: 0 });
+  const [row, setRow] = useState({ y: 0, width: 0 });
+  const [thrown, setThrown] = useState(false);
+  const caught = useSharedValue(0);
   const before = p.phase === "ready";
   const live = !before && p.phase !== "dial";
   const mine = p.phase === "me";
   const scale = room.height ? Math.min(1.1, room.width / RING_REACH, room.height / RING_REACH) : 0;
   const big = bigButton({ mine, spoke: p.spoke, takeYourTime: p.takeYourTime, canHelp: p.canHelp });
+  const flyBy = room.y + room.height / 2 + CATCH_AT * scale - (row.y + MAIN / 2);
+
+  useEffect(() => {
+    if (mine) setThrown(false);
+  }, [mine]);
+
+  // Mute and end call close the space when the big button goes, and make room when it comes.
+  const together = useSharedValue(1);
+  const closedAt = useRef(0);
+  const hasBig = big !== null;
+  useEffect(() => {
+    if (!live) {
+      together.value = 1; // they come in already side by side
+      return;
+    }
+    if (!hasBig) closedAt.current = Date.now();
+    const glide = withSpring(hasBig ? 0 : 1, { damping: 17, stiffness: 150, mass: 0.9 });
+    together.value = reduced ? (hasBig ? 0 : 1) : hasBig ? glide : withDelay(110, glide);
+  }, [live, hasBig, reduced, together]);
+  const travel = Math.max(0, row.width / 2 - SIDE / 2 - NEAR);
+  const hangUp = () => {
+    if (live && Date.now() - closedAt.current < GLIDE_GUARD_MS) return;
+    p.onHangUp();
+  };
+
+  const passTurn = () => {
+    const sent = p.onPassTurn();
+    if (sent && !reduced) setThrown(true);
+    return sent;
+  };
 
   const situation = (
     <View style={styles.situation}>
@@ -158,11 +199,11 @@ export const CallStage: React.FC<Props> = (p) => {
 
       <View
         style={styles.stage}
-        onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
+        onLayout={({ nativeEvent: { layout } }) => setRoom({ y: layout.y, width: layout.width, height: layout.height })}
       >
         {scale > 0 ? (
           <View style={[styles.ring, { transform: [{ scale }] }]}>
-            <TurnRing phase={p.phase} micLevel={p.micLevel} caller={p.caller} me={p.me} helping={p.helping} />
+            <TurnRing phase={p.phase} micLevel={p.micLevel} caller={p.caller} me={p.me} helping={p.helping} thrown={thrown} caught={caught} />
           </View>
         ) : null}
       </View>
@@ -174,18 +215,9 @@ export const CallStage: React.FC<Props> = (p) => {
           entering={reduced ? undefined : FadeInDown.springify().damping(16).stiffness(190).delay(120)}
           exiting={reduced ? undefined : FadeOutUp.duration(120)}
         >
-          <View style={styles.said}>
-            <Text variant={before ? "bodySm" : mine ? "h3" : "title"} color={before ? "secondary" : "primary"} center>
-              {p.line.text}
-            </Text>
-            {mine && !p.muted ? (
-              <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {BARS.map((share, i) => (
-                  <VoiceBar key={i} share={share} level={p.micLevel} color={colors.accentText.purple} />
-                ))}
-              </View>
-            ) : null}
-          </View>
+          <Text variant={before ? "bodySm" : mine ? "h3" : "title"} color={before ? "secondary" : "primary"} center>
+            {p.line.text}
+          </Text>
           {p.line.more ? (
             <Text variant="bodySm" color="secondary" center>
               {p.line.more}
@@ -195,7 +227,10 @@ export const CallStage: React.FC<Props> = (p) => {
         </Animated.View>
       </View>
 
-      <View style={[styles.buttons, !before && !big && styles.pair]}>
+      <View
+        style={styles.buttons}
+        onLayout={({ nativeEvent: { layout } }) => setRow({ y: layout.y, width: layout.width })}
+      >
         {before ? (
           <>
             <RoundButton
@@ -220,35 +255,37 @@ export const CallStage: React.FC<Props> = (p) => {
           </>
         ) : (
           <>
-            <RoundButton
-              key={p.muted ? "muted" : "mic"}
-              size={SIDE}
-              icon={p.muted ? "mic-off" : "mic"}
-              iconColor={p.muted ? colors.accentText.danger : undefined}
-              selected={p.muted}
-              disabled={!live}
-              label={p.muted ? "Unmute" : "Mute"}
-              onPress={p.onMute}
-            />
-            {big ? (
+            <Glide key="mute" by={travel} at={together}>
               <RoundButton
-                key={`${big.job}${big.on ? "" : "-later"}`}
-                size={MAIN}
-                icon={big.job === "help" ? icons.askForHelp : icons.passTurn}
-                tone={big.on ? "on" : "quiet"}
-                disabled={!big.on}
-                label={big.job === "help" ? `Help me, ${p.name}` : "I'm done. Hand the turn back"}
-                onPress={big.job === "help" ? p.onHelp : p.onPassTurn}
+                key={p.muted ? "muted" : "mic"}
+                size={SIDE}
+                icon={p.muted ? "mic-off" : "mic"}
+                iconColor={p.muted ? colors.accentText.danger : undefined}
+                selected={p.muted}
+                label={p.muted ? "Unmute" : "Mute"}
+                onPress={p.onMute}
               />
-            ) : null}
-            <RoundButton
-              key="end"
-              size={SIDE}
-              icon={icons.hangUp}
-              tone="end"
-              label={live ? "End call" : "Cancel call"}
-              onPress={p.onHangUp}
+            </Glide>
+            <TalkButton
+              key="talk"
+              job={big}
+              filled={p.spoke}
+              level={p.micLevel}
+              name={p.name}
+              flyBy={flyBy}
+              caught={caught}
+              onHelp={p.onHelp}
+              onPass={passTurn}
             />
+            <Glide key="end" by={-travel} at={together}>
+              <RoundButton
+                size={SIDE}
+                icon={icons.hangUp}
+                tone="end"
+                label={live ? "End call" : "Cancel call"}
+                onPress={hangUp}
+              />
+            </Glide>
           </>
         )}
       </View>
@@ -279,9 +316,6 @@ const styles = StyleSheet.create({
   ring: { margin: -RING_BOX },
   lines: { minHeight: 64, justifyContent: "center", paddingHorizontal: spacing["2xl"], zIndex: 2 },
   line: { alignItems: "center", gap: spacing.xxs },
-  said: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
-  bars: { height: 30, flexDirection: "row", alignItems: "center", gap: 4 },
-  bar: { width: 4.5, borderRadius: radius.full },
   buttons: {
     flexDirection: "row",
     alignItems: "center",
@@ -293,5 +327,4 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     zIndex: 2,
   },
-  pair: { justifyContent: "center", gap: spacing["4xl"] },
 });

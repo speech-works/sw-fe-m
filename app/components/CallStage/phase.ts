@@ -16,8 +16,8 @@ export function stagePhase(s: {
   isConnecting: boolean;
   /** They have spoken once. They always greet first, so before that it still rings. */
   pickedUp: boolean;
-  /** The user asked for help and it is on its way. */
-  helping?: boolean;
+  /** The user tapped the big button: help or an answer is on its way. */
+  waiting?: boolean;
 }): StagePhase {
   if (!s.isCalling) return s.isConnecting ? "dial" : "ready";
   switch (s.state) {
@@ -31,14 +31,17 @@ export function stagePhase(s: {
     case "agent_preparing":
       return s.pickedUp ? "think" : "dial";
     default:
-      return s.pickedUp ? (s.helping ? "think" : "me") : "dial";
+      return s.pickedUp ? (s.waiting ? "think" : "me") : "dial";
   }
 }
 
+/** What the big button does. Null: it is not on the screen. */
+export type BigJob = "help" | "pass" | null;
+
 /**
- * The big button during a call: one place, two jobs (founder pick, 23 Dec 2026).
- * "help" until the user speaks, then "pass" to say "I'm done". When a pause ends
- * the turn there is nothing to pass, so it only helps. `on`: it can be pressed.
+ * The big button during a call: one place, two jobs (founder picks, 23 Dec 2026).
+ * "help" until the user speaks, then "pass" to say "I'm done". If it can be seen
+ * it can be tapped. When a pause ends the turn there is nothing to pass.
  */
 export function bigButton(s: {
   mine: boolean;
@@ -46,9 +49,10 @@ export function bigButton(s: {
   takeYourTime: boolean;
   /** False with a server that cannot help yet. */
   canHelp: boolean;
-}): { job: "help" | "pass"; on: boolean } | null {
-  if (s.canHelp && (!s.takeYourTime || (s.mine && !s.spoke))) return { job: "help", on: s.mine && !s.spoke };
-  return s.takeYourTime ? { job: "pass", on: s.mine } : null;
+}): BigJob {
+  if (!s.mine) return null;
+  if (s.canHelp && !s.spoke) return "help";
+  return s.takeYourTime ? "pass" : null;
 }
 
 /** A loud sound this long is a voice. A cough or a knock is shorter. */

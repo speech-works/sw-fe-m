@@ -2,6 +2,7 @@ import catalog from "../../KitAvatar/kit/catalog.json";
 import { callProblem } from "../../../util/callProblem";
 import { callerLook } from "../callerLooks";
 import { VoiceTimer, bigButton, clock, stagePhase } from "../phase";
+import { barsPath, wordsPath } from "../shapes";
 
 const on = { isCalling: true, isConnecting: false, pickedUp: true };
 
@@ -37,28 +38,37 @@ describe("one button, two jobs", () => {
   const turn = { mine: true, spoke: false, takeYourTime: true, canHelp: true };
 
   it("helps until the user speaks, then hands the turn back", () => {
-    expect(bigButton(turn)).toEqual({ job: "help", on: true });
-    expect(bigButton({ ...turn, spoke: true })).toEqual({ job: "pass", on: true });
-    expect(bigButton({ ...turn, mine: false })).toEqual({ job: "pass", on: false });
+    expect(bigButton(turn)).toBe("help");
+    expect(bigButton({ ...turn, spoke: true })).toBe("pass");
+    
   });
 
   it("only helps when a pause ends the turn", () => {
     const pause = { ...turn, takeYourTime: false };
-    expect(bigButton(pause)).toEqual({ job: "help", on: true });
-    expect(bigButton({ ...pause, spoke: true })).toEqual({ job: "help", on: false });
-    expect(bigButton({ ...pause, mine: false })).toEqual({ job: "help", on: false });
+    expect(bigButton(pause)).toBe("help");
+    expect(bigButton({ ...pause, spoke: true })).toBeNull();
   });
 
   it("works as before with a server that cannot help", () => {
-    expect(bigButton({ ...turn, canHelp: false })).toEqual({ job: "pass", on: true });
+    expect(bigButton({ ...turn, canHelp: false })).toBe("pass");
     expect(bigButton({ ...turn, canHelp: false, takeYourTime: false })).toBeNull();
   });
 
-  it("shows help on its way, and only then", () => {
-    expect(stagePhase({ ...on, state: "user_listening", helping: true })).toBe("think");
-    expect(stagePhase({ ...on, state: "agent_preparing", helping: true })).toBe("think");
-    expect(stagePhase({ ...on, state: "agent_playing", helping: true })).toBe("them");
-    expect(stagePhase({ ...on, state: "ending", helping: true })).toBe("end");
+  it("is there only on the user's turn, so it is never seen and dead", () => {
+    for (const spoke of [true, false])
+      for (const takeYourTime of [true, false])
+        for (const canHelp of [true, false]) {
+          expect(bigButton({ mine: false, spoke, takeYourTime, canHelp })).toBeNull();
+          // With "Take your time" only a tap ends the turn, so there is always a button.
+          if (takeYourTime) expect(bigButton({ mine: true, spoke, takeYourTime, canHelp })).not.toBeNull();
+        }
+  });
+
+  it("gives the turn away from the tap on, and only then", () => {
+    expect(stagePhase({ ...on, state: "user_listening", waiting: true })).toBe("think");
+    expect(stagePhase({ ...on, state: "agent_preparing", waiting: true })).toBe("think");
+    expect(stagePhase({ ...on, state: "agent_playing", waiting: true })).toBe("them");
+    expect(stagePhase({ ...on, state: "ending", waiting: true })).toBe("end");
   });
 
   it("knows a voice from a cough", () => {
@@ -76,6 +86,25 @@ describe("one button, two jobs", () => {
     expect(run([[1000, 1600]])).toBe(true);
     // Short repeated sounds, close together, are someone starting a word.
     expect(run([[1000, 1150], [1300, 1450], [1600, 1750]])).toBe(true);
+  });
+});
+
+describe("the words in the button", () => {
+  const numbers = (path: string) => (path.match(/-?[\d.]+/g) ?? []).map(Number);
+
+  it("stay inside their box, however loud", () => {
+    for (let t = 0; t < 30; t += 0.7)
+      for (const voice of [0, 0.5, 1])
+        for (const soft of [0, 0.5, 1.1]) {
+          const all = numbers(wordsPath(88, 67, soft, t, voice)); // 67: the widest nudge
+          expect(all.every((n) => n > 0 && n < 176)).toBe(true);
+        }
+  });
+
+  it("move with a voice, and hold still when it stops", () => {
+    expect(barsPath(88, 1, 0.8, 1)).not.toBe(barsPath(88, 1.1, 0.8, 1));
+    expect(barsPath(88, 1, 0, 1)).toBe(barsPath(88, 9, 0, 1));
+    expect(barsPath(88, 1, 0, 0)).not.toBe(barsPath(88, 1, 0, 1));
   });
 });
 
