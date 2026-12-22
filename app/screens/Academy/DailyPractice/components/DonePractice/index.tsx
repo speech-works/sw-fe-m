@@ -8,7 +8,6 @@ import Animated, {
 import { PipMomentSpot } from "../../../../../components/Pip/PipMomentSpot";
 import type { PipMomentSpotHandle } from "../../../../../components/Pip/PipMomentSpot";
 import { FxFront, FxFrontHost } from "../../../../../components/Pip/fx/FxPortal";
-import { stageCrossedBetween } from "../../../../../assets/avatar/registry";
 import ScreenView from "../../../../../components/ScreenView";
 import { ROUTE_NAMES } from "../../../../../constants/routes";
 import {
@@ -117,8 +116,8 @@ const DonePractice = ({
   // `activityId` binds the celebration to THIS completion's snapshot.
   const celebration = useCompletionCelebration({ enabled: !isAborted, activityId });
   const [showTakeover, setShowTakeover] = useState(false);
-  // A plain level plays on this page after the done moment. A new stage (grand) stays on the dimmed takeover, which brings its own Pip.
-  const plainLevel = celebration.leveledUp && !stageCrossedBetween(celebration.fromLevel, celebration.newLevel);
+  // Every level plays the same way: Pip's level moment on this page after the done moment, and the takeover card.
+  const { leveledUp } = celebration;
   const [levelMode, setLevelMode] = useState(false);
   const playLevel = useCallback(() => {
     if (levelPlayed.current || !isFocused) return;
@@ -130,13 +129,13 @@ const DonePractice = ({
     if (levelMode) void pip.current?.play();
   }, [levelMode]);
   useEffect(() => {
-    if (plainLevel && pipDoneOnce.current) playLevel();
-  }, [plainLevel, playLevel]);
+    if (leveledUp && pipDoneOnce.current) playLevel();
+  }, [leveledUp, playLevel]);
   // The done moment ends: a level that is already known follows it. One that arrives later plays when it arrives.
   const onPipDone = useCallback(() => {
     if (levelPlayed.current) return;
-    if (!pipDoneOnce.current) { pipDoneOnce.current = true; if (plainLevel) playLevel(); }
-  }, [plainLevel, playLevel]);
+    if (!pipDoneOnce.current) { pipDoneOnce.current = true; if (leveledUp) playLevel(); }
+  }, [leveledUp, playLevel]);
   const takeoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The takeover is a once-per-screen moment: never re-arm after it has been
    *  shown (otherwise an OS reduce-motion toggle re-runs the effect and the
@@ -429,9 +428,7 @@ const DonePractice = ({
           reward-grant chaining seam. */}
       <LevelUpTakeover
         visible={showTakeover && isFocused}
-        fromLevel={celebration.fromLevel}
         newLevel={celebration.newLevel}
-        stageTitle={celebration.stageTitle}
         onClose={dismissTakeover}
       />
       {/* Pip's props (the sticky note, the book) act over the page's buttons, not under them */}

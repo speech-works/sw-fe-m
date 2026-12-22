@@ -7,7 +7,7 @@
  *   loading | goldfish | snail   PipWaiting: loading, and the two empty lists
  *   notify | notify-no           the notification ask, and its "Not now" (tapped after 3 s)
  *   host-<moment id>[~variant]   a moment over the screen (showPipMoment) on the app's plain background, e.g.
- *                                host-mood-checkin~low, host-level-up~stage
+ *                                host-mood-checkin~low
  *   away                         the home greeting's "back after 2+ days" (Pip with his bird, on the plain background)
  */
 import React, { useEffect } from "react";

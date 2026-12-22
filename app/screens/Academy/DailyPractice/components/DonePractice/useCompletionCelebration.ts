@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getLevelStage, getMyUser, LevelStage, User } from "../../../../../api/users";
+import { getMyUser, User } from "../../../../../api/users";
 import { useCelebrationStore } from "../../../../../stores/celebration";
 import { useUserStore } from "../../../../../stores/user";
 
@@ -27,19 +27,12 @@ const XP_RETRY_DELAY_MS = 1200;
 
 export interface CompletionCelebration {
   leveledUp: boolean;
-  /** The level they were on before this completion. Carried out so the reward
-   *  reveal can list every rung crossed — one practice can grant more than one
-   *  level, and only the snapshot knows where the jump started. */
-  fromLevel: number;
   newLevel: number;
-  stageTitle: string | null;
 }
 
 const NONE: CompletionCelebration = {
   leveledUp: false,
-  fromLevel: 1,
   newLevel: 1,
-  stageTitle: null,
 };
 
 export function useCompletionCelebration({
@@ -78,7 +71,7 @@ export function useCompletionCelebration({
       return;
     }
 
-    const finish = (fresh: User, stage: LevelStage | null) => {
+    const finish = (fresh: User) => {
       if (cancelled) return;
       // Sync the store with the fresh totals (setUser, not fetchUser — the
       // latter would double-run stamina alert handling).
@@ -86,27 +79,21 @@ export function useCompletionCelebration({
       const newLevel = fresh.level ?? snap.level;
       setResult({
         leveledUp: newLevel > snap.level,
-        fromLevel: snap.level,
         newLevel,
-        stageTitle: stage?.title ?? null,
       });
     };
 
     const run = async () => {
-      const [userResult, stageResult] = await Promise.allSettled([
-        getMyUser(),
-        getLevelStage(),
-      ]);
-      if (cancelled) return;
-
-      if (userResult.status === "rejected") {
-        console.warn("[Celebration] Could not fetch fresh user:", userResult.reason);
-        setResult(NONE);
+      let fresh: User;
+      try {
+        fresh = await getMyUser();
+      } catch (error) {
+        console.warn("[Celebration] Could not fetch fresh user:", error);
+        if (!cancelled) setResult(NONE);
         return;
       }
+      if (cancelled) return;
 
-      const stage = stageResult.status === "fulfilled" ? stageResult.value : null;
-      const fresh = userResult.value;
       const changed =
         (fresh.totalXp ?? 0) > snap.totalXp || (fresh.level ?? snap.level) > snap.level;
 
@@ -115,7 +102,7 @@ export function useCompletionCelebration({
         retryTimer.current = setTimeout(async () => {
           try {
             const retried = await getMyUser();
-            if (!cancelled) finish(retried, stage);
+            if (!cancelled) finish(retried);
           } catch (error) {
             console.warn("[Celebration] Retry fetch failed:", error);
             if (!cancelled) setResult(NONE);
@@ -124,7 +111,7 @@ export function useCompletionCelebration({
         return;
       }
 
-      finish(fresh, stage);
+      finish(fresh);
     };
 
     run().catch((error) => {

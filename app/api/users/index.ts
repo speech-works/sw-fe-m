@@ -169,34 +169,16 @@ export interface User {
   consentVersion?: string | null;
 }
 
+/**
+ * The part of GET /users/me/level-stage this app reads: the level and the XP
+ * around it. The server also sends old stage names (title, stages, ...) for
+ * older app versions; they are not shown any more, so they are not typed here.
+ */
 export interface LevelStage {
   level: number;
-  relativeLevel: number;
-  romanRelative: string;
-  title: string;
-  fullTitle: string;
-  shortDescription: string;
-  progressReportCopy: string;
-  minLevel: number;
-  maxLevel: number | null;
-  stamina: {
-    max: number;
-    regenMinutesPerPoint: number;
-  };
   currentLevelXpFloor: number;
   nextLevelXpCeiling: number;
   totalXp: number;
-  stages: {
-    minLevel: number;
-    maxLevel: number | null;
-    title: string;
-    shortDescription: string;
-    progressReportCopy: string;
-    stamina: {
-      max: number;
-      regenMinutesPerPoint: number;
-    };
-  }[];
 }
 
 // Update user by ID
@@ -289,7 +271,7 @@ export async function postResearchConsent(enabled: boolean): Promise<{ researchC
   }
 }
 
-// Get level stage details for current user
+// Get the current user's level and XP progress
 export async function getLevelStage(): Promise<LevelStage> {
   try {
     const response = await axiosClient.get("/users/me/level-stage");

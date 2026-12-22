@@ -7,27 +7,16 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { easing, radius, withAlpha } from "../../design-system";
 import { useOnScreen } from "../../design-system/useOnScreen";
 
 /**
- * The app's celebration light rig, in two sizes.
- *
- * `mode="rays"` is the original full-bleed treatment: twelve slow rotating
- * god-rays behind a one-shot shockwave. It survives at full-screen scale and
- * full strength, with sparkles and a hero around it, which is the only place
- * it has ever run.
- *
- * `mode="bloom"` exists because that does NOT shrink. Dropped into a modal and
- * dimmed to stay under text, the rays stop reading as light and start reading
- * as clipart: hard straight polygon edges, twelve identical wedges on even
- * spacing, and amber at low alpha over a warm dark surface desaturating into
- * brown. So the small version drops the geometry entirely and is a soft radial
- * with a few sparkles. Same event, an instrument that fits the room.
+ * The app's celebration light rig: twelve slow rotating god-rays behind a
+ * one-shot shockwave. Full-bleed screens only. It does not shrink: at modal
+ * size the rays read as clipart, not as light.
  *
  * Everything is transform + opacity (GPU), and reduced motion is a real branch:
  * nothing rotates, nothing twinkles, and the shockwave does not fire at all.
@@ -59,30 +48,9 @@ const RAY_PATH = (() => {
 /** One slow revolution. Long on purpose: it should read as light, not as a spinner. */
 const BURST_PERIOD = 22000;
 
-/**
- * Sparkle offsets, as a fraction of the box, from its centre. Off the diagonals
- * and at three different sizes, so they do not read as a compass rose.
- *
- * `dy` STAYS ABOVE -0.21. In `bloom` mode the box is centred on a badge that
- * sits near the top of its container, so the upper half of the box hangs off
- * the surface; the first pass used -0.30 and -0.36 and quietly clipped two of
- * the three away. If you move the light rig, re-check these.
- */
-const SPARKS = [
-  { dx: -0.40, dy: -0.19, size: 15 },
-  { dx: 0.38, dy: -0.15, size: 18 },
-  { dx: -0.44, dy: 0.21, size: 12 },
-];
-
-/** A 4-point twinkle star. */
-const SPARK_PATH =
-  "M12 0 C13.2 8 16 10.8 24 12 C16 13.2 13.2 16 12 24 C10.8 16 8 13.2 0 12 C8 10.8 10.8 8 12 0 Z";
-
 interface CelebrationLightProps {
   reduced: boolean;
   color: string;
-  /** "rays" for a full-bleed screen, "bloom" for anything modal-sized. */
-  mode?: "rays" | "bloom";
   /** God-ray diameter. */
   burstSize?: number;
   /** Shockwave diameter. Omit `halo` to skip the ring entirely. */
@@ -192,117 +160,9 @@ const Halo: React.FC<{ color: string; size: number }> = ({ color, size }) => {
   );
 };
 
-/**
- * Soft light with no edges: a radial that breathes slowly.
- *
- * This is the whole point of `bloom` mode. A gradient has no silhouette, so
- * there is nothing to look hard or repetitive or clipped, and it stays light
- * at any size and any opacity.
- */
-const Bloom: React.FC<{
-  reduced: boolean;
-  color: string;
-  size: number;
-  intensity: number;
-  gradientId: string;
-}> = ({ reduced, color, size, intensity, gradientId }) => {
-  const t = useSharedValue(0);
-  const pulse = useSharedValue(0);
-  const onScreen = useOnScreen();   // endless loops only while this can be seen
-
-  useEffect(() => {
-    t.value = withTiming(1, { duration: 700, easing: easing.out });
-    return () => cancelAnimation(t);
-  }, [t]);
-  // The pulse is endless: only while the screen can be seen (the bloom-in above never replays).
-  useEffect(() => {
-    if (reduced || !onScreen) { cancelAnimation(pulse); return; }
-    pulse.value = withRepeat(withTiming(1, { duration: 3200, easing: easing.loop }), -1, true);
-    return () => cancelAnimation(pulse);
-  }, [reduced, onScreen, pulse]);
-
-  const style = useAnimatedStyle(() => {
-    // Identity transform, not an omitted key — see the note on Rays.
-    if (reduced) return { opacity: t.value * intensity, transform: [{ scale: 1 }] };
-    return {
-      opacity: t.value * interpolate(pulse.value, [0, 1], [0.88, 1]) * intensity,
-      // Swells in from smaller than its rest size, so the light arrives.
-      transform: [
-        { scale: interpolate(t.value, [0, 1], [0.55, 1]) * interpolate(pulse.value, [0, 1], [0.97, 1.03]) },
-      ],
-    };
-  });
-
-  return (
-    <Animated.View style={[styles.center, style]} pointerEvents="none">
-      <Svg width={size} height={size}>
-        <Defs>
-          {/* Four stops, not two. A straight two-stop radial has a visible
-              shoulder where it gives up; the extra stops keep the falloff
-              reading as air rather than as a disc. */}
-          <RadialGradient id={gradientId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity="0.5" />
-            <Stop offset="0.32" stopColor={color} stopOpacity="0.26" />
-            <Stop offset="0.62" stopColor={color} stopOpacity="0.08" />
-            <Stop offset="1" stopColor={color} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width={size} height={size} fill={`url(#${gradientId})`} />
-      </Svg>
-    </Animated.View>
-  );
-};
-
-/** One slow twinkle each, staggered. Three, not a dozen: past a handful they
- *  stop being highlights and become a texture. */
-const Sparkle: React.FC<{
-  index: number;
-  color: string;
-  box: number;
-  dx: number;
-  dy: number;
-  size: number;
-}> = ({ index, color, box, dx, dy, size }) => {
-  const t = useSharedValue(0);
-  const onScreen = useOnScreen();   // endless loops only while this can be seen
-  useEffect(() => {
-    if (!onScreen) { cancelAnimation(t); return; }
-    t.value = withDelay(
-      420 + index * 260,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 700, easing: easing.out }),
-          withTiming(0, { duration: 900, easing: easing.loop }),
-        ),
-        -1,
-        false,
-      ),
-    );
-    return () => cancelAnimation(t);
-  }, [index, onScreen, t]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(t.value, [0, 0.5, 1], [0, 0.85, 0]),
-    transform: [
-      { translateX: dx * box },
-      { translateY: dy * box },
-      { scale: interpolate(t.value, [0, 0.5, 1], [0.4, 1, 0.4]) },
-    ],
-  }));
-
-  return (
-    <Animated.View style={[styles.center, style]} pointerEvents="none">
-      <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path d={SPARK_PATH} fill={color} />
-      </Svg>
-    </Animated.View>
-  );
-};
-
 export const CelebrationLight: React.FC<CelebrationLightProps> = ({
   reduced,
   color,
-  mode = "rays",
   burstSize = 300,
   haloSize = 150,
   halo = true,
@@ -310,37 +170,13 @@ export const CelebrationLight: React.FC<CelebrationLightProps> = ({
   gradientId,
 }) => (
   <>
-    {mode === "rays" ? (
-      <Rays
-        reduced={reduced}
-        color={color}
-        size={burstSize}
-        intensity={intensity}
-        gradientId={gradientId}
-      />
-    ) : (
-      <>
-        <Bloom
-          reduced={reduced}
-          color={color}
-          size={burstSize}
-          intensity={intensity}
-          gradientId={gradientId}
-        />
-        {!reduced &&
-          SPARKS.map((s, i) => (
-            <Sparkle
-              key={i}
-              index={i}
-              color={color}
-              box={burstSize}
-              dx={s.dx}
-              dy={s.dy}
-              size={s.size}
-            />
-          ))}
-      </>
-    )}
+    <Rays
+      reduced={reduced}
+      color={color}
+      size={burstSize}
+      intensity={intensity}
+      gradientId={gradientId}
+    />
     {halo && !reduced ? <Halo color={withAlpha(color, 0.7)} size={haloSize} /> : null}
   </>
 );

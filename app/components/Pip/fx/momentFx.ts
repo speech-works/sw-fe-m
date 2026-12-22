@@ -8,8 +8,6 @@
  *   waiting-empty         the sand timer for loading; the goldfish or the snail on an empty list
  * VARIANTS (each pick's `feel` describes them; the screen says which one with `variant`):
  *   mood-checkin          "low" (a soft blue sticker, no sound, no sparkles: never cheerful at a low mood), "neutral", "high"
- *   level-up              a plain level (the turn's final as it is) or "stage": the same final plus a golden shower, a
- *                         fanfare and a big hop (a new stage happens 4 times ever)
  *   home-greeting         normal, or "away" (back after 2+ days): the bird brings a flower and Pip waves
  *   waiting-empty         "loading" (the sand timer, looping); "goldfish" / "snail" on an empty list (the snail without its
  *                         loading dots: nothing is loading)
@@ -100,17 +98,6 @@ export const MOMENT_SPOT: Record<MomentFxId, FxSpot> = {
   "waiting-empty": LAB_SPOTS.stage, "permission-ask": LAB_SPOTS.stage,
 };
 
-/** A new stage: the level's final, then a golden shower over the whole screen, a fanfare on its hit, and a big hop. */
-function newStage(base: FxEffect): FxEffect {
-  const gold = MOMENT_FX["furthest-moment"][0];
-  const hit = Math.round(base.ms * 0.55);
-  return {
-    ...base, id: base.id + "-stage", name: base.name + " (new stage)", ms: Math.max(base.ms, hit + gold.ms),
-    emitters: [...base.emitters, ...gold.emitters.map(e => ({ ...e, at: (e.at ?? 0) + hit }))],
-    sounds: [...(base.sounds ?? []), { name: "fx-success-fanfare-1", at: hit, volume: 0.7 }],
-    pip: [...(base.pip ?? []), { at: hit + 80, face: "laugh", body: "bighop", haptic: "success" }],
-  };
-}
 /** The snail on an empty list: no loading dots, no ticks. */
 function quietSnail(base: FxEffect): FxEffect {
   return { ...base, id: base.id + "-empty", emitters: base.emitters.filter(e => e.shapes[0] !== "b2-dot"), sounds: [] };
@@ -141,7 +128,7 @@ async function nextTurn(id: MomentFxId): Promise<number> {
 /** The final to play now, following the usage rules (it counts a turn for level-up and welcome). */
 export async function momentFx(id: MomentFxId, variant?: string): Promise<FxEffect> {
   const list = MOMENT_FX[id];
-  if (id === "level-up") { const fx = list[(await nextTurn(id)) % list.length]; return variant === "stage" ? newStage(fx) : fx; }
+  if (id === "level-up") return list[(await nextTurn(id)) % list.length];
   if (id === "welcome-first-launch") return list[(await nextTurn(id)) === 0 ? 0 : 1];
   return momentFxNow(id, variant);
 }

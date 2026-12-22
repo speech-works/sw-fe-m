@@ -1,5 +1,4 @@
 import type { AvatarSlot } from "../../types/avatar";
-import { STAGE_MIN_LEVELS } from "../../types/avatar";
 import { DEFAULT_SHAPE, KIT_PALETTES, KIT_PARTS, KIT_SHAPES, MOOD_ONLY_FACES, kitLabel, kitSlotOf } from "../../components/KitAvatar/kitLook";
 
 /**
@@ -117,20 +116,6 @@ export function slotOfPart(partId: string): AvatarSlot | null {
 
 /** What a slot shows when the manifest leaves it empty and the slot is never empty on screen (the blob shape). */
 export const SLOT_FALLBACK: Partial<Record<AvatarSlot, string>> = { bg: DEFAULT_SHAPE };
-
-/**
- * Did this level-up cross into a new stage?
- *
- * The one signal that separates a routine level from a chapter change. Early
- * levels are cheap (`18(level-1)²` XP against an 800/week cap puts five or six
- * of them in a committed user's first week), so the celebration has to have
- * somewhere bigger to go, and this is the line it goes on.
- */
-export function stageCrossedBetween(fromLevel: number, toLevel: number): boolean {
-  if (!(toLevel > fromLevel)) return false;
-  // Stage 0 opens at level 1, which nobody levels UP into.
-  return STAGE_MIN_LEVELS.some((min) => min > 1 && min > fromLevel && min <= toLevel);
-}
 
 // ── Colour catalogs: the kit's palettes ─────────────────────────────────────
 

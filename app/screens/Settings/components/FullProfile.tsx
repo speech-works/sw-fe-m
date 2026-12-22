@@ -143,13 +143,6 @@ const FullProfile = ({ levelStage, onEditAvatar }: FullProfileProps) => {
               ? new Date(user.createdAt).getFullYear()
               : new Date().getFullYear()}
           </Text>
-          {levelStage ? (
-            <View style={[styles.levelTitle, { backgroundColor: colors.action.primaryTint }]}>
-              <Text variant="caption" color="accent">
-                {levelStage.fullTitle}
-              </Text>
-            </View>
-          ) : null}
         </View>
       </View>
 
@@ -237,13 +230,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     gap: spacing.xxs,
-  },
-  levelTitle: {
-    borderRadius: radius.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    alignSelf: "flex-start",
-    marginTop: spacing.xs,
   },
   infoContainer: {
     gap: spacing.lg,

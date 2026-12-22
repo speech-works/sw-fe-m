@@ -66,7 +66,7 @@ function Phone({ w, dark }: { w: number; dark: boolean }) {
         <Row title="List, 42 (SignalCard, blob)" t={t}>
           {LAB_LOOKS.map(([k, m]) => <UserAvatar key={k} manifest={m} size={42} />)}
         </Row>
-        <Row title="Card, 60 (Achievements stage card, lock badge top-right)" t={t}>
+        <Row title="Card, 60 (lock badge top-right)" t={t}>
           {LAB_LOOKS.slice(0, 5).map(([k, m]) => (
             <View key={k} style={{ width: 60, height: 60 }}>
               <UserAvatar manifest={m} size={60} />

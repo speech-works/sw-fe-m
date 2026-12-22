@@ -2,7 +2,6 @@ import { addDays, format, startOfWeek } from "date-fns";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import { getLevelStage, LevelStage } from "../../../../../api/users";
 import { WeeklyReportResponse } from "../../../../../api/progressReport/types";
 import {
   useTheme,
@@ -136,19 +135,6 @@ const DetailedWeeklySummary = ({
   // Orange has no feedback tone; text.link is the per-scheme legible orange cut
   // for the on-surface stroke/dot/"Now" text (bright streak hue fails AA on light).
   const accent = colors.text.link; // brand orange = activity/streak
-  const [levelStage, setLevelStage] = React.useState<LevelStage | null>(null);
-
-  React.useEffect(() => {
-    const fetchStage = async () => {
-      try {
-        setLevelStage(await getLevelStage());
-      } catch (err) {
-        console.error("Failed to fetch level stage:", err);
-      }
-    };
-    fetchStage();
-  }, []);
-
   const getWeekRangeLabel = () => {
     if (weeklyData?.weekStartDate && weeklyData?.weekEndDate) {
       return `${format(toLocalChartDate(weeklyData.weekStartDate), "MMM d")} – ${format(
@@ -195,7 +181,7 @@ const DetailedWeeklySummary = ({
       <View style={styles.headerRow}>
         <View style={styles.flex1}>
           <Text variant="eyebrow" color="tertiary" style={styles.eyebrow}>
-            {levelStage?.title || "WEEKLY SUMMARY"}
+            WEEKLY SUMMARY
           </Text>
           <Text variant="h3">{getWeekRangeLabel()}</Text>
         </View>

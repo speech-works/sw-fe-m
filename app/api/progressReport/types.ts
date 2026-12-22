@@ -79,9 +79,6 @@ export type LifetimeJourneySummary = {
   totalPracticeDays: number;
   totalXp: number;
   level: number;
-  stageTitle: string;
-  stageFullTitle: string;
-  progressReportCopy: string;
 };
 
 export type LifetimeReportResponse = {

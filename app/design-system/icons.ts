@@ -93,7 +93,6 @@ export const icons = {
   xp: "sparkles", // XP earned
   levelUp: "arrow-up", // leveled up
   growth: "circle-arrow-up", // growth delta
-  rank: "medal", // level stage / rank
   milestone: "trophy", // milestone reached
   tip: "lightbulb", // a tip
   reminder: "bell", // set/schedule a practice reminder

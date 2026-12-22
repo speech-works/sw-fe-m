@@ -73,7 +73,6 @@ const FIELD_LABELS: Record<PracticePayloadField, string> = {
   showedUp: "Showed up",
   xpEarned: "Growth earned",
   leveledUp: "Level up",
-  levelStageTitle: "Level",
   milestoneLabel: "Milestone",
   journeyTitle: "Journey",
   moduleTitle: "Focus",

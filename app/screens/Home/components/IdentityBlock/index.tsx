@@ -35,7 +35,8 @@ import { isMember } from "../../../../util/functions/membership";
  *     Hero name                        Hero name
  *     status              pct          status              pct
  *
- * The LEVEL card rings its number; the AVATAR card rings the character with the
+ * The LEVEL card rings a level-up mark (its number is the headline below, said
+ * once); the AVATAR card rings the character with the
  * user's ENERGY. That merge is deliberate: energy used to be a full-width bar
  * above these cards, which shouted its most boring value (100%) all day. As a
  * ring it stays glanceable, costs no vertical space, and can ESCALATE — the
@@ -332,12 +333,11 @@ export const IdentityBlock: React.FC = () => {
             elevation.e2,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={`Level ${userLevel}${
-            levelStage?.title ? `, ${levelStage.title}` : ""
-          }. ${levelPct}% to level ${userLevel + 1}. View achievements.`}
+          accessibilityLabel={`Level ${userLevel}. ${levelPct}% to level ${userLevel + 1}. View your level.`}
         >
           <View style={styles.cardInner}>
-            {/* top anchor: the level number wrapped in its own progress ring */}
+            {/* top anchor: progress to the next level. A mark inside, not the
+                number: the headline below already says "Level 7". */}
             <View style={styles.levelAnchor}>
               <ProgressRing
                 progress={levelPct / 100}
@@ -346,26 +346,14 @@ export const IdentityBlock: React.FC = () => {
                 color={colors.text.accent}
                 trackColor={colors.surface.control}
               >
-                <Text
-                  variant="body"
-                  color="primary"
-                  style={styles.ringNumText}
-                  numberOfLines={1}
-                >
-                  {userLevel}
-                </Text>
+                <Icon name={icons.levelUp} size={size.iconInline} color={colors.text.accent} />
               </ProgressRing>
-              <Text variant="eyebrow" color="accent" style={styles.anchorLabel}>
-                LEVEL
-              </Text>
             </View>
 
-            {/* hero: the stage identity */}
+            {/* hero: the level */}
             <View style={styles.heroBlock}>
               <Text variant="h2" color="primary" numberOfLines={1} style={styles.heroName}>
-                {isLoadingLevel && !levelStage
-                  ? "Syncing…"
-                  : levelStage?.title ?? `Level ${userLevel}`}
+                {isLoadingLevel && !levelStage ? "Syncing…" : `Level ${userLevel}`}
               </Text>
               <View style={styles.baseline}>
                 <Text variant="caption" color="tertiary" numberOfLines={1}>
@@ -607,13 +595,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     gap: spacing.sm,
   },
-  anchorLabel: {
-    letterSpacing: 0.6,
-    flexShrink: 1,
-  },
-  ringNumText: {
-    fontFamily: fonts.extrabold,
-  },
   heroBlock: {
     gap: spacing.xs,
   },
@@ -623,7 +604,7 @@ const styles = StyleSheet.create({
   },
   // Row-only. NOT folded into `heroName`, which the level card also uses inside a
   // COLUMN — where `flexShrink` acts on the vertical axis and would let
-  // "Pathfinder" lose height instead of width.
+  // the headline lose height instead of width.
   heroCount: {
     flexShrink: 1,
   },

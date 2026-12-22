@@ -14,10 +14,10 @@ describe("moment variants", () => {
     expect(s.emitters.some(e => e.shapes.includes("b2-dot"))).toBe(false);
     expect(s.sounds).toEqual([]);
   });
-  it("level-up finals take turns; a new stage adds the golden shower", async () => {
-    const a = await momentFx("level-up"), b = await momentFx("level-up"), c = await momentFx("level-up", "stage");
-    expect(new Set([a.id, b.id, c.id.replace(/-stage$/, "")]).size).toBe(3);
-    expect(c.emitters.length).toBeGreaterThan(MOMENT_FX["level-up"].find(x => c.id.startsWith(x.id))!.emitters.length);
+  it("level-up finals take turns, and every level is the same size", async () => {
+    const a = await momentFx("level-up"), b = await momentFx("level-up"), c = await momentFx("level-up");
+    expect(new Set([a.id, b.id, c.id]).size).toBe(3);
+    for (const fx of [a, b, c]) expect(MOMENT_FX["level-up"]).toContain(fx);
   });
   it("back after days away: the bird brings a flower", () => {
     expect(momentFxNow("home-greeting", "away").emitters.some(e => e.shapes.includes("a2-flower"))).toBe(true);
