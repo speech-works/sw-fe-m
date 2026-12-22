@@ -83,12 +83,11 @@ export const Button: React.FC<ButtonProps> = ({
       borderColor = colors.action.primaryEdge;
     }
   } else if (variant === "secondary") {
-    bg = colors.action.secondary;
+    // A soft fill and no outline (founder pick, 23 Dec 2026). `surface.control`,
+    // not `action.secondary`: on dark that is the sheet's own colour, so the
+    // button would vanish.
+    bg = colors.surface.control;
     fg = colors.action.onSecondary;
-    // Always, on both schemes. See the note on action.secondaryEdge: this fill
-    // is the SAME hex as surface.elevated on ink, so without the edge a
-    // secondary button on a Dialog draws nothing at all.
-    borderColor = colors.action.secondaryEdge;
   } else if (variant === "ghost") {
     bg = "transparent";
     fg = onColor ?? colors.action.primary;
