@@ -5,6 +5,8 @@ import {
   programEyebrow,
   programShelfLabel,
   offerSlideEyebrow,
+  practiceCallsLine,
+  practiceCallsRowNote,
 } from "../offers";
 import type { OfferItem } from "../../../api";
 
@@ -178,5 +180,35 @@ describe("offerSlideEyebrow: a slide's own eyebrow still wins", () => {
 
   it("prints the slide's eyebrow over NEW", () => {
     expect(offerSlideEyebrow(fresh, "TRY THIS NEXT")).toBe("TRY THIS NEXT");
+  });
+});
+
+describe("practice calls: the number is the calls in the days, never the credits", () => {
+  const calls = (creditGrantAmount: number, practiceCallCount?: number) => ({
+    creditGrantAmount,
+    practiceCallCount,
+  });
+
+  it("says 1 practice call for a program with 1 call and 2 credits", () => {
+    expect(practiceCallsLine(calls(2, 1))).toBe("1 practice call");
+    expect(practiceCallsLine(calls(10, 8))).toBe("8 practice calls");
+  });
+
+  it("says nothing for a program with no call", () => {
+    expect(practiceCallsLine(calls(0, 0))).toBeNull();
+    expect(practiceCallsLine(calls(0))).toBeNull();
+  });
+
+  it("shows no number when an older backend sends only the credits", () => {
+    expect(practiceCallsLine(calls(2))).toBe("Practice calls included");
+  });
+
+  it("puts on a row's heading only what is true of every program on it", () => {
+    expect(practiceCallsRowNote([calls(10, 8), calls(8, 6)])).toBe("With practice calls");
+    expect(practiceCallsRowNote([calls(2, 1), calls(2, 1)])).toBe("1 practice call in each");
+    expect(practiceCallsRowNote([calls(2, 1), calls(8, 6)])).toBe("At least 1 practice call in each");
+    expect(practiceCallsRowNote([calls(10), calls(8)])).toBe("With practice calls");
+    expect(practiceCallsRowNote([calls(2, 1), calls(0, 0)])).toBeNull();
+    expect(practiceCallsRowNote([])).toBeNull();
   });
 });

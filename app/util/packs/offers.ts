@@ -66,7 +66,7 @@ export function isOpenable(item: OfferItem): boolean {
  * carries no information scent on its own — that's fine here because it never
  * has to. Every surface that renders it also renders the ticked
  * inclusion list right below it, and that is where the true reason to pay
- * more actually lives (the AI calls). See `Programs/index.tsx` for that list.
+ * more actually lives (the practice calls). See `Programs/index.tsx` for that list.
  */
 const SHELF_LABEL: Record<Shelf, string> = {
   small: "Focused",
@@ -168,4 +168,40 @@ export function priceNoteFor(
   });
   if (!anchor) return undefined;
   return isFounder ? "Founder price" : "Launch offer";
+}
+
+/**
+ * What a program says about its practice calls, or null when it has none.
+ *
+ * The number is the calls in the days, never the credits: a program with one
+ * call grants two credits, and "2 practice calls" would promise a call no day
+ * has. An older backend sends only the credits, so then the line has no number.
+ */
+export function practiceCallsLine(
+  item: Pick<OfferItem, "creditGrantAmount" | "practiceCallCount">,
+): string | null {
+  const count = item.practiceCallCount;
+  if (count === undefined || count === null) {
+    return item.creditGrantAmount > 0 ? "Practice calls included" : null;
+  }
+  if (count <= 0) return null;
+  return count === 1 ? "1 practice call" : `${count} practice calls`;
+}
+
+/**
+ * The same fact for a whole shelf row's heading. Null unless every program on
+ * the row has a call. "With practice calls" is only said when each has several,
+ * or when an older backend sends no number.
+ */
+export function practiceCallsRowNote(
+  list: Pick<OfferItem, "creditGrantAmount" | "practiceCallCount">[],
+): string | null {
+  if (!list.length || !list.every((i) => practiceCallsLine(i) !== null)) {
+    return null;
+  }
+  const single = list.filter((i) => i.practiceCallCount === 1).length;
+  if (single === 0) return "With practice calls";
+  return single === list.length
+    ? "1 practice call in each"
+    : "At least 1 practice call in each";
 }

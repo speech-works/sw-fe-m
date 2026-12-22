@@ -385,8 +385,17 @@ export interface OfferItem {
    * missing reads as not new. Display only: it never changes the order.
    */
   isNew?: boolean;
-  /** AI practice calls bundled with the pack. 0 for most; 8–10 on premium. */
+  /**
+   * LEGACY. An older backend sends the call credits here, a newer one the number
+   * of calls. Never show this number. Use `practiceCallsLine` in
+   * util/packs/offers.
+   */
   creditGrantAmount: number;
+  /**
+   * Practice calls in the program's days, the number to show. Optional because
+   * an older backend does not send it.
+   */
+  practiceCallCount?: number;
   /**
    * Days of membership gifted on purchase. ONLY show this alongside
    * `Offers.bonusMembershipEligible` — the backend grants it to first-time
