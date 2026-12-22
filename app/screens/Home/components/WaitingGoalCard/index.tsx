@@ -286,7 +286,7 @@ export function WaitingGoalCard({
   );
 }
 
-// Geometry from FirstCallCard's quiet card, so the carousel reads as one set.
+// Geometry shared with PromoCard, so the carousel reads as one set.
 const styles = StyleSheet.create({
   card: {
     minHeight: 260,

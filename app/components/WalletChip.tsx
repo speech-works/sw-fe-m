@@ -7,6 +7,8 @@ import { size, Text, Icon, icons, useTheme, spacing, radius } from "../design-sy
 interface WalletChipProps {
   /** Bump this (e.g. a counter) to force a re-fetch — same pattern as Home's `refreshKey`. */
   refreshKey?: number | string;
+  /** Count an open Weekly Call too. Not in a program: it never runs those. */
+  withWeeklyCall?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ interface WalletChipProps {
  * before the first fetch resolves — this is a "nice to know", never a
  * loading spinner blocking the screen.
  */
-const WalletChip: React.FC<WalletChipProps> = ({ refreshKey }) => {
+const WalletChip: React.FC<WalletChipProps> = ({ refreshKey, withWeeklyCall = false }) => {
   const { colors } = useTheme();
   const [balance, setBalance] = useState<number | null>(null);
 
@@ -29,9 +31,11 @@ const WalletChip: React.FC<WalletChipProps> = ({ refreshKey }) => {
   const fetchBalance = useCallback(() => {
     if (!PAYMENTS_ENABLED) return;
     getWallet()
-      .then((wallet) => setBalance(wallet.balance))
+      .then((wallet) =>
+        setBalance(wallet.balance + (withWeeklyCall && wallet.freeCallAvailable ? 1 : 0)),
+      )
       .catch((error) => console.error("[WalletChip] Failed to fetch wallet:", error));
-  }, []);
+  }, [withWeeklyCall]);
 
   useEffect(() => {
     fetchBalance();
@@ -43,12 +47,12 @@ const WalletChip: React.FC<WalletChipProps> = ({ refreshKey }) => {
     <View
       style={[
         styles.chip,
-        { backgroundColor: colors.surface.control, borderColor: colors.border.hairline },
+        { backgroundColor: colors.surface.control },
       ]}
     >
-      <Icon name={icons.call} size={size.iconXs} color={colors.text.secondary} />
-      <Text variant="caption" color="secondary">
-        {balance}
+      <Icon name={icons.call} size={size.iconXs} color={colors.text.primary} />
+      <Text variant="caption" maxFontSizeMultiplier={1.3}>
+        {balance === 1 ? "1 call" : `${balance} calls`}
       </Text>
     </View>
   );
@@ -60,10 +64,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
+    gap: spacing.xs,
+    height: 36,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.full,
-    borderWidth: 1,
   },
 });

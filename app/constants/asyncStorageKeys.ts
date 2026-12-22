@@ -28,12 +28,6 @@ export const ASYNC_KEYS_NAME = {
   // Act-1 answers held on-device before an account exists. Health-adjacent, so
   // it must be wiped on logout like any other user-scoped store.
   SW_ZSTORE_ONBOARDING_DRAFT: "SW_ZSTORE_ONBOARDING_DRAFT",
-  // Whether the once-ever first call has been put off. Holds NO entitlement —
-  // only the server knows whether the call itself is still going.
-  SW_ZSTORE_FIRST_CALL: "SW_ZSTORE_FIRST_CALL",
-  // Which call-screen controls the user has discovered. Teaching state only —
-  // holds no entitlement and gates nothing but a hint.
-  SW_ZSTORE_CALL_HINTS: "SW_ZSTORE_CALL_HINTS",
   // Whether we have already offered to list the user in buddy discovery.
   // Holds NO entitlement — whether they ARE discoverable is the server's answer
   // (`user_preferences.discoverable`) and only the server's. This decides

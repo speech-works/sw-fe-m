@@ -23,8 +23,6 @@ export { ProgressRing } from "./ProgressRing";
 export type { ProgressRingProps } from "./ProgressRing";
 export { AnimatedNumber } from "./AnimatedNumber";
 export type { AnimatedNumberProps } from "./AnimatedNumber";
-export { FlipDigit } from "./FlipDigit";
-export type { FlipDigitProps } from "./FlipDigit";
 export { PulseDot } from "./PulseDot";
 export type { PulseDotProps } from "./PulseDot";
 export { Gradient } from "./Gradient";

@@ -158,7 +158,7 @@ export async function startPracticeActivity({
 function startErrorMessage(code?: string): string {
   switch (code) {
     case "NO_CREDITS":
-      return "You're out of calls right now. Your free weekly call comes back soon.";
+      return "You're out of calls right now. Practise on 5 days in a week and a free call opens.";
     case "PACK_NOT_OWNED":
       return "This one's part of a program you haven't started yet.";
     case "PACK_DAY_LOCKED":

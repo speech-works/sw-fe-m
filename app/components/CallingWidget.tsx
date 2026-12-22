@@ -1,11 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 // The DARK elevation set, imported statically because these live in a static
 // StyleSheet. Scheme-aware surfaces should prefer `useTheme().elevation`.
 import { elevationDark } from "../design-system/elevation";
 import {
-  AccessibilityInfo,
-  Animated, // <-- IMPORTED
-  Easing, // <-- IMPORTED
   Linking,
   Modal,
   Platform,
@@ -15,11 +12,16 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 // Import icons
-import FAIcon from "react-native-vector-icons/FontAwesome5"; // For Scenario Icon (compatibility)
+import FAIcon from "react-native-vector-icons/FontAwesome5"; // The call-ended message's icon
 
 // These imports are correct for a React Native environment (Expo)
 import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from "expo-av";
-import { LinearGradient } from "expo-linear-gradient"; // <-- IMPORTED
+import {
+  Easing,
+  cancelAnimation,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 // These imports are correct for a React Native environment (Native Modules)
 import {
   AUDIO_FORMATS,
@@ -36,8 +38,13 @@ import * as Localization from "expo-localization";
 import { API_BASE_URL } from "../api/constants";
 import type { CrisisResource } from "../api/crisis";
 import { SECURE_KEYS_NAME } from "../constants/secureStorageKeys";
-import { size, typography, Icon, icons, fonts, makeStyles, useTheme, withAlpha, radius, spacing, castShadow, noShadow } from "../design-system";
-import { callerGlyph } from "../util/callerGlyph";
+import { Icon, icons, fonts, makeStyles, useTheme, radius, spacing, castShadow } from "../design-system";
+import { useUserStore } from "../stores/user";
+import { normalizeManifest } from "../types/avatar";
+import { CallStage, type StageLine } from "./CallStage";
+import { callerLook } from "./CallStage/callerLooks";
+import { clock, stagePhase } from "./CallStage/phase";
+import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
   FILLER_START_DELAY_MS,
@@ -62,7 +69,6 @@ import { runBeforeCallGate } from "../util/functions/callAllowance";
 import { evaluateCallGate, useCallGate } from "../util/functions/useCallGate";
 import { CALL_GATE_COPY } from "../util/functions/callGate";
 import { useRegisterNativeModal } from "../stores/nativeModal";
-import { useCallHintsStore } from "../stores/callHints";
 import { useOnScreen } from "../design-system/useOnScreen";
 
 type CallExitPayload = {
@@ -110,9 +116,18 @@ type Props = {
   ringtoneAsset?: number;
   ringtoneUri?: string;
   scenarioId?: string;
-  agentName: string;
-  agentDesignation: string;
-  scenarioIcon: string;
+  /** Left out until the situation is known: the screen then shows no person. */
+  agentName?: string;
+  /** Their job, e.g. "Pizza Staff". Only changes how they are drawn. */
+  agentDesignation?: string;
+  situation?: string;
+  /** Opens the list of situations. Left out in a program, where it is fixed. */
+  onPickSituation?: () => void;
+  onBack?: () => void;
+  /** Top right before the call: the calls left. */
+  topRight?: React.ReactNode;
+  /** The screen's own message before a call, in place of the usual line. */
+  notice?: StageLine | null;
   practiceActivityId?: string; // <-- ADDED
   /**
    * Connect on mount instead of waiting for the call button.
@@ -129,10 +144,9 @@ type Props = {
   autoStart?: boolean;
   /**
    * The call belongs to a program day (the screen was opened with a
-   * `packContext`). Changes only what a program needs: the call can be
-   * cancelled while it connects, a dropped line asks what to do instead of
-   * counting as done, and the time-limit message does not send them away
-   * until tomorrow. Library calls leave this off and behave as before.
+   * `packContext`). Changes only what a program needs: a dropped line asks what
+   * to do instead of counting as done, and the time-limit message does not send
+   * them away until tomorrow.
    */
   inProgram?: boolean;
   /** Fires once the call socket is open: the call really connected. */
@@ -149,15 +163,6 @@ const DEFAULT_SAMPLE_RATE = 24000;
 /** What the user sees when the microphone permission is refused. */
 const MIC_DENIED_TEXT = "Speechworks needs the microphone for this call.";
 
-/** The container's bottom padding — shared so the floating suggestions panel
- *  and the dock can never disagree about where the bottom of the screen is.
- *
- *  A plain visual offset, NOT a safe-area value. This widget renders in two
- *  contexts with different owners: FirstCall wraps it in `<Screen
- *  edges={["top","bottom"]}>`, which already applies the bottom inset, while
- *  PhoneCall's `mainContent` applies it itself. Adding a nav-bar inset here as
- *  well would double-pad the FirstCall case. */
-const DOCK_BOTTOM_INSET = 40;
 const CALL_DEBUG_LOGS_ENABLED = __DEV__;
 
 const callDebugLog = (...args: unknown[]) => {
@@ -207,6 +212,8 @@ const LOCAL_SPEECH_RMS_THRESHOLD = 0.018;
 const POST_PLAYBACK_READY_DELAY_MS = 120;
 const VISUAL_USER_LISTENING_DELAY_MS = 180;
 const VISUAL_INTERRUPT_MIN_MS = 300;
+/** The greeting comes first. If it never does, the user still gets their turn. */
+const GREETING_WAIT_MS = 6000;
 const MIC_LEVEL_UPDATE_INTERVAL_MS = 50;
 const MIC_LEVEL_DECAY_MS = 260;
 
@@ -507,7 +514,13 @@ const CallingWidget: React.FC<Props> = ({
   onCallEndAcknowledged,
   ringtoneAsset,
   ringtoneUri,
-  scenarioIcon,
+  agentName,
+  agentDesignation,
+  situation,
+  onPickSituation,
+  onBack,
+  topRight,
+  notice,
   autoStart = false,
   inProgram = false,
   onCallConnected,
@@ -517,7 +530,16 @@ const CallingWidget: React.FC<Props> = ({
   const styles = useStyles();
   const navigation = useNavigation<any>();
   const [isCalling, setIsCalling] = useState(false);
-  const [status, setStatus] = useState("Connecting..."); // Changed initial status
+  /**
+   * Why the last call did not start, in plain words. Every step of a call still
+   * reports itself through `setStatus`; only a problem is kept, and shown once
+   * the screen is back before the call. The turns have their own words.
+   */
+  const [problem, setProblem] = useState<string | null>(null);
+  const setStatus = (step: string) => {
+    const words = callProblem(step);
+    if (words) setProblem(words);
+  };
   const [, setTurn] = useState<"user" | "agent" | null>(null);
   const [callPlaybackState, setCallPlaybackState] =
     useState<CallPlaybackState>("connecting");
@@ -531,6 +553,8 @@ const CallingWidget: React.FC<Props> = ({
   const [showHeadsetPrompt, setShowHeadsetPrompt] = useState(false);
   // Set when that screen finishes, so the restarted `startCall` does not ask again.
   const callGatePassedRef = useRef(false);
+  /** The same screen opened from the headphones button. It must never start a call. */
+  const gateCheckOnlyRef = useRef(false);
 
   // --- NEW UI STATE ---
   const [isMuted, setIsMuted] = useState(false);
@@ -541,14 +565,6 @@ const CallingWidget: React.FC<Props> = ({
   // --- ⬇️ ADDED: State for notification dot ⬇️ ---
   const [showNotificationDot, setShowNotificationDot] = useState(false);
   // --- ⬇️ ADDED: Cost control state ⬇️ ---
-  /**
-   * Measured height of the control dock.
-   *
-   * The suggestions panel floats above it, and "above it" has to be a real
-   * number: the end-call button is taller than the pill it sits in, so the
-   * dock's height is not something that can be assumed from its padding.
-   */
-  const [dockHeight, setDockHeight] = useState(0);
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
   const [idleCountdown, setIdleCountdown] = useState<number | null>(null);
   const [callEndReason, setCallEndReason] = useState<string | null>(null);
@@ -575,36 +591,17 @@ const CallingWidget: React.FC<Props> = ({
   // fully supported both since before this UI existed (obj.takeYourTime at
   // join, WsEventType.PRESENCE/END_OF_TURN) — this wires the app up to
   // actually send them. ⬇️ ---
-  const [takeYourTime, setTakeYourTime] = useState(false);
-
-  /**
-   * TEACHING THE HOURGLASS, WITHOUT PUTTING WORDS ON THE SCREEN.
-   *
-   * An hourglass reads as "you are being timed" — the exact opposite of what
-   * this control does. Nobody guesses it, and the toggle used to answer a
-   * press with nothing but a colour change, so even the curious learned
-   * nothing. For an audience who block mid-sentence, that is the one control
-   * on this screen they most need to find.
-   *
-   * The fix adds no element: the icon BREATHES until it has been pressed once
-   * ever, and the press is answered in the status line that is already sitting
-   * under the orbs. `takeYourTimeTried` is what retires the pulse for good.
-   */
-  const takeYourTimeTried = useCallHintsStore((s) => s.takeYourTimeTried);
-  const markTakeYourTimeTried = useCallHintsStore(
-    (s) => s.markTakeYourTimeTried,
-  );
-  const [toggleHint, setToggleHint] = useState<string | null>(null);
-  const toggleHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** ON from the start (founder, N1): a pause never ends the turn unless the user turns it off. */
+  const [takeYourTime, setTakeYourTime] = useState(true);
+  const [headsetHint, setHeadsetHint] = useState(false);
+  const headsetHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // "Turn your volume down a little." when the server says the mic hears the call.
   const [echoWarningVisible, setEchoWarningVisible] = useState(false);
   const echoWarningShownRef = useRef(false);
   const echoWarningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  const takeYourTimePulse = useRef(new Animated.Value(1)).current;
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const onScreen = useOnScreen();   // endless loops only while this can be seen
+  const onScreen = useOnScreen();
   // --- ⬆️ END take-your-time state ⬆️ ---
 
   // Register each native <Modal> this widget can present so app-level exclusive
@@ -626,7 +623,8 @@ const CallingWidget: React.FC<Props> = ({
     null,
   );
   const visualInterruptStartedAtRef = useRef<number | null>(null);
-  const micLevelAnim = useRef(new Animated.Value(0)).current;
+  /** How loud the user is, 0 to 1. Only during their turn. */
+  const micLevel = useSharedValue(0);
   const micLevelDecayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -954,22 +952,15 @@ const CallingWidget: React.FC<Props> = ({
       Math.min(1, (rms - 0.01) / 0.11),
     );
 
-    Animated.timing(micLevelAnim, {
-      toValue: normalizedLevel,
+    micLevel.value = withTiming(normalizedLevel, {
       duration: 80,
       easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
+    });
 
     clearTimerRef(micLevelDecayTimeoutRef);
     micLevelDecayTimeoutRef.current = setTimeout(() => {
       micLevelDecayTimeoutRef.current = null;
-      Animated.timing(micLevelAnim, {
-        toValue: 0,
-        duration: MIC_LEVEL_DECAY_MS,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }).start();
+      micLevel.value = withTiming(0, { duration: MIC_LEVEL_DECAY_MS });
     }, 160);
   };
 
@@ -1409,8 +1400,8 @@ const CallingWidget: React.FC<Props> = ({
     clearTimerRef(micLevelDecayTimeoutRef);
     visualCallStateRef.current = "connecting";
     setVisualCallState("connecting");
-    micLevelAnim.stopAnimation();
-    micLevelAnim.setValue(0);
+    cancelAnimation(micLevel);
+    micLevel.value = 0;
     await stopNativeRingtone(); // Stop ringtone if playing
 
     callDebugLog("Cleaning up audio state for new call...");
@@ -1967,7 +1958,7 @@ const CallingWidget: React.FC<Props> = ({
   };
 
   /**
-   * Program calls: hang up while the call is still connecting. Before the
+   * Hang up while the call is still connecting. Before the
    * activity has started there is nothing to undo, so startCall stops at its
    * next step. After it has started, endCall closes the socket and reports a
    * call with no reason and no agent audio, which the screen aborts with a
@@ -2019,6 +2010,7 @@ const CallingWidget: React.FC<Props> = ({
             "[Headset] No headset connected — blocking AI call start.",
           );
           setStatus("PLEASE CONNECT YOUR HEADPHONES");
+          gateCheckOnlyRef.current = false;
           setShowHeadsetPrompt(true);
           return;
         }
@@ -2030,6 +2022,7 @@ const CallingWidget: React.FC<Props> = ({
           if (gate === "need_headset") {
             setStatus("PLEASE CONNECT YOUR HEADPHONES");
           }
+          gateCheckOnlyRef.current = false;
           setShowHeadsetPrompt(true);
           return;
         }
@@ -2039,6 +2032,7 @@ const CallingWidget: React.FC<Props> = ({
     callDebugLog("[State] Setting state to STARTING");
     audioState.current = "STARTING";
     setIsConnecting(true);
+    setProblem(null);
     userEndedRef.current = false;
     cancelRequestedRef.current = false;
     micDeniedRef.current = false;
@@ -2074,8 +2068,8 @@ const CallingWidget: React.FC<Props> = ({
     clearTimerRef(micLevelDecayTimeoutRef);
     visualCallStateRef.current = "connecting";
     setVisualCallState("connecting");
-    micLevelAnim.stopAnimation();
-    micLevelAnim.setValue(0);
+    cancelAnimation(micLevel);
+    micLevel.value = 0;
     lastLocalSpeechAtRef.current = 0;
     lastPlaybackCompletedAtRef.current = null;
     if (idleCountdownRef.current) {
@@ -2354,8 +2348,8 @@ const CallingWidget: React.FC<Props> = ({
     clearTimerRef(postPlaybackReadyTimeoutRef);
     clearTimerRef(visualStateTimerRef);
     clearTimerRef(micLevelDecayTimeoutRef);
-    micLevelAnim.stopAnimation();
-    micLevelAnim.setValue(0);
+    cancelAnimation(micLevel);
+    micLevel.value = 0;
 
     // --- NEW: Stop Timer ---
     if (callTimerRef.current) {
@@ -2988,91 +2982,51 @@ const CallingWidget: React.FC<Props> = ({
   // Take-your-time toggle: only meaningful BEFORE a call starts (it's sent
   // once, in the join payload) — mid-call it's display-only, since the
   // backend reads it exactly once at join.
-  /** How long the status line holds the answer before going back to normal. */
-  const TOGGLE_HINT_MS = 2500;
-
   const toggleTakeYourTime = () => {
     if (isCalling) return;
-    const next = !takeYourTime;
-    setTakeYourTime(next);
-    // Found. The pulse never comes back, on this or any later call.
-    markTakeYourTimeTried();
-
-    // Say what the press DID, in the slot that already holds "Ready to
-    // Connect" — both directions, because "off" is the state that ends
-    // somebody's turn while they are still trying to get a word out, and that
-    // deserves saying out loud just as much.
-    if (toggleHintTimerRef.current) clearTimeout(toggleHintTimerRef.current);
-    setToggleHint(
-      next ? "Silence won't end your turn" : "A pause will end your turn",
-    );
-    toggleHintTimerRef.current = setTimeout(
-      () => setToggleHint(null),
-      TOGGLE_HINT_MS,
-    );
+    setTakeYourTime((on) => !on);
   };
 
+  /** The headphones button: look, say it is fine or open the check. Never dials. */
+  const checkHeadset = async () => {
+    const gate = await evaluateCallGate();
+    if (!componentMountedRef.current || audioState.current !== "IDLE") return;
+    if (gate !== "ok") {
+      gateCheckOnlyRef.current = true;
+      setShowHeadsetPrompt(true);
+      return;
+    }
+    showHeadsetHint();
+  };
+  const showHeadsetHint = () => {
+    void updateHeadsetStatus(false);
+    if (headsetHintTimerRef.current) clearTimeout(headsetHintTimerRef.current);
+    setHeadsetHint(true);
+    headsetHintTimerRef.current = setTimeout(() => setHeadsetHint(false), 2500);
+  };
   useEffect(
     () => () => {
-      if (toggleHintTimerRef.current) clearTimeout(toggleHintTimerRef.current);
+      if (headsetHintTimerRef.current) clearTimeout(headsetHintTimerRef.current);
     },
     [],
   );
 
-  // Motion is the whole hint, so it has to be the thing that degrades: with
-  // reduce-motion on there is no pulse at all, and discovery falls back to the
-  // accessibility label, which already reads "Take your time — silence won't
-  // end the call" to a screen reader.
+  // The mark on the headphones button must be true now, not when the screen opened.
+  const beforeCall = !isCalling && !isConnecting;
   useEffect(() => {
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (!cancelled) setReduceMotion(enabled);
-      })
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion,
-    );
+    if (!beforeCall || !onScreen || Platform.OS === "web") return;
+    let stopped = false;
+    const look = () =>
+      void isHeadsetConnected().then((connected) => {
+        if (!stopped) setHeadsetConnected(connected);
+      });
+    look();
+    const timer = setInterval(look, 2000);
     return () => {
-      cancelled = true;
-      sub.remove();
+      stopped = true;
+      clearInterval(timer);
     };
-  }, []);
-
-  useEffect(() => {
-    // Pre-call only — mid-call the slot holds a different control entirely,
-    // and a call in progress is the worst possible time to be drawing the eye
-    // to a button that cannot be pressed.
-    const shouldPulse = !takeYourTimeTried && !isCalling && !reduceMotion && onScreen;
-    if (!shouldPulse) {
-      takeYourTimePulse.stopAnimation();
-      takeYourTimePulse.setValue(1);
-      return;
-    }
-
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(takeYourTimePulse, {
-          toValue: 0.45,
-          duration: 1100,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(takeYourTimePulse, {
-          toValue: 1,
-          duration: 1100,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    pulse.start();
-    return () => {
-      pulse.stop();
-      takeYourTimePulse.setValue(1);
-    };
-  }, [takeYourTimeTried, isCalling, reduceMotion, onScreen, takeYourTimePulse]);
+  }, [beforeCall, onScreen]);
 
   // "I'm done" — the explicit hand-over the backend needs in take-your-time
   // mode, where silence never ends a turn on its own (PhoneCallConfig /
@@ -3087,16 +3041,6 @@ const CallingWidget: React.FC<Props> = ({
 
   // Headset enforcement now happens inside `startCall` so we can surface
   // the modal prompt instead of silently disabling the action.
-
-  // The backend's scenario glyph, so the orb matches the caller rather than being
-  // generic — sanitised, because an unknown name renders a literal "?" here.
-  const orbIconName = callerGlyph(scenarioIcon, "robot");
-
-  // --- ⬇️ ADDED: Modernized Animation for Visualizer ⬇️ ---
-  const ripple1 = useRef(new Animated.Value(0)).current;
-  const ripple2 = useRef(new Animated.Value(0)).current;
-  const ripple3 = useRef(new Animated.Value(0)).current;
-  const suggestionBadgePulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     clearTimerRef(visualStateTimerRef);
@@ -3116,12 +3060,7 @@ const CallingWidget: React.FC<Props> = ({
       } else if (nextVisualState !== "user_listening") {
         visualInterruptStartedAtRef.current = null;
         clearTimerRef(micLevelDecayTimeoutRef);
-        Animated.timing(micLevelAnim, {
-          toValue: 0,
-          duration: MIC_LEVEL_DECAY_MS,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }).start();
+        micLevel.value = withTiming(0, { duration: MIC_LEVEL_DECAY_MS });
       }
     };
 
@@ -3157,201 +3096,62 @@ const CallingWidget: React.FC<Props> = ({
     return () => {
       clearTimerRef(visualStateTimerRef);
     };
-  }, [callPlaybackState, micLevelAnim]);
+  }, [callPlaybackState, micLevel]);
 
-  const isListeningPlaybackState = visualCallState === "user_listening";
-  const isAgentSpeakingPlaybackState = visualCallState === "agent_playing";
-  const isAgentPreparingPlaybackState = visualCallState === "agent_preparing";
-  const isInterruptingPlaybackState = visualCallState === "interrupting";
-  const isTerminalPlaybackState =
-    visualCallState === "ending" ||
-    visualCallState === "technical_difficulty";
-  const isUserVisualPrimary =
-    isListeningPlaybackState || isInterruptingPlaybackState;
-  const isAgentVisualPrimary = isAgentSpeakingPlaybackState;
-  const shouldShowRipple =
-    isListeningPlaybackState ||
-    isAgentSpeakingPlaybackState ||
-    isInterruptingPlaybackState ||
-    missedSpeechCueVisible;
-  const isUserMicRipple =
-    isListeningPlaybackState &&
-    !missedSpeechCueVisible &&
-    !isInterruptingPlaybackState;
-  const rippleTint = isAgentSpeakingPlaybackState
-    ? withAlpha(colors.action.primary, 0.35)
-    : missedSpeechCueVisible
-      ? withAlpha(colors.accent.info, 0.38)
-    : withAlpha(colors.accent.info, 0.28);
-
-  const getUserMicRippleOpacity = (index: number) => {
-    if (index === 0) {
-      return micLevelAnim.interpolate({
-        inputRange: [0, 0.08, 1],
-        outputRange: [0.05, 0.42, 0.78],
-        extrapolate: "clamp",
-      });
-    }
-    if (index === 1) {
-      return micLevelAnim.interpolate({
-        inputRange: [0, 0.34, 0.62, 1],
-        outputRange: [0, 0, 0.36, 0.68],
-        extrapolate: "clamp",
-      });
-    }
-    return micLevelAnim.interpolate({
-      inputRange: [0, 0.62, 0.84, 1],
-      outputRange: [0, 0, 0.34, 0.62],
-      extrapolate: "clamp",
-    });
-  };
-
+  // They always greet first. Until then it still rings, but never for ever.
+  const [pickedUp, setPickedUp] = useState(false);
   useEffect(() => {
-    const createRipple = (anim: Animated.Value, delay: number) => {
-      return Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(anim, {
-            toValue: 1,
-            duration: 3000,
-            easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-      );
-    };
-
-    const r1 = createRipple(ripple1, 0);
-    const r2 = createRipple(ripple2, 1000);
-    const r3 = createRipple(ripple3, 2000);
-
-    if (shouldShowRipple && onScreen) {
-      r1.start();
-      r2.start();
-      r3.start();
-    } else {
-      r1.stop();
-      r2.stop();
-      r3.stop();
-      ripple1.setValue(0);
-      ripple2.setValue(0);
-      ripple3.setValue(0);
-    }
-    return () => {
-      r1.stop();
-      r2.stop();
-      r3.stop();
-    };
-  }, [ripple1, ripple2, ripple3, shouldShowRipple, onScreen]);
-
-  useEffect(() => {
-    if (!showNotificationDot || !onScreen) {
-      suggestionBadgePulse.stopAnimation();
-      suggestionBadgePulse.setValue(0);
+    if (!isCalling) {
+      setPickedUp(false);
       return;
     }
-
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(suggestionBadgePulse, {
-          toValue: 1,
-          duration: 700,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(suggestionBadgePulse, {
-          toValue: 0,
-          duration: 700,
-          easing: Easing.in(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    pulse.start();
-    return () => {
-      pulse.stop();
-    };
-  }, [showNotificationDot, onScreen, suggestionBadgePulse]);
-
-  // --- ⬇️ ADDED: Call Button Expansion & Slide Up Animation ⬇️ ---
-  const callBtnScale = useRef(new Animated.Value(1)).current;
-  const callBtnTranslateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (isCalling) {
-      Animated.parallel([
-        Animated.spring(callBtnScale, {
-          toValue: 1.15, // Expand slightly
-          friction: 6,
-          tension: 40,
-          useNativeDriver: true,
-        }),
-        Animated.spring(callBtnTranslateY, {
-          toValue: -16, // Slide up
-          friction: 6,
-          tension: 40,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.spring(callBtnScale, {
-          toValue: 1, // Reset size
-          friction: 6,
-          tension: 40,
-          useNativeDriver: true,
-        }),
-        Animated.spring(callBtnTranslateY, {
-          toValue: 0, // Reset position
-          friction: 6,
-          tension: 40,
-          useNativeDriver: true,
-        }),
-      ]).start();
+    if (visualCallState === "agent_playing") {
+      setPickedUp(true);
+      return;
     }
-  }, [isCalling]);
-  // --- ⬆️ END ADDED ⬆️ ---
+    if (visualCallState !== "user_listening") return;
+    const timer = setTimeout(() => setPickedUp(true), GREETING_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [isCalling, visualCallState]);
 
-  const agentRestingSlotStyle = isAgentPreparingPlaybackState
-    ? styles.orbSlotPreparing
-    : isUserVisualPrimary
-      ? styles.orbSlotBackRight
-      : styles.orbSlotBackLeft;
-  const userRestingSlotStyle =
-    isAgentVisualPrimary || isAgentPreparingPlaybackState
-      ? styles.orbSlotBackLeft
-      : styles.orbSlotBackRight;
+  const phase = stagePhase({ state: visualCallState, isCalling, isConnecting, pickedUp });
+  const them = agentName?.trim() || "Your caller";
+  const askAgain = missedSpeechCueVisible && missedSpeechCueCount >= 2;
+  const stageLine = (): StageLine => {
+    switch (phase) {
+      case "dial":
+        return { text: "Calling" };
+      case "them":
+        return { text: `${them} is talking` };
+      case "think":
+        return { text: `${them} is thinking` };
+      case "end":
+        return { text: visualCallState === "technical_difficulty" ? "Something went wrong" : "Ending the call" };
+      case "me":
+        return { text: isMuted ? "You are muted" : askAgain ? "Could you say that again?" : "Your turn" };
+      default:
+        if (notice) return notice;
+        if (micDenied) {
+          return {
+            text: MIC_DENIED_TEXT,
+            action: { label: "Open Settings", onPress: () => void Linking.openSettings().catch(() => {}) },
+          };
+        }
+        if (headsetHint) return { text: "Headphones are ready" };
+        if (problem) return { text: problem };
+        return { text: takeYourTime ? "Take your time. Silence won't end the call" : "A pause ends your turn" };
+    }
+  };
+  const secondsLeft = maxCallDurationMs ? maxCallDurationMs / 1000 - callDuration : null;
+  const line = stageLine();
+  if (isCalling && echoWarningVisible) line.more = ECHO_WARNING_TEXT;
 
-  const agentOrbSlotStyle = [
-    styles.orbSlot,
-    isAgentVisualPrimary ? styles.orbSlotPrimary : agentRestingSlotStyle,
-    isTerminalPlaybackState && styles.orbSlotDimmed,
-  ];
-
-  const userOrbSlotStyle = [
-    styles.orbSlot,
-    isUserVisualPrimary ? styles.orbSlotPrimary : userRestingSlotStyle,
-    isTerminalPlaybackState && styles.orbSlotDimmed,
-  ];
-
-  const userFallbackText =
-    missedSpeechCueVisible && missedSpeechCueCount >= 2
-      ? "Could you say that again?"
-      : "";
-  // Program calls show the connecting state, because the call button is the
-  // way to cancel it there and the user must see what they would cancel.
-  const showConnecting = inProgram && isConnecting;
-  // Pre-call, the toggle's answer borrows this slot for a couple of seconds.
-  // Borrowing rather than adding is the point: the line is already here, and
-  // already reserving its height, so nothing appears and nothing shifts.
-  const visibleStatus = isCalling
-    ? userFallbackText || status
-    : showConnecting
-      ? status
-      : micDenied
-        ? MIC_DENIED_TEXT
-        : toggleHint || "Ready to Connect";
+  const avatarManifest = useUserStore((state) => state.user?.avatarManifest);
+  const myLook = useMemo(() => normalizeManifest(avatarManifest), [avatarManifest]);
+  const callerManifest = useMemo(
+    () => (agentName ? callerLook(agentName, agentDesignation) : null),
+    [agentName, agentDesignation],
+  );
 
   const callEndModalVisible =
     callEndReason !== null && !isCalling && crisisResource === null;
@@ -3420,253 +3220,43 @@ const CallingWidget: React.FC<Props> = ({
       }
     }
   };
-  const suggestionBadgeCount = Math.min(suggestedResponses.length, 9);
-  const suggestionBadgeScale = suggestionBadgePulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.18],
-  });
-  const suggestionBadgeOpacity = suggestionBadgePulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.86, 1],
-  });
-
   // --- ⬇️ MODIFIED: Render function updated ⬇️ ---
   return (
     <View style={styles.container}>
-      {/* Headphone Status Indicator (Top Center) */}
-      {!isCalling && (
-        <View style={styles.headphoneIndicator}>
-          <Icon
-            name={icons.headphones}
-            size={size.iconInline}
-            // The per-scheme cuts, not the fill hues. `accent.success` measures
-            // 1.67:1 on the light `surface.material` pill — and this icon is the
-            // only thing telling you whether a call can start.
-            color={
-              headsetConnected
-                ? colors.accentText.success
-                : colors.accentText.danger
-            }
-          />
-          <Text
-            style={{
-              color: colors.text.secondary,
-              fontSize: 12,
-              fontFamily: fonts.medium,
-              fontWeight: "500",
-            }}
-          >
-            {headsetConnected ? "Headset Ready" : "No Headset"}
-          </Text>
-        </View>
-      )}
-
-      {/* Call Duration Timer (Top Right) */}
-      {isCalling && maxCallDurationMs && (
-        <View style={{
-          position: 'absolute',
-          top: 16,
-          right: 24,
-          backgroundColor: Math.max(0, maxCallDurationMs / 1000 - callDuration) < 30 ? colors.accent.danger : withAlpha(colors.surface.default, 0.2),
-          paddingHorizontal: 12,
-          paddingVertical: 6,
-          borderRadius: radius.pill,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6
-        }}>
-          <Icon name={icons.duration} size={size.iconXs} color={Math.max(0, maxCallDurationMs / 1000 - callDuration) < 30 ? colors.text.inverse : colors.text.primary} />
-          <Text style={{
-            color: Math.max(0, maxCallDurationMs / 1000 - callDuration) < 30 ? colors.text.inverse : colors.text.primary,
-            fontFamily: fonts.bold,
-            fontSize: 14
-          }}>
-            {Math.floor(Math.max(0, maxCallDurationMs / 1000 - callDuration) / 60).toString().padStart(2, '0')}:{Math.floor(Math.max(0, maxCallDurationMs / 1000 - callDuration) % 60).toString().padStart(2, '0')}
-          </Text>
-        </View>
-      )}
-
-      {/* Spacer to push content center */}
-      <View style={{ flex: 1 }} />
-
-      {/* --- VISUALIZER AREA --- */}
-      <View style={styles.visualizerContainer}>
-        <View style={styles.dualOrbStage}>
-          {/* Animated Ripples sit behind whichever orb is visually primary. */}
-          {shouldShowRipple && (
-            <View style={styles.rippleLayer} pointerEvents="none">
-              {[ripple1, ripple2, ripple3].map((anim, index) => (
-                <Animated.View
-                  key={`ripple-${index}`}
-                  style={[
-                    styles.rippleRing,
-                    {
-                      borderColor: rippleTint,
-                      transform: [
-                        {
-                          scale: isUserMicRipple
-                            ? Animated.add(
-                                anim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [0.7, 1.15 + index * 0.34],
-                                }),
-                                micLevelAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [0, 1.2 + index * 0.16],
-                                  extrapolate: "clamp",
-                                }),
-                              )
-                            : anim.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: [0.8, 3],
-                              }),
-                        },
-                      ],
-                      opacity: isUserMicRipple
-                        ? Animated.multiply(
-                            anim.interpolate({
-                              inputRange: [0, 0.2, 1],
-                              outputRange: [0.18, 1, 0.08],
-                            }),
-                            getUserMicRippleOpacity(index),
-                          )
-                        : anim.interpolate({
-                            inputRange: [0, 0.2, 1],
-                            outputRange: [0, 0.38, 0],
-                          }),
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-          )}
-
-          <Animated.View style={agentOrbSlotStyle}>
-            <View style={styles.orbWrapper}>
-              <LinearGradient
-                colors={[withAlpha(colors.action.primary, 0.16), colors.background.canvas]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[
-                  styles.orbMask,
-                  styles.agentOrbMask,
-                  isAgentPreparingPlaybackState && styles.orbPreparingGlow,
-                  isAgentSpeakingPlaybackState && styles.orbSpeakingGlow,
-                ]}
-              >
-                <LinearGradient
-                  colors={[withAlpha(colors.action.primary, 0.28), "transparent"]}
-                  start={{ x: 0.2, y: 0 }}
-                  end={{ x: 0.8, y: 1 }}
-                  style={styles.orbInnerGlow}
-                />
-                <FAIcon
-                  name={orbIconName}
-                  size={46}
-                  color={colors.text.primary}
-                  solid
-                  style={styles.iconClean}
-                />
-              </LinearGradient>
-            </View>
-            <Text style={styles.orbCaption}>Agent</Text>
-          </Animated.View>
-
-          <Animated.View style={userOrbSlotStyle}>
-            {isListeningPlaybackState && (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.micLevelHalo,
-                  {
-                    opacity: micLevelAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.08, 0.5],
-                      extrapolate: "clamp",
-                    }),
-                    transform: [
-                      {
-                        scale: micLevelAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0.92, 1.22],
-                          extrapolate: "clamp",
-                        }),
-                      },
-                    ],
-                  },
-                ]}
-              />
-            )}
-            <View style={styles.orbWrapper}>
-              <LinearGradient
-                colors={[withAlpha(colors.accent.info, 0.2), colors.background.canvas]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[
-                  styles.orbMask,
-                  styles.userOrbMask,
-                  isListeningPlaybackState && styles.userOrbReady,
-                  isInterruptingPlaybackState && styles.userOrbInterrupting,
-                  missedSpeechCueVisible && styles.userOrbRetry,
-                ]}
-              >
-                <LinearGradient
-                  colors={[withAlpha(colors.feedback.infoText, 0.28), "transparent"]}
-                  start={{ x: 0.2, y: 0 }}
-                  end={{ x: 0.8, y: 1 }}
-                  style={styles.orbInnerGlow}
-                />
-                {/* The old FontAwesome glyph carried a `textShadow` glow. The
-                    DS Icon is an SVG, which cannot take one — the glow was a
-                    property of rendering an icon as TEXT, and it goes with it. */}
-                <Icon name={icons.spokeUp} size={50} color={colors.text.primary} />
-              </LinearGradient>
-            </View>
-            <Text style={styles.orbCaption}>You</Text>
-          </Animated.View>
-        </View>
-
-        {/* Status Text under Orb */}
-        <View style={styles.statusContainer}>
-          {visibleStatus ? (
-            <Text
-              style={[
-                styles.statusTextModern,
-                Boolean(userFallbackText) && styles.retryHintText,
-                // A quieter register than the status: this is an explanation,
-                // not a state. Also drops the uppercase + 3pt tracking, which
-                // is what keeps the sentence on one line.
-                Boolean(toggleHint) && !isCalling && styles.toggleHintText,
-                // A sentence to act on, so the same quieter register.
-                micDenied && !isCalling && !showConnecting &&
-                  styles.toggleHintText,
-              ]}
-            >
-              {visibleStatus}
-            </Text>
-          ) : (
-            <View style={styles.statusSpacer} />
-          )}
-          {micDenied && !isCalling && !showConnecting ? (
-            <TouchableOpacity
-              style={styles.settingsLink}
-              accessibilityRole="button"
-              onPress={() => {
-                Linking.openSettings().catch(() => {});
-              }}
-            >
-              <Text style={styles.settingsLinkText}>Open Settings</Text>
-            </TouchableOpacity>
-          ) : null}
-          {isCalling && echoWarningVisible ? (
-            <Text style={[styles.toggleHintText, styles.echoWarningText]}>
-              {ECHO_WARNING_TEXT}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-
-      <View style={{ flex: 1 }} />
+      <CallStage
+        phase={phase}
+        name={agentName ?? ""}
+        caller={callerManifest}
+        me={myLook}
+        micLevel={micLevel}
+        situation={situation}
+        onPickSituation={onPickSituation}
+        timeLeft={secondsLeft === null ? null : clock(secondsLeft)}
+        timeLow={secondsLeft !== null && secondsLeft < 30}
+        line={line}
+        onBack={onBack}
+        topRight={topRight}
+        headsetReady={headsetConnected}
+        onHeadset={() => void checkHeadset()}
+        takeYourTime={takeYourTime}
+        onTakeYourTime={toggleTakeYourTime}
+        onStart={() => void startCall()}
+        onHangUp={() => {
+          if (isCalling) {
+            userEndedRef.current = true;
+            void endCall();
+          } else {
+            cancelConnecting();
+          }
+        }}
+        muted={isMuted}
+        onMute={toggleMute}
+        onPassTurn={sendEndOfTurn}
+        ideas={suggestedResponses}
+        ideasOpen={showTips}
+        ideasNew={showNotificationDot}
+        onIdeas={toggleTips}
+      />
 
       {/* --- HEADSET PROMPT OVERLAY --- */}
       <Modal
@@ -3684,12 +3274,21 @@ const CallingWidget: React.FC<Props> = ({
             <CallGatePanel
               styles={styles}
               onReady={() => {
+                if (gateCheckOnlyRef.current) {
+                  setShowHeadsetPrompt(false);
+                  showHeadsetHint();
+                  return;
+                }
                 callGatePassedRef.current = true;
                 setShowHeadsetPrompt(false);
                 void updateHeadsetStatus(false);
                 void startCall();
               }}
               onGoBack={() => {
+                if (gateCheckOnlyRef.current) {
+                  setShowHeadsetPrompt(false);
+                  return;
+                }
                 // Close first, leave once the Modal has gone. Navigating in
                 // the same tick left it presented over the previous screen.
                 queueAfterModal(afterHeadsetModalRef, () => {
@@ -3701,236 +3300,6 @@ const CallingWidget: React.FC<Props> = ({
           </View>
         </View>
       </Modal>
-      {/* --- SUGGESTIONS --- */}
-      {/* NOW ACTUALLY FLOATING, which the comment above it has always claimed.
-          It was a normal block in a `space-between` column, so the moment the
-          agent sent suggestions mid-call the panel's ~250pt of height entered
-          the layout and pushed the dock off the bottom of the screen — the call
-          controls left the viewport at exactly the moment they became useful.
-
-          Absolute takes it out of the height calculation entirely, so the dock
-          cannot move no matter what arrives. Anchored to the MEASURED dock
-          height rather than a guess, and capped so a long list overlays the orb
-          instead of growing under the status bar. */}
-      {showTips && suggestedResponses.length > 0 && (
-        <View
-          style={[
-            styles.glassTipsContainer,
-            { bottom: dockHeight + DOCK_BOTTOM_INSET + spacing.lg },
-          ]}
-        >
-          <Text style={styles.tipsTitleModern}>SUGGESTIONS</Text>
-          <View style={styles.tipsButtonRow}>
-            {suggestedResponses.map((text, i) => (
-              <TouchableOpacity
-                key={i}
-                style={styles.tipButtonGlass}
-                onPress={() => {
-                  // Handle suggestion press if needed
-                }}
-              >
-                <Text style={styles.tipButtonTextModern}>{text}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* --- CONTROLS DOCK --- */}
-      <View
-        style={styles.controlsDock}
-        onLayout={(e) => setDockHeight(e.nativeEvent.layout.height)}
-      >
-        {/* Mute. The two side slots share the width equally (flex: 1), so the
-            call button stays centred now that the right side carries a label. */}
-        <View style={styles.dockSideStart}>
-        <TouchableOpacity
-          style={[
-            styles.glassControlBtn,
-            isMuted && styles.glassControlBtnActive,
-            !isCalling && { opacity: 0.5 }, // Visual hint but still interactive
-          ]}
-          onPress={() => {
-            if (!isCalling) {
-              setStatus("Start call to use mute");
-              // Reset status after a delay?
-              // Better: simple alert or nothing?
-              // Actually status text is good feedback area.
-              return;
-            }
-            toggleMute();
-          }}
-          // disabled={!isCalling} <-- REMOVED
-        >
-          <Icon name={isMuted ? "mic-off" : "mic"} size={size.icon} color={colors.text.primary} />
-        </TouchableOpacity>
-        </View>
-
-        {/* End / Start Call - Main Button */}
-        <Animated.View
-          style={{
-            transform: [
-              { scale: callBtnScale },
-              { translateY: callBtnTranslateY },
-            ],
-            zIndex: 10,
-          }}
-        >
-          <TouchableOpacity
-            style={[
-              styles.mainCallButtonModern,
-              isCalling || showConnecting
-                ? styles.endCallButton
-                : styles.startCallButton,
-              isCalling && styles.activeCallButtonGlow, // Added glow when active
-            ]}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isCalling
-                ? "End call"
-                : showConnecting
-                  ? "Cancel call"
-                  : "Start call"
-            }
-            onPress={() => {
-              if (isCalling) {
-                userEndedRef.current = true;
-                void endCall();
-              } else if (showConnecting) {
-                cancelConnecting();
-              } else {
-                void startCall();
-              }
-            }}
-          >
-            <Icon
-              name={isCalling || showConnecting ? "phone-off" : "phone-call"}
-              size={size.iconXl}
-              color={
-                isCalling || showConnecting
-                  ? colors.accentOn.danger
-                  : colors.accentOn.success
-              }
-            />
-          </TouchableOpacity>
-        </Animated.View>
-
-        {/* ONE CONTROL ON THE RIGHT, and it is whichever one currently does
-            something.
-
-            This slot used to hold THREE buttons inside a plain View with no
-            flexDirection, so they stacked vertically and spilled out of the
-            dock — the hourglass hanging off the corner was not a layout, it was
-            three children falling down a column.
-
-            It was also showing controls that could not be used: take-your-time
-            is read by the backend at JOIN, so mid-call it was rendered at half
-            opacity doing nothing, and tips does nothing before a call exists.
-            Showing each only when it is live means one icon at a time, and
-            every icon on screen is one you can press. */}
-        <View style={styles.dockSlot}>
-          {!isCalling ? (
-            /* Before the call — the only moment this is settable. */
-            <TouchableOpacity
-              style={styles.labelledControl}
-              onPress={toggleTakeYourTime}
-              accessibilityRole="button"
-              accessibilityState={{ selected: takeYourTime }}
-              accessibilityLabel="Take your time. Silence won't end the call"
-            >
-              <View
-                style={[
-                  styles.glassControlBtn,
-                  takeYourTime && styles.glassControlBtnActive,
-                ]}
-              >
-                {/* Breathes until it has been pressed once, ever. The label
-                    under it says what it is; a program's call day tells the
-                    person to tap "Take your time" by name, so an icon alone
-                    was not enough (A9, 2026-10-12). */}
-                <Animated.View style={{ opacity: takeYourTimePulse }}>
-                  <Icon
-                    name={icons.soon}
-                    size={size.icon}
-                    color={
-                      takeYourTime ? colors.text.primary : colors.text.secondary
-                    }
-                  />
-                </Animated.View>
-              </View>
-              <Text
-                style={[
-                  styles.controlLabel,
-                  takeYourTime && styles.controlLabelActive,
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.3}
-                importantForAccessibility="no"
-              >
-                Take your time
-              </Text>
-            </TouchableOpacity>
-          ) : takeYourTime ? (
-            /* Mid-call in take-your-time: silence never ends a turn, so this is
-               the ONLY way to hand the turn back. It outranks tips. */
-            <TouchableOpacity
-              style={styles.labelledControl}
-              onPress={sendEndOfTurn}
-              accessibilityRole="button"
-              accessibilityLabel="I'm done. Hand the turn back"
-            >
-              <View style={styles.glassControlBtn}>
-                <Icon name={icons.success} size={size.icon} color={colors.text.primary} />
-              </View>
-              {/* Named, like "Take your time": the call day tells the person
-                  to tap "I'm done". */}
-              <Text
-                style={[styles.controlLabel, styles.controlLabelActive]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.3}
-                importantForAccessibility="no"
-              >
-                I&apos;m done
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[
-                styles.glassControlBtn,
-                showTips && styles.glassControlBtnActive,
-              ]}
-              onPress={toggleTips}
-              accessibilityLabel="Suggestions"
-            >
-              <Icon
-                name={icons.chat}
-                size={size.icon}
-                color={showTips ? colors.text.primary : colors.text.secondary}
-              />
-            </TouchableOpacity>
-          )}
-
-          {showNotificationDot && isCalling && !takeYourTime && (
-            <Animated.View
-              style={[
-                styles.notificationBadgeModern,
-                {
-                  opacity: suggestionBadgeOpacity,
-                  transform: [{ scale: suggestionBadgeScale }],
-                },
-              ]}
-            >
-              <Text style={styles.notificationBadgeText}>
-                {suggestionBadgeCount}
-              </Text>
-            </Animated.View>
-          )}
-        </View>
-      </View>
-
       {/* --- IDLE WARNING OVERLAY --- */}
       {/* Android Back counts as "I'm still here". Without onRequestClose,
           Back did nothing while the call counted down (L1, 10 Nov 2026). */}
@@ -3944,7 +3313,7 @@ const CallingWidget: React.FC<Props> = ({
         <View style={styles.promptOverlay}>
           <View style={styles.promptGlassBox}>
             <Icon
-              name={icons.soon}
+              name={icons.duration}
               size={36}
               color={colors.text.accent}
               style={{ marginBottom: 16 }}
@@ -4192,367 +3561,7 @@ const CallingWidget: React.FC<Props> = ({
 
 // --- NEW FUTURISTIC STYLES (color roles from the Vivid design system) ---
 const useStyles = makeStyles((c) => ({
-  container: {
-    flex: 1,
-    flexDirection: "column",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: DOCK_BOTTOM_INSET,
-    paddingTop: 40, // Reduced from 60
-  },
-
-  // Visualizer area - Flexible to prevent overflow
-  visualizerContainer: {
-    flex: 1, // Allow to grow/shrink
-    alignItems: "center",
-    justifyContent: "center",
-    width: "100%",
-    minHeight: 280, // Ensure strictly visible
-    maxHeight: 400,
-  },
-  dualOrbStage: {
-    width: 280,
-    height: 190,
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  rippleLayer: {
-    position: "absolute",
-    top: 0,
-    left: 70,
-    width: 140,
-    height: 140,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 0,
-  },
-  rippleRing: {
-    position: "absolute",
-    width: 140,
-    height: 140,
-    borderRadius: radius.full, // CIRCULAR
-    borderWidth: 1.5,
-    borderColor: withAlpha(c.accent.purple, 0.8), // Violet tint
-    backgroundColor: withAlpha(c.accent.purple, 0.05),
-  },
-  orbSlot: {
-    position: "absolute",
-    top: 0,
-    left: 50,
-    width: 180,
-    height: 180,
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  orbSlotPrimary: {
-    opacity: 1,
-    zIndex: 3,
-    transform: [{ translateX: 0 }, { translateY: -4 }, { scale: 1 }],
-  },
-  orbSlotBackLeft: {
-    opacity: 0.45,
-    zIndex: 1,
-    transform: [{ translateX: -78 }, { translateY: 42 }, { scale: 0.68 }],
-  },
-  orbSlotBackRight: {
-    opacity: 0.45,
-    zIndex: 1,
-    transform: [{ translateX: 78 }, { translateY: 42 }, { scale: 0.68 }],
-  },
-  orbSlotPreparing: {
-    opacity: 0.72,
-    zIndex: 2,
-    transform: [{ translateX: -54 }, { translateY: 28 }, { scale: 0.78 }],
-  },
-  orbSlotDimmed: {
-    opacity: 0.28,
-  },
-  orbWrapper: {
-    width: 140,
-    height: 140,
-    borderRadius: radius.full, // CIRCULAR
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      ios: elevationDark.e3,
-      android: { elevation: 15 },
-      web: { boxShadow: `0 10px 30px ${withAlpha(c.shadow, 0.5)}` },
-    }),
-  },
-  micLevelHalo: {
-    position: "absolute",
-    top: -8,
-    width: 156,
-    height: 156,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: withAlpha(c.accent.info, 0.7),
-    backgroundColor: c.accentTint.info,
-  },
-  orbMask: {
-    width: 140,
-    height: 140,
-    borderRadius: radius.full, // CIRCULAR
-    overflow: "hidden", // CLIP CONTENT
-    borderWidth: 1,
-    borderColor: withAlpha(c.accent.purple, 0.3), // Subtle stroke
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  agentOrbMask: {
-    borderColor: withAlpha(c.action.primary, 0.38),
-  },
-  userOrbMask: {
-    borderColor: withAlpha(c.accent.info, 0.36),
-  },
-  orbPreparingGlow: {
-    borderColor: withAlpha(c.action.primary, 0.56),
-    backgroundColor: c.action.primaryTint,
-  },
-  orbSpeakingGlow: {
-    borderColor: withAlpha(c.action.primary, 0.8),
-    backgroundColor: c.action.primaryTint,
-  },
-  userOrbReady: {
-    borderColor: withAlpha(c.accent.info, 0.78),
-    backgroundColor: c.accentTint.info,
-  },
-  userOrbInterrupting: {
-    borderColor: withAlpha(c.feedback.infoText, 0.9),
-    backgroundColor: withAlpha(c.accent.info, 0.14),
-  },
-  userOrbRetry: {
-    borderColor: withAlpha(c.accent.info, 0.95),
-    backgroundColor: withAlpha(c.accent.info, 0.14),
-  },
-  orbInnerGlow: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  // Still used by the ONE remaining font glyph — the orb's server-driven FA5
-  // icon. A textShadow is a property of rendering an icon as text; every DS
-  // Icon on this screen is an SVG and cannot take one.
-  iconClean: {
-    textShadowColor: withAlpha(c.accent.purple, 0.4), // Subtle violet glow behind icon
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
-  },
-  orbCaption: {
-    ...typography.eyebrow,
-    marginTop: spacing.sm,
-    color: c.text.secondary,
-  },
-  statusContainer: {
-    marginTop: 18,
-    minHeight: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusTextModern: {
-    ...typography.eyebrow,
-    color: c.text.primary,
-    textAlign: "center",
-  },
-  retryHintText: {
-    color: c.feedback.infoText,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: "500",
-    letterSpacing: 0.2,
-    textTransform: "none",
-  },
-  echoWarningText: {
-    marginTop: spacing.sm,
-  },
-  toggleHintText: {
-    color: c.text.secondary,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: "500",
-    letterSpacing: 0.2,
-    textTransform: "none",
-  },
-  statusSpacer: {
-    height: 24,
-  },
-  settingsLink: {
-    marginTop: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  settingsLinkText: {
-    color: c.text.accent,
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    fontWeight: "600",
-  },
-
-  // Headphone Indicator - Sleek Pill
-  headphoneIndicator: {
-    position: "absolute",
-    top: 10, // Higher up
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: c.surface.material,
-    paddingVertical: 8,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.sheet, // Pill shape
-    borderWidth: 1,
-    borderColor: c.border.default,
-  },
-
-  // Tips / Suggestions Container
-  glassTipsContainer: {
-    // Floats above the dock — `bottom` is applied inline from the measured
-    // dock height. left/right rather than width+alignSelf so the centring is
-    // deterministic for an absolutely-positioned child.
-    position: "absolute",
-    left: "5%",
-    right: "5%",
-    maxHeight: "42%",
-    backgroundColor: c.surface.material,
-    borderRadius: radius.card,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: c.border.default,
-    ...elevationDark.e2,
-  },
-  tipsTitleModern: {
-    ...typography.eyebrow,
-    color: c.text.tertiary,
-    marginBottom: spacing.md,
-  },
-  tipsButtonRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  tipButtonGlass: {
-    backgroundColor: c.surface.control,
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: radius.chip,
-    borderWidth: 1,
-    borderColor: c.border.strong,
-  },
-  tipButtonTextModern: {
-    color: c.text.primary,
-    fontSize: 14,
-    fontFamily: fonts.medium,
-    fontWeight: "500",
-  },
-
-  // Controls Dock - Floating Premium Look
-  // The right-hand slot. `relative` so the unread badge can anchor to whatever
-  // control is currently in it; sized to one button so the dock stays balanced
-  // against the mute button opposite.
-  // Both side slots take an equal share of the dock, so the call button stays
-  // centred whatever width the labelled control on the right needs.
-  dockSideStart: {
-    flex: 1,
-    alignItems: "flex-start",
-  },
-  dockSlot: {
-    position: "relative",
-    flex: 1,
-    alignItems: "flex-end",
-  },
-  // A control with a visible name under its icon. The pill is 80 tall (8 + 64
-  // + 8), and 44 + 2 + 16 fits inside it.
-  labelledControl: {
-    alignItems: "center",
-    maxWidth: "100%",
-  },
-  controlLabel: {
-    ...typography.caption,
-    marginTop: spacing.xxs,
-    color: c.text.secondary,
-    textAlign: "center",
-  },
-  controlLabelActive: {
-    color: c.text.primary,
-  },
-  controlsDock: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    // Wider than the old 75% / 320: the right slot now carries a label, and
-    // on a 320pt phone 75% left it about 70pt, too narrow for "Take your time".
-    width: "85%",
-    maxWidth: 340,
-    backgroundColor: c.surface.material,
-    borderRadius: radius.full, // Perfect pill shape
-    paddingVertical: 8,
-    paddingHorizontal: spacing.lg,
-    borderWidth: 1,
-    borderColor: c.accentTint.purple, // Very subtle violet border
-    ...elevationDark.e3,
-  },
-  glassControlBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "transparent", // Clean minimalist look without background
-  },
-  glassControlBtnActive: {
-    backgroundColor: c.accentTint.purple, // Subtle violet tint when active
-    borderColor: withAlpha(c.accent.purple, 0.3),
-    borderWidth: 1,
-  },
-  mainCallButtonModern: {
-    width: 64, // Sleek, perfectly sized circle
-    height: 64,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    // No negative margin - fits inside the pill gracefully or slightly overlapping
-    borderWidth: 0, // Removed thick stroke for a cleaner look
-  },
-  // Accent-coloured glows. `blur` is the CSS form of the `shadowRadius` these
-  // used to carry (roughly double it) — the old props were iOS-only, so on
-  // Android the tint arrived at full strength with no blur at all.
-  startCallButton: {
-    backgroundColor: c.accent.success,
-    ...castShadow(c.accent.success, { y: 4, blur: 24, alpha: 0.4, elevation: 6 }),
-  },
-  endCallButton: {
-    backgroundColor: c.accent.danger,
-    ...castShadow(c.accent.danger, { y: 6, blur: 32, alpha: 0.6, elevation: 10 }),
-  },
-  activeCallButtonGlow: {
-    ...castShadow(c.accent.danger, { y: 8, blur: 48, alpha: 0.8, elevation: 12 }),
-  },
-  disabledButton: {
-    backgroundColor: c.surface.control, // Glassy disabled state
-    ...noShadow,
-  },
-  notificationBadgeModern: {
-    position: "absolute",
-    top: -2,
-    right: -2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: radius.full,
-    backgroundColor: c.accent.danger,
-    borderWidth: 2,
-    borderColor: c.background.canvas, // Match bg
-    alignItems: "center",
-    justifyContent: "center",
-    ...castShadow(c.accent.danger, { y: 2, blur: 16, alpha: 0.7, elevation: 6 }),
-  },
-  notificationBadgeText: {
-    color: c.accentOn.danger,
-    fontSize: 10,
-    fontFamily: fonts.extrabold,
-    lineHeight: 13,
-  },
+  container: { flex: 1 },
 
   // Headset Prompt - Refined
   promptOverlay: {

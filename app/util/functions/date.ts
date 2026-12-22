@@ -71,7 +71,7 @@ const parseAnyDateString = (dateString: string): Date | string => {
  * Date they become UTC midnight, which is the day before anywhere west of
  * UTC, and every reader of them compares or prints the string.
  */
-const CALENDAR_DAY_KEYS = new Set(["plannedFor"]);
+const CALENDAR_DAY_KEYS = new Set(["plannedFor", "openUntilDate", "weekEndsDate"]);
 
 export const reviveDatesInObject = (obj: any): any => {
   if (obj === null || typeof obj !== "object") {

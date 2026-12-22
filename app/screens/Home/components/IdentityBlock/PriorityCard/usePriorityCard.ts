@@ -43,7 +43,7 @@ export interface PriorityCardHook {
  * The Home priority slot's data.
  *
  * Returns null until it can answer, and stays null if it cannot — following
- * useCallAllowance. There is deliberately NO loading state and NO error state
+ * useCallBadge. There is deliberately NO loading state and NO error state
  * exposed: the caller's fallback for all three is the same Level card, so
  * handing it three ways to say "nothing" would only invite three code paths
  * that do the same thing.

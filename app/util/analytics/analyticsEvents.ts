@@ -189,28 +189,6 @@ export const ANALYTICS_EVENTS = {
     BUDDY_REQUEST_ACCEPTED: 'buddy_request_accepted',
     BUDDY_REQUEST_DECLINED: 'buddy_request_declined',
 
-    // ── The once-in-a-lifetime first call ──
-    // A funnel, not a counter: each user appears at most once at each step, so
-    // the drop between any two steps IS the conversion rate for that step. The
-    // steps are deliberately fine-grained around the headphone gate, which is
-    // the one place we knowingly stand between somebody and the experience.
-    // Pre-signup: the offer is made after Act 1's questions, so these three
-    // fire with no user attached and join up on signup.
-    FIRST_CALL_PRESIGNUP_SHOWN: 'first_call_presignup_shown',       // props: { action, callerName }
-    FIRST_CALL_PRESIGNUP_ACCEPTED: 'first_call_presignup_accepted', // props: { action, callerName }
-    FIRST_CALL_PRESIGNUP_DECLINED: 'first_call_presignup_declined', // props: { action }
-    FIRST_CALL_OFFERED: 'first_call_offered',           // props: { action, callerName, quiet }
-    FIRST_CALL_OPENED: 'first_call_opened',             // props: { action, quiet }
-    FIRST_CALL_GATE_PASSED: 'first_call_gate_passed',   // props: { attempts }
-    FIRST_CALL_GATE_DEFERRED: 'first_call_gate_deferred', // props: { reason: 'later' | 'no_headphones', attempts }
-    FIRST_CALL_RINGING: 'first_call_ringing',           // props: { action }
-    FIRST_CALL_ANSWERED: 'first_call_answered',         // props: { action }
-    FIRST_CALL_DECLINED: 'first_call_declined',         // props: { action }
-    FIRST_CALL_CONNECTED: 'first_call_connected',       // props: { action } — the offer is now spent
-    FIRST_CALL_ENDED: 'first_call_ended',               // props: { action, completed, reason }
-    FIRST_CALL_FEELING: 'first_call_feeling',           // props: { feeling: 'good'|'mixed'|'alot'|null }
-    FIRST_CALL_BREATHING_TAKEN: 'first_call_breathing_taken',
-
     // ── Growth & progress ─────────────────────────────────────────────
     // ADDED BECAUSE THE ANSWER WAS "WE CANNOT TELL". Eighty-three events
     // existed and not one covered the progress report or the growth loops, so

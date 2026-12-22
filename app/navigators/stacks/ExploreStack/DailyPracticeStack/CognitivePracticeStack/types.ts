@@ -16,7 +16,7 @@ export type CDPStackParamList = {
          * with no app mounted behind it — so the usual Done screen's exits
          * (they navigate to "Root") would dead-end. See the guard in Breathing.
          */
-        from?: "HOME" | "EXPLORE" | "MOOD_CHECK" | "FIRST_CALL";
+        from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
       }
     | undefined;
   MeditationPractice:
