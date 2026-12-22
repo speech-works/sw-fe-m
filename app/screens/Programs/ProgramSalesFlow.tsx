@@ -111,6 +111,8 @@ export interface ProgramSalesFlowProps {
   statusLine?: string | null;
   /** Set while Buy must wait: the button is disabled, with a spinner and this label. */
   busyLabel?: string | null;
+  /** False: the waiting button shows no spinner (a wait of days). Default true. */
+  busySpinner?: boolean;
   /** A one-time note under Buy (no icon), or null. */
   note?: string | null;
   /** The dock's Buy was tapped (before the review sheet opens). */
@@ -142,6 +144,7 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
   pausedLine = null,
   statusLine = null,
   busyLabel = null,
+  busySpinner = true,
   note = null,
   onBuyTapped,
   onBuy,
@@ -422,6 +425,7 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
                 label={`Get ${offer.title}`}
                 loading={purchasing || busyLabel !== null}
                 busyLabel={busyLabel}
+                spinner={busySpinner}
                 onPress={() => {
                   onBuyTapped?.();
                   setSheetOpen(true);
@@ -529,6 +533,8 @@ interface BuyButtonProps {
   loading: boolean;
   /** Shown beside the spinner while loading. Without it the spinner stands alone. */
   busyLabel?: string | null;
+  /** False: the busy label stands alone, with no spinner. */
+  spinner?: boolean;
   onPress: () => void;
   reduceMotion: boolean;
 }
@@ -544,6 +550,7 @@ const BuyButton: React.FC<BuyButtonProps> = ({
   label,
   loading,
   busyLabel = null,
+  spinner = true,
   onPress,
   reduceMotion,
 }) => {
@@ -628,7 +635,7 @@ const BuyButton: React.FC<BuyButtonProps> = ({
         {loading && busyLabel ? (
           // buyClip is already a centred row with a gap.
           <>
-            <ActivityIndicator color={ink} />
+            {spinner ? <ActivityIndicator color={ink} /> : null}
             <Text variant="title" color={ink} numberOfLines={1}>
               {busyLabel}
             </Text>

@@ -15,6 +15,8 @@ import { getOffers, Offers, OfferItem } from "../../api/users";
 import { selectForYou, ForYouSelection } from "../../util/packs/forYou";
 import {
   buildShelf,
+  withCheckouts,
+  type BoughtProgram,
   ownerPickSubtitle,
   OWNER_PICK_TITLE,
   shownOffers,
@@ -52,6 +54,11 @@ import {
   useStorePrices,
 } from "../../hooks/useStorePrices";
 import RecHeroCard from "./RecHeroCard";
+import { useJustBought } from "./useJustBought";
+import { useOpenCheckouts } from "../../hooks/useOpenCheckouts";
+import { useUserStore } from "../../stores/user";
+import { settleOwnedCheckouts } from "../../services/openCheckout";
+import { onPurchasesMayHaveChanged } from "../../services/purchaseSettlement";
 import CrisisSupportCard from "../CrisisSupportCard";
 import {
   Carousel,
@@ -200,7 +207,9 @@ const slideHasCover = (slide: Slide): boolean =>
     ? !!programCoverFor(slide.item.key, slide.item.coverImage)
     : slide.kind === "inProgress"
       ? !!programCoverFor(slide.program.catalogKey, slide.program.coverImage)
-      : false;
+      : slide.kind === "bought"
+        ? !!programCoverFor(slide.program.item.key, slide.program.item.coverImage)
+        : false;
 
 const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
   const navigation = useNavigation<any>();
@@ -218,10 +227,18 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
   // has proved itself. Read continuously, not once: it going false mid-slam is
   // the abort signal.
 
+  const userId = useUserStore((s) => s.user?.id ?? null);
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+
   const load = useCallback(async () => {
     try {
       const data = await getOffers();
       setOffers(data);
+      // P5: a program with an open payment that the server now lists as owned
+      // went through. Clear what the phone held, so its card becomes
+      // "<program> is yours." Ownership itself is only the server's answer.
+      void settleOwnedCheckouts(userIdRef.current, data.items ?? []);
 
       // ── Funnel: recommendation_shown ────────────────────────────────────
       // Armed here, once per settled fetch, and fired by the effect below once
@@ -260,6 +277,38 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
     }, [load]),
   );
 
+  /**
+   * P5: programs with an open payment, and ones whose payment went through in
+   * this session. The same shared answer the Programs shelf and the program
+   * page read, so no surface offers Buy for a payment the store still holds.
+   */
+  const checkouts = useOpenCheckouts();
+  const hasOpenCheckout = Object.keys(checkouts.open).length > 0;
+  const hasOpenCheckoutRef = useRef(hasOpenCheckout);
+  hasOpenCheckoutRef.current = hasOpenCheckout;
+
+  // When a payment may have gone through (the app came to the front, or the
+  // store sent new customer info), read the offers again at once instead of
+  // waiting for the stale window. Only while something is open, so ordinary
+  // foregrounds keep the window.
+  useEffect(
+    () =>
+      onPurchasesMayHaveChanged(() => {
+        if (hasOpenCheckoutRef.current) void load();
+      }),
+    [load],
+  );
+
+  // A payment went through elsewhere (the program page saw the grant) while
+  // these offers still say "not owned": read them again once, so the card
+  // becomes "<program> is yours." instead of a buy line for a program they own.
+  const staleOwned = checkouts.justOwned.some((k) =>
+    (offers?.items ?? []).some((i) => i.key === k && !i.owned),
+  );
+  useEffect(() => {
+    if (staleOwned) void load();
+  }, [staleOwned, load]);
+
   const selection = selectForYou(offers);
 
   /**
@@ -274,12 +323,22 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
    * comes out of `buildShelf`. The render below and the two analytics events
    * read this one object, so neither event can name a card that is not shown.
    */
-  const view: ShelfView = buildShelf({
+  const bought: BoughtProgram[] = useJustBought(
+    offers,
+    checkouts.justOwned,
+    active.program?.packStarted ? active.program.packId : null,
+  );
+  const shelf: ShelfView = buildShelf({
     offers,
     offersLoading: loading && !offers,
     active,
     selection,
   });
+  // In crisis the shelf stays exactly as buildShelf made it, also when it
+  // still carries the program they are in the middle of.
+  const view: ShelfView = offers?.crisisSupport
+    ? shelf
+    : withCheckouts(shelf, { open: checkouts.open, bought });
   const viewRef = useRef<ShelfView>(view);
   viewRef.current = view;
   // One lookup for the whole carousel rather than one per slide, covering each
@@ -553,6 +612,32 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
     });
   };
 
+  /** "<program> is yours." [Start day 1]: straight into day 1. */
+  const startDayOne = (program: BoughtProgram) => {
+    const { item, dayOne } = program;
+    track(ANALYTICS_EVENTS.PACK_CLICKED, {
+      source: "home_for_you_bought",
+      catalogKey: item.key,
+      packId: item.packId,
+      priceInr: null,
+      hasMatchReason: false,
+      position: 0,
+    });
+    // No day 1 to name (the brochure did not load): the program page, which
+    // names it once its progress is in.
+    if (!dayOne || !item.packId) {
+      navigation.navigate("ExploreStack", {
+        screen: "ProgramDetail",
+        params: { catalogKey: item.key, packId: item.packId },
+      });
+      return;
+    }
+    navigation.navigate("ExploreStack", {
+      screen: "PackModule",
+      params: { packId: item.packId, moduleId: dayOne.moduleId },
+    });
+  };
+
   const goToPrograms = (source: ProgramsSource) => {
     track(ANALYTICS_EVENTS.PROGRAMS_LIST_OPENED, { source });
     navigation.navigate("ExploreStack", { screen: "Programs" });
@@ -666,7 +751,11 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
         <Carousel
           data={carouselSlides}
           keyExtractor={(s, i) =>
-            s.kind === "offer" ? s.item.key : `${s.kind}-${i}`
+            s.kind === "offer"
+              ? s.item.key
+              : s.kind === "bought"
+                ? `bought-${s.program.item.key}`
+                : `${s.kind}-${i}`
           }
           onIndexChange={onIndexChange}
           bleedRight={space.screenX}
@@ -687,6 +776,15 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
                 />
               );
             }
+            if (slide.kind === "bought") {
+              return (
+                <OfferSlide
+                  item={slide.program.item}
+                  bought={{ dayOneTitle: slide.program.dayOne?.title ?? null }}
+                  onPress={() => startDayOne(slide.program)}
+                />
+              );
+            }
             if (slide.kind === "offer") {
               return (
                 <OfferSlide
@@ -700,6 +798,7 @@ const ForYouCarousel: React.FC<ForYouCarouselProps> = ({ style }) => {
                   // still the top match when something sits in front of it.
                   highlight={slide.offerIndex === 0 && view.highlightFirst}
                   eyebrow={slide.eyebrow}
+                  checkout={slide.checkout ?? null}
                   onPress={openDetail}
                 />
               );

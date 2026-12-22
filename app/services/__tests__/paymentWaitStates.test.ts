@@ -20,6 +20,7 @@ const mockGetAppUserID = jest.fn();
 const mockRestore = jest.fn();
 const mockSyncForResult = jest.fn();
 const mockGetCustomerInfo = jest.fn();
+const mockInvalidate = jest.fn();
 
 jest.mock("react-native-purchases", () => ({
   __esModule: true,
@@ -33,6 +34,7 @@ jest.mock("react-native-purchases", () => ({
     restorePurchases: (...args: unknown[]) => mockRestore(...args),
     syncPurchasesForResult: (...args: unknown[]) => mockSyncForResult(...args),
     getCustomerInfo: (...args: unknown[]) => mockGetCustomerInfo(...args),
+    invalidateCustomerInfoCache: (...args: unknown[]) => mockInvalidate(...args),
   },
   PRODUCT_CATEGORY: {
     NON_SUBSCRIPTION: "NON_SUBSCRIPTION",
@@ -107,7 +109,16 @@ const storeError = (code: string) => Object.assign(new Error("sdk text"), { code
 const httpError = (status: number, data?: unknown) =>
   Object.assign(new Error(`HTTP ${status}`), { response: { status, data } });
 const flush = () => new Promise((r) => setTimeout(r, 0));
-const customerInfo = (txs: unknown[]) => ({ nonSubscriptionTransactions: txs });
+/**
+ * Customer info as RevenueCat answers it. `requestDate` is when its server
+ * answered: now by default (a fresh read), or an old date for the cache.
+ */
+const customerInfo = (txs: unknown[], requestDate: string = new Date().toISOString()) => ({
+  nonSubscriptionTransactions: txs,
+  requestDate,
+});
+/** RevenueCat's cache: an answer from long before any check here. */
+const CACHED = "2026-01-01T00:00:00.000Z";
 
 beforeEach(async () => {
   __resetPendingForTests();
@@ -124,6 +135,7 @@ beforeEach(async () => {
   mockRestore.mockReset().mockResolvedValue(customerInfo([]));
   mockSyncForResult.mockReset().mockResolvedValue({ customerInfo: customerInfo([]) });
   mockGetCustomerInfo.mockReset().mockResolvedValue(customerInfo([]));
+  mockInvalidate.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, "error").mockImplementation(() => {});
   jest.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -255,19 +267,29 @@ describe("no layout shift: one slot, sized to every message it can show", () => 
     { state: "checking_payment" },
     { state: "ready", note: "earlier_finished" },
     { state: "ready", note: "no_payment" },
+    { state: "ready", note: "payment_failed" },
+    { state: "earlier_pending" },
   ];
 
   it("lists every message each surface can show", () => {
     for (const product of ["program", "credits"] as const) {
       const candidates = waitMessageCandidates(product);
-      const gates = product === "program" ? all : all.filter((g) => !("note" in g && g.note === "no_payment"));
+      // The credit top-up never reaches the program-only states.
+      const gates =
+        product === "program"
+          ? all
+          : all.filter(
+              (g) =>
+                !("note" in g && (g.note === "no_payment" || g.note === "payment_failed")) &&
+                g.state !== "earlier_pending",
+            );
       for (const gate of gates) {
         const v = buyGateView(gate, product);
         const text = v.line ?? v.note;
         if (text) expect(candidates).toContain(text);
       }
     }
-    expect(waitMessageCandidates("program")).toHaveLength(3);
+    expect(waitMessageCandidates("program")).toHaveLength(5);
     expect(waitMessageCandidates("credits")).toHaveLength(2);
   });
 
@@ -528,14 +550,21 @@ describe("F1 on the money path", () => {
 
     it("the F3 store check reads customer info and never syncs or restores", async () => {
       const startedAt = Date.parse("2026-11-08T10:00:00.000Z");
-      mockGetCustomerInfo.mockResolvedValueOnce(
-        customerInfo([{ productIdentifier: "sw.tier.999", purchaseDate: "2026-11-08T10:00:05.000Z" }]),
-      );
+      mockGetCustomerInfo
+        // The cached answer, read first to tell a fresh one from it.
+        .mockResolvedValueOnce(customerInfo([], CACHED))
+        // The fresh read, after the cache was dropped.
+        .mockResolvedValueOnce(
+          customerInfo([{ productIdentifier: "sw.tier.999", purchaseDate: "2026-11-08T10:00:05.000Z" }]),
+        );
       expect(await storeCheckForCheckout({ productId: "sw.tier.999", startedAt })).toEqual({
         synced: true,
         hasPurchase: true,
       });
-      mockGetCustomerInfo.mockRejectedValueOnce(new Error("offline"));
+      expect(mockInvalidate).toHaveBeenCalledTimes(1);
+      mockGetCustomerInfo
+        .mockResolvedValueOnce(customerInfo([], CACHED))
+        .mockRejectedValueOnce(new Error("offline"));
       expect(await storeCheckForCheckout({ productId: "sw.tier.999", startedAt })).toEqual({
         synced: false,
         hasPurchase: true,
@@ -763,6 +792,8 @@ describe("F3 on the money path", () => {
 
   it("asks the store (Android), and reads its purchases of this product since the start", async () => {
     onPlatform("android");
+    // The cache read before each ask is old, so each answer below is fresh.
+    mockGetCustomerInfo.mockResolvedValue(customerInfo([], CACHED));
     const startedAt = Date.parse("2026-11-08T10:00:00.000Z");
     const paid = customerInfo([
       { productIdentifier: "sw.tier.999", purchaseDate: "2026-11-08T10:00:05.000Z" },

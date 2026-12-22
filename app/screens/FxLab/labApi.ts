@@ -23,14 +23,20 @@ export type LabScenario = {
   nextLocked: boolean;
   /** Day done: the goals the log card asks about. */
   goals: boolean;
+  /** False: /packs/recommended has no program under way (a new buyer's Home). */
+  activeProgram: boolean;
+  /** What the progress call says about the program (a just-bought program has not started). */
+  progressStatus: "NOT_STARTED" | "IN_PROGRESS";
 };
 
-export const DEFAULT_SCENARIO: LabScenario = { owned: true, currentDay: 1, doneDays: [], doneBlocks: [], nextLocked: true, goals: true };
+export const DEFAULT_SCENARIO: LabScenario = { owned: true, currentDay: 1, doneDays: [], doneBlocks: [], nextLocked: true, goals: true, activeProgram: true, progressStatus: "IN_PROGRESS" };
 
 const PACK_ID = "pack-dating";
 const CATALOG_KEY = "dating_intimacy";
 let scenario: LabScenario = DEFAULT_SCENARIO;
 export const setLabScenario = (s: Partial<LabScenario>) => { scenario = { ...DEFAULT_SCENARIO, ...s }; };
+/** Change part of the running scenario (the payment lab: the server starts to list the program as owned). */
+export const patchLabScenario = (s: Partial<LabScenario>) => { scenario = { ...scenario, ...s }; };
 
 const days: any[] = DATING_RAW.allModules;
 const modId = (day: number) => `mod-d${day}`;
@@ -45,7 +51,7 @@ function moduleFor(id: string) {
 function progress() {
   const cur = scenario.currentDay;
   return {
-    packStatus: scenario.doneDays.length ? "IN_PROGRESS" : "IN_PROGRESS",
+    packStatus: scenario.progressStatus,
     completedAt: null,
     startedAt: "2026-11-25T08:00:00.000Z",
     restartCount: 0,
@@ -112,7 +118,7 @@ function activityFor(body: any) {
 
 type Route = [string, RegExp, (m: RegExpMatchArray, body: any) => any];
 const routes = (): Route[] => [
-  ["GET", /^\/packs\/recommended$/, () => ({ pack: { id: PACK_ID, title: DATING_RAW.pack.title, description: DATING_RAW.pack.description, catalogKey: CATALOG_KEY, icon: null, coverImage: null, category: "INTERVENTION", intensity: 2, philosophy: "SOCIAL", targetGoals: [], modules: [] }, strategy: "CHALLENGE", isRefresher: false, tags: [] })],
+  ["GET", /^\/packs\/recommended$/, () => !scenario.activeProgram ? { pack: null, state: "NO_PACKS_OWNED" } : ({ pack: { id: PACK_ID, title: DATING_RAW.pack.title, description: DATING_RAW.pack.description, catalogKey: CATALOG_KEY, icon: null, coverImage: null, category: "INTERVENTION", intensity: 2, philosophy: "SOCIAL", targetGoals: [], modules: [] }, strategy: "CHALLENGE", isRefresher: false, tags: [] })],
   ["GET", /^\/packs\/[^/]+\/progress$/, () => progress()],
   ["GET", /^\/packs\/[^/]+\/brochure$/, () => brochure()],
   ["GET", /^\/packs\/[^/]+\/modules\/([^/]+)$/, (m) => moduleFor(m[1])],

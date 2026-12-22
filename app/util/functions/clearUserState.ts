@@ -132,6 +132,15 @@ export async function clearAllPersistedUserState(): Promise<void> {
   } catch (e) {
     console.warn("[clearUserState] loading stores for reset failed:", e);
   }
+  // This session's payment memory (pending latch, "just bought", tier holds)
+  // is in memory, not a store, and must not reach the next account either.
+  resets.push([
+    "paymentSession",
+    async () => {
+      const { resetSessionPaymentState } = await import("../../services/purchaseSettlement");
+      resetSessionPaymentState();
+    },
+  ]);
   for (const [name, reset] of resets) {
     try {
       await reset();

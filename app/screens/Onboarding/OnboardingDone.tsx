@@ -8,6 +8,7 @@ import { useOnboardingStore } from "../../stores/onboarding";
 import { useUserStore } from "../../stores/user";
 import { useOpenStudioStore } from "../../stores/openStudio";
 import { getOffers, type OfferItem } from "../../api";
+import { loadOpenCheckoutKinds } from "../../services/openCheckout";
 import { showPipMoment } from "../../components/Pip";
 import {
   size,
@@ -89,11 +90,18 @@ const OnboardingDone: React.FC = () => {
   // match them. If it can't, we simply say less — never invent a match.
   useEffect(() => {
     let cancelled = false;
-    getOffers()
-      .then((offers) => {
+    Promise.all([
+      getOffers(),
+      // P5: never point at a program whose payment is still open.
+      loadOpenCheckoutKinds(useUserStore.getState().user?.id ?? null).catch(
+        () => ({}) as Record<string, unknown>,
+      ),
+    ])
+      .then(([offers, open]) => {
         if (cancelled || offers.signalLevel === "none") return;
         const best = offers.items.find(
-          (i) => i.match?.level === "top" && !i.owned && i.match?.reason,
+          (i) =>
+            i.match?.level === "top" && !i.owned && i.match?.reason && !(i.key in open),
         );
         setTopMatch(best ?? null);
       })

@@ -3,6 +3,9 @@ import type { CrisisResource } from "../../api/crisis";
 import type { ActiveProgram } from "../../components/Dashboard/useActiveProgram";
 import { isOpenable } from "./offers";
 import { selectForYou, type ForYouSelection } from "./forYou";
+import type { PackBrochureModule } from "../../api/packs/types";
+import type { CheckoutOpenKind } from "../../services/checkoutCopy";
+import { cleanTitle } from "../../screens/Programs/cleanTitle";
 
 /**
  * ===========================================================================
@@ -42,8 +45,17 @@ export type ShelfSlide =
    * `offerIndex` is its RANK AMONG OFFERS, which is not its position in the
    * carousel. `eyebrow` replaces the program's own eyebrow line when set.
    */
-  | { kind: "offer"; item: OfferItem; offerIndex: number; eyebrow?: string }
+  | {
+      kind: "offer";
+      item: OfferItem;
+      offerIndex: number;
+      eyebrow?: string;
+      /** A payment for it is open (P5): no buy line, the wait instead. */
+      checkout?: CheckoutOpenKind;
+    }
   | { kind: "inProgress"; program: ActiveProgram }
+  /** P5: its open payment went through in this session. "<program> is yours." */
+  | { kind: "bought"; program: BoughtProgram }
   /** `count` is how many programs they own, or null when we cannot tell. */
   | { kind: "allComplete"; count: number | null }
   | { kind: "more"; variant: MoreTileVariant; count?: number };
@@ -316,3 +328,79 @@ export const shownOffers = (view: ShelfView): OfferItem[] =>
   view.kind === "carousel"
     ? view.slides.flatMap((s) => (s.kind === "offer" ? [s.item] : []))
     : [];
+
+// ── P5: open payments and programs that were just bought ─────────────────
+
+/** A program whose open payment went through in this session. */
+export interface BoughtProgram {
+  item: OfferItem;
+  /** Day 1, from the brochure. Null when it could not be read. */
+  dayOne: { moduleId: string; title: string } | null;
+}
+
+/**
+ * Day 1 of a program, from its brochure outline: the lowest day, or the
+ * first by order when the program has no days. Same order as the program
+ * page's `firstDayModuleId`. The title loses its "Day 1:" prefix.
+ */
+export function dayOneOf(
+  modules: readonly PackBrochureModule[] | null | undefined,
+): { moduleId: string; title: string } | null {
+  const list = modules ?? [];
+  const dayed = list.filter((m) => m.dayIndex != null);
+  const ordered = dayed.length
+    ? [...dayed].sort((a, b) => (a.dayIndex ?? 0) - (b.dayIndex ?? 0))
+    : [...list].sort((a, b) => a.orderIndex - b.orderIndex);
+  const first = ordered[0];
+  if (!first) return null;
+  const title = cleanTitle(first.title);
+  return title ? { moduleId: first.id, title } : null;
+}
+
+/**
+ * Lay the open payments over a shelf (P5). `buildShelf` decides the shelf;
+ * this only marks it, so no branch there has to know about payments.
+ *
+ *  - An offer with an open payment keeps its slide but is marked, so it
+ *    draws the wait and no buy line.
+ *  - A program that was just bought leads the shelf with "<program> is
+ *    yours." Its in-progress slide, if the shelf has one, gives way to it.
+ *  - In crisis, and while loading, the shelf is left exactly as it was.
+ */
+export function withCheckouts(
+  view: ShelfView,
+  {
+    open,
+    bought,
+  }: { open: Readonly<Record<string, CheckoutOpenKind>>; bought: readonly BoughtProgram[] },
+): ShelfView {
+  if (view.kind === "skeleton" || view.kind === "crisis") return view;
+  const boughtSlides: ShelfSlide[] = bought.map((program) => ({ kind: "bought", program }));
+  const boughtKeys = new Set(bought.map((b) => b.item.key));
+
+  if (view.kind !== "carousel") {
+    if (boughtSlides.length === 0) return view;
+    return {
+      kind: "carousel",
+      heading: "For you",
+      headerAction: null,
+      slides: boughtSlides,
+      highlightFirst: false,
+      variant: view.variant,
+    };
+  }
+
+  const marked = view.slides
+    .filter(
+      (s) =>
+        !(
+          s.kind === "inProgress" &&
+          s.program.catalogKey !== null &&
+          boughtKeys.has(s.program.catalogKey)
+        ),
+    )
+    .map((s) =>
+      s.kind === "offer" && open[s.item.key] ? { ...s, checkout: open[s.item.key] } : s,
+    );
+  return { ...view, slides: [...boughtSlides, ...marked] };
+}
