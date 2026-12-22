@@ -1784,7 +1784,7 @@ const Community = () => {
               </View>
               <View style={styles.actionTextWrap}>
                 <Text variant="title">Share my progress</Text>
-                <Text variant="bodySm" color="secondary">Let {buddyFirstName} see your progress.</Text>
+                <Text variant="bodySm" color="secondary">{buddyFirstName} sees when you practice.</Text>
               </View>
               <Toggle value={iShare} />
             </PressableScale>
