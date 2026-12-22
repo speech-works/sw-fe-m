@@ -339,7 +339,7 @@ const Home = () => {
           />
         }
       >
-        <IdentityBlock />
+        <IdentityBlock refreshKey={refreshKey} />
 
         {planDue && reach?.oldestWaiting ? (
           <WaitingGoalCard

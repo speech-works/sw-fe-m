@@ -25,6 +25,8 @@ import { useStaminaEstimate } from "./useStaminaEstimate";
 import { practicesLeftFor } from "../../../../util/functions/stamina";
 import { UserAvatar } from "../../../../components/UserAvatar";
 import { useOnboardingNudgeStore } from "../../../../stores/onboardingNudge";
+import { WeekCard } from "../WeekCard";
+import { useWeeklyCall } from "../WeekCard/useWeeklyCall";
 import { RingsInfoSheet } from "./RingsInfoSheet";
 import { isMember } from "../../../../util/functions/membership";
 
@@ -119,7 +121,7 @@ const LOW_ENERGY = 25;
  * it — a ring that silently reads 0 is far worse than one that doesn't animate.
  */
 
-export const IdentityBlock: React.FC = () => {
+export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey }) => {
   const { colors, elevation } = useTheme();
   const navigation = useNavigation<any>();
   const { user, fetchUser } = useUserStore();
@@ -176,6 +178,7 @@ export const IdentityBlock: React.FC = () => {
     queued: priorityCardQueued,
     acknowledge: acknowledgePriorityCard,
   } = usePriorityCard();
+  const weeklyCall = useWeeklyCall(refreshKey);
 
   const [levelStage, setLevelStage] = useState<LevelStage | null>(null);
   const [isLoadingLevel, setIsLoadingLevel] = useState(true);
@@ -315,12 +318,24 @@ export const IdentityBlock: React.FC = () => {
             genuinely worth saying. `priorityCard` is null for loading, offline,
             a failed request and every "nothing to say" state alike, because the
             fallback for all of them is identical, so there is nothing here to
-            branch on. See PriorityCard/usePriorityCard.ts. */}
+            branch on. See PriorityCard/usePriorityCard.ts.
+
+            The resting state is now the Weekly Call card. The Level card is
+            left for when the server has no answer about the call. */}
         {priorityCard ? (
           <PriorityCard
             card={priorityCard}
             queued={priorityCardQueued}
             onAcknowledge={acknowledgePriorityCard}
+          />
+        ) : weeklyCall !== null ? (
+          <WeekCard
+            call={weeklyCall}
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface.elevated, borderColor: colors.border.default },
+              elevation.e2,
+            ]}
           />
         ) : (
         <PressableScale
