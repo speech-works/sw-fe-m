@@ -77,12 +77,7 @@ const LifetimeJourneyCard = ({
   return (
     <View style={[styles.card, { backgroundColor: colors.surface.elevated }]}>
       <View style={styles.headerRow}>
-        <View style={styles.flex1}>
-          <Text variant="eyebrow" color="tertiary" style={styles.eyebrow}>
-            LIFETIME JOURNEY
-          </Text>
-          <Text variant="h3">{journey.stageTitle}</Text>
-        </View>
+        <Text variant="eyebrow" color="tertiary">LIFETIME JOURNEY</Text>
         <View style={styles.headerRight}>
           {hasError ? (
             <Icon name={icons.warning} size={size.iconInline} color={colors.feedback.dangerText} style={styles.headerErrorIcon} />
@@ -109,11 +104,10 @@ const styles = StyleSheet.create({
     padding: spacing["2xl"],
     gap: spacing["2xl"],
   },
-  flex1: { flex: 1 },
-  eyebrow: { marginBottom: spacing.xxs },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     gap: spacing.md,
   },
   headerRight: {

@@ -26,7 +26,7 @@ export const POST_TEMPLATES: PostTemplate[] = [
     label: "Milestone",
     icon: "trophy-variant",
     gradient: ["#FFEC40", "#FF9040"],
-    emphasizes: ["milestoneLabel", "xpEarned", "levelStageTitle"],
+    emphasizes: ["milestoneLabel", "xpEarned"],
     blurb: "Celebrate a count you've reached",
   },
   {

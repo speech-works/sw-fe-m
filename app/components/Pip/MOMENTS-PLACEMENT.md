@@ -19,7 +19,7 @@ Usage rules: level-up: the 3 take turns. welcome: mat and HELLO letters both kep
 | P11 | Practice done | Practice > Done page | On the done page, Pip on his blob above the headline. No dim. Text: the done headline. |
 | P12 | Practice ended early | Practice > Done page (left early) | On the same done page, calm. No dim. Text stays "That's okay." |
 | P13 | First AI call done | First call > Aftercare | Over the dimmed screen (as set up today). Text stays "Your first call is done" / "Next, a moment to note how it felt." |
-| P14 | Level up / new stage | Practice > Done page | Level: on the done page. New stage: over the dimmed screen. The 3 take turns. New stage text stays "New stage" / "You reached the next stage of your practice." |
+| P14 | Level up | Practice > Done page | On the done page, the same for every level (founder 2026-12: stages and the bigger "New stage" moment are gone). The 3 take turns. |
 | P15 | Recording problem | Practice > Recorder > Mic failed | After OK, on the recorder screen, no dim. Plugs click back in. Add a short line. New text: "Let's try the mic again." |
 | P16 | Home greeting / back after days away | Home > Top | Beside the greeting, Pip on his blob, once per app open. No dim. Text: "Good morning, Name" (as today). |
 | P17 | Mood check-in | Mood check > after the success sheet closes | On the screen, no dim (as set up today). Text stays "Mood recorded" / "Your check-in is saved." |

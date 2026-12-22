@@ -111,10 +111,3 @@ export function normalizeManifest(input?: unknown): AvatarManifest {
   }
   return out;
 }
-
-/**
- * Stage bounds. Prefer the server's `stages[]` (from getLevelStage) when it's
- * in scope — the fallback mirrors the server seed (LevelStages.ts): Seeker 1–5
- * · Pathfinder 6–15 · Voyager 16–30 · Catalyst 31–50 · North Star 51+.
- */
-export const STAGE_MIN_LEVELS = [1, 6, 16, 31, 51] as const;

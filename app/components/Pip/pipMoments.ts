@@ -12,12 +12,12 @@ import type { PipBeat, PipFace } from "./Pip";
 import type { MomentFxId } from "./fx/momentFx";
 
 export type PipMomentId =
-  | "onboarding-done" | "program-finished" | "purchase-done" | "level-up" | "mood-checkin" | "first-call-done" | "buddy-paired"
+  | "onboarding-done" | "program-finished" | "purchase-done" | "mood-checkin" | "first-call-done" | "buddy-paired"
   | "recording-problem" | "avatar-saved";
 
 export type PipMomentDef = {
   id: PipMomentId;
-  /** The final animation (momentFx.ts); played with its usage rule (level-up takes turns). */
+  /** The final animation (momentFx.ts); played with its usage rule. */
   fx?: MomentFxId;
   /** Avatar saved only: an older effect from fx/library.ts. */
   effect?: string;
@@ -39,8 +39,7 @@ export const PIP_MOMENTS: PipMomentDef[] = [
   { id: "onboarding-done", fx: "onboarding-done", title: "You're all set!", body: "Your first day is ready when you are.", source: "OnboardingDone.tsx; approved line", backdrop: "dim" },
   { id: "program-finished", fx: "program-finished", title: "You finished the program", body: "Your goals stay here for you.", source: "GoalsReport.tsx (simpler words, founder 2026-11-28)", backdrop: "dim" },
   { id: "purchase-done", fx: "purchase-done", title: "You're in", body: "Your program is unlocked. You can start now.", source: "ProgramDetail.tsx", backdrop: "dim" },
-  // a new stage (only 4 ever): over the dimmed screen. A level on the done page plays there (DonePractice), not here.
-  { id: "level-up", fx: "level-up", title: "New stage", body: "You reached the next stage of your practice.", source: "approved line", backdrop: "dim" },
+  // no "level-up" here: every level plays on the practice done page (DonePractice, PipMomentSpot)
   { id: "mood-checkin", fx: "mood-checkin", title: "Mood recorded", body: "Your check-in is saved.", source: "FollowUp.tsx; approved line", backdrop: "none" },
   { id: "first-call-done", fx: "first-call-done", title: "Your first call is done", body: "Next, a moment to note how it felt.", source: "approved line", backdrop: "dim" },
   { id: "buddy-paired", fx: "buddy-paired", title: "You're paired", body: "You and your buddy can now see each other's posts.", source: "approved line", backdrop: "none" },

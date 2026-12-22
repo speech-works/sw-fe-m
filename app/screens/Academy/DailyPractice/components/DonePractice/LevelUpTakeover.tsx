@@ -8,11 +8,6 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { showPipMoment } from "../../../../../components/Pip";
-import {
-  CelebrationLight,
-} from "../../../../../components/CelebrationLight";
-import { stageCrossedBetween } from "../../../../../assets/avatar/registry";
 import {
   size,
   AnimatedModal,
@@ -31,12 +26,7 @@ import {
 
 interface LevelUpTakeoverProps {
   visible: boolean;
-  /** The level they were on before this completion. Needed as well as the new
-   *  one because a single practice can carry more than one level, and a stage
-   *  crossing anywhere in that jump is still a stage crossing. */
-  fromLevel: number;
   newLevel: number;
-  stageTitle: string | null;
   /**
    * The single exit path — backdrop tap and the CTA both route through it.
    * Deliberately the Phase-5 seam: reward-grant chaining hooks here.
@@ -55,37 +45,16 @@ interface LevelUpTakeoverProps {
  * travel gear and level rewards are gone with the old part set, founder
  * 2026-11-27), so there is no reward block and no "Try it on".
  *
- * CELEBRATION HAS TWO TIERS, and the reason is arithmetic. A level costs
- * `18(level-1)²` XP against an 800/week cap, so a committed user sees five or
- * six level-ups in their first WEEK and then waits weeks, later months, for the
- * next. Spending the loudest treatment on level 3 leaves nothing for level 16.
- * So an ordinary level gets the disc pop, the card springs, the shine and the
- * haptics; a STAGE crossing additionally lights the badge, fires the shockwave
- * and rains confetti, which is what makes a chapter change feel like one.
- *
- * The confetti is deliberately NOT on every level. DonePractice already bursts
- * confetti on every completed practice, about a second before this opens, so a
- * second helping would be a signal that does not mean "you levelled". Held for
- * the crossing, it means exactly that.
+ * EVERY LEVEL GETS THE SAME CELEBRATION (founder 2026-12): the disc pop, the card
+ * springs and the haptics. There is no louder tier for some levels.
  */
 export const LevelUpTakeover: React.FC<LevelUpTakeoverProps> = ({
   visible,
-  fromLevel,
   newLevel,
-  stageTitle,
-  onClose: onCloseProp,
+  onClose,
 }) => {
   const { colors } = useTheme();
   const { reduced } = useMotion();
-
-  const grand = stageCrossedBetween(fromLevel, newLevel);
-
-  // Pip's moment replaced the stage confetti (founder 2026-11-26). The takeover's card clips its children (overflow hidden),
-  // so Pip cannot play inside it; the moment plays on the app-level host the moment the takeover closes. Plain level-ups: none.
-  const onClose = () => {
-    onCloseProp();
-    if (grand) void showPipMoment("level-up", { variant: "stage" });
-  };
 
   /*
    * BOTH EFFECTS BELOW ARE GATED ON `visible`, NOT ON MOUNT.
@@ -134,29 +103,8 @@ export const LevelUpTakeover: React.FC<LevelUpTakeoverProps> = ({
       onClose={onClose}
       maxWidth={380}
       exclusive
-      // Clips the light rig and the confetti to the card's rounded edge, so a
-      // celebration that belongs to one card never rains on the whole screen.
-      contentStyle={styles.card}
     >
       <View style={styles.content}>
-        {grand && (
-          // Behind the disc, not behind the whole modal: the light should look
-          // like it comes off the badge. `bloom`, not the onboarding screen's
-          // god-rays — twelve hard-edged wedges dimmed to survive under text
-          // read as clipart, not as light. See CelebrationLight's header.
-          <View style={styles.lightLayer} pointerEvents="none">
-            <CelebrationLight
-              mode="bloom"
-              reduced={reduced}
-              color={colors.action.primary}
-              burstSize={230}
-              haloSize={116}
-              intensity={0.9}
-              gradientId="levelUpBloom"
-            />
-          </View>
-        )}
-
         <Animated.View
           style={[styles.iconDisc, { backgroundColor: colors.action.primary }, discStyle]}
         >
@@ -167,21 +115,12 @@ export const LevelUpTakeover: React.FC<LevelUpTakeoverProps> = ({
           Your character grew
         </Text>
         <Text variant="h2" color="primary" center>
-          {stageTitle ?? `Level ${newLevel}`}
+          Level {newLevel}
         </Text>
-        {/* The number is the subtitle to a stage NAME. Without a stage it is
-            already the headline, and printing it twice read as a bug. */}
-        {stageTitle ? (
-          <Text variant="caption" color="secondary" center>
-            Level {newLevel}
-          </Text>
-        ) : null}
 
         <Text variant="body" color="secondary" center style={styles.message}>
           Every practice makes you stronger.
         </Text>
-
-        {/* Pip's moment replaced the stage confetti here (founder 2026-11-26); see onClose. */}
 
         <View style={styles.actions}>
           <Button label="Keep going" onPress={onClose} />
@@ -192,26 +131,10 @@ export const LevelUpTakeover: React.FC<LevelUpTakeoverProps> = ({
 };
 
 const styles = StyleSheet.create({
-  card: {
-    overflow: "hidden",
-  },
   // Centred, gap-driven stack — the shared dark-modal content grammar.
   content: {
     alignItems: "center",
     gap: spacing.md,
-  },
-  /** Square, and centred on the icon disc rather than on the modal, so the rays
-   *  stay circular and radiate from the badge. Sized so the rays fade out ABOVE
- *  the stage name: light behind a headline is atmosphere, light across one is
- *  a contrast problem. */
-  lightLayer: {
-    position: "absolute",
-    top: 32 - 115,
-    left: 0,
-    right: 0,
-    height: 230,
-    alignItems: "center",
-    justifyContent: "center",
   },
   iconDisc: {
     width: 64,

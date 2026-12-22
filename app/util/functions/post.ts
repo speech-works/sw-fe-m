@@ -79,7 +79,6 @@ export const candidateFields = (): PracticePayloadField[] => {
     "showedUp",
     "xpEarned",
     "leveledUp",
-    "levelStageTitle",
     "milestoneLabel",
   ];
   return base;

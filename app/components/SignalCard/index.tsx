@@ -98,8 +98,6 @@ const statForField = (
       return payload.xpEarned ? { icon: icons.xp, label: `+${payload.xpEarned} growth` } : null;
     case "leveledUp":
       return payload.leveledUp ? { icon: icons.levelUp, label: "Leveled up" } : null;
-    case "levelStageTitle":
-      return payload.levelStageTitle ? { icon: icons.rank, label: payload.levelStageTitle } : null;
     case "milestoneLabel":
       return payload.milestoneLabel ? { icon: icons.milestone, label: payload.milestoneLabel } : null;
     case "activityName":
@@ -112,7 +110,6 @@ const STAT_ORDER: PracticePayloadField[] = [
   "milestoneLabel",
   "xpEarned",
   "leveledUp",
-  "levelStageTitle",
   "durationSeconds",
   "timeOfDay",
   "showedUp",

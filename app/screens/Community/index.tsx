@@ -71,7 +71,6 @@ import {
 import {
   BuddySummary,
   BuddyTeam,
-  getBuddyReport,
   getBuddyTeam,
   getMyBuddy,
   leaveBuddy,
@@ -84,7 +83,6 @@ import {
   attachInviteCode,
 } from "../../api/buddies";
 import { Signal, Thread, getThread } from "../../api/threads";
-import { getLevelStage, LevelStage } from "../../api/users";
 import { useUserStore } from "../../stores/user";
 import { UserAvatar } from "../../components/UserAvatar";
 import { normalizeManifest, type AvatarManifest } from "../../types/avatar";
@@ -121,23 +119,6 @@ const screenWidth = Dimensions.get("window").width;
  * list disagreeing with the server for no benefit.
  */
 const UNDO_GRACE_MS = 5000;
-
-/** Buddy's shared progress (from GET /buddies/report; null when they don't share). */
-interface BuddyReport {
-  name?: string;
-  level?: number;
-  totalXp?: number;
-  lastPracticeAt?: string | Date | null;
-}
-
-/** Map a level number to its stage title using the (global) stage ladder from my own LevelStage. */
-const stageTitleForLevel = (stage: LevelStage | null, level?: number): string => {
-  if (!stage || typeof level !== "number") return "—";
-  const found = stage.stages.find(
-    (s) => level >= s.minLevel && (s.maxLevel == null || level <= s.maxLevel),
-  );
-  return found?.title ?? stage.title;
-};
 
 const daysBetween = (d?: string | Date | null): number => {
   if (!d) return 0;
@@ -240,9 +221,7 @@ const Community = () => {
   const { colors, elevation, scheme } = useTheme();
 
   const [summary, setSummary] = useState<BuddySummary | null>(null);
-  const [report, setReport] = useState<BuddyReport | null>(null);
   const [team, setTeam] = useState<BuddyTeam | null>(null);
-  const [myStage, setMyStage] = useState<LevelStage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   // `busy` drives the UI (rows dim while a block/leave is in flight). The ref
@@ -373,20 +352,6 @@ const Community = () => {
         } catch {
           setThread(null);
         }
-        try {
-          setMyStage(await getLevelStage());
-        } catch {
-          setMyStage(null);
-        }
-        if (data.link.buddySharesReports) {
-          try {
-            setReport((await getBuddyReport()) as BuddyReport);
-          } catch {
-            setReport(null);
-          }
-        } else {
-          setReport(null);
-        }
         // Cooperative team score (server-computed)
         try {
           setTeam(await getBuddyTeam());
@@ -406,8 +371,6 @@ const Community = () => {
           setRequests([]);
         }
         setThread(null);
-        setMyStage(null);
-        setReport(null);
         setTeam(null);
       }
     } catch (e) {
@@ -1649,29 +1612,11 @@ const Community = () => {
 
   const renderPaired = () => {
     const buddy = link?.buddy;
-    const buddyShares = !!link?.buddySharesReports;
     const iShare = !!link?.iShareReports;
     const since = monthYear(link?.activatedAt ?? link?.createdAt);
 
     const myInitials = (user?.name ?? "You").substring(0, 1).toUpperCase();
     const buddyInitials = buddyName.substring(0, 1).toUpperCase();
-
-    const me = {
-      stage: myStage?.title ?? "—",
-      level: myStage?.level ?? user?.level ?? 1,
-      xp: myStage?.totalXp ?? user?.totalXp,
-      // "—" told the reader nothing. No lastLogin means this is a new account,
-      // so say that.
-      active: relativeAgo(user?.lastLogin) ?? "New here",
-    };
-    const them = {
-      stage: stageTitleForLevel(myStage, report?.level),
-      level: report?.level ?? 1,
-      xp: report?.totalXp,
-      // No lastPracticeAt means the buddy hasn't practiced yet, which is a real
-      // state worth naming rather than blanking.
-      active: relativeAgo(report?.lastPracticeAt) ?? "Not yet",
-    };
 
     // Both sides render the OWNED avatar, never the OAuth photo — a buddy sees
     // the face you chose (Phase E). A missing manifest means "never
@@ -1705,7 +1650,7 @@ const Community = () => {
 
     return (
       <View style={styles.pairedWrapper}>
-        {/* Partnership banner — overlapping avatars + stage pills */}
+        {/* Partnership banner: overlapping avatars */}
         <Animated.View entering={enter(0)} style={[styles.partnerCard, elevation.e2]}>
           <View style={[styles.partnerInner, { backgroundColor: colors.action.primary }, primaryEdge(colors)]}>
             <View style={styles.overlappingAvatars}>
@@ -1728,20 +1673,6 @@ const Community = () => {
                 <Text variant="caption" color={colors.action.onPrimary}>Practice partners since {since}</Text>
               </View>
             ) : null}
-            <View style={styles.stagePillsRow}>
-              <View style={[styles.stagePill, { backgroundColor: colors.surface.default }]}>
-                <Text variant="caption" color="primary" numberOfLines={1} style={styles.bold}>
-                  {me.stage}
-                </Text>
-              </View>
-              {buddyShares ? (
-                <View style={[styles.stagePill, { backgroundColor: colors.surface.default }]}>
-                  <Text variant="caption" color="primary" numberOfLines={1} style={styles.bold}>
-                    {buddyFirstName} · {them.stage}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
           </View>
         </Animated.View>
 
@@ -2276,19 +2207,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 14,
-  },
-  stagePillsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: spacing.sm,
-    marginTop: 14,
-  },
-  stagePill: {
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    maxWidth: 180,
   },
 
   // Section header (label + hint)

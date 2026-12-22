@@ -101,7 +101,6 @@ export interface PracticePayload {
   showedUp?: boolean;
   xpEarned?: number;
   leveledUp?: boolean;
-  levelStageTitle?: string;
   milestoneLabel?: string;
   // ── Journey (pack/module) context ──────────────────────────────────────────
   // Server-derived from the activity's pack/module link and SNAPSHOTTED into the
