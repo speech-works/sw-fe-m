@@ -550,6 +550,17 @@ export async function cancelPurchaseIntent(intentId: string): Promise<void> {
   );
 }
 
+// POST /users/me/purchase-intent/{intentId}/pending: the store holds this
+// checkout's payment as pending (Google Play pending, Apple Ask to Buy). The
+// server then gives a payment that arrives much later to THIS checkout, not a
+// newer one at the same price. A hint only: it unlocks nothing. Older servers
+// answer 404, which the caller ignores.
+export async function markPurchaseIntentPending(intentId: string): Promise<void> {
+  await axiosClient.post(
+    `/users/me/purchase-intent/${encodeURIComponent(intentId)}/pending`,
+  );
+}
+
 // POST /users/me/purchase-intent — tell the backend which pack the user wants;
 // it returns the store tier SKU to purchase (the authoritative price decision).
 export async function createPurchaseIntent(

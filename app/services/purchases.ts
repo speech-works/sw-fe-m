@@ -49,6 +49,7 @@ import {
   reconcileWallet,
   createPurchaseIntent,
   cancelPurchaseIntent,
+  markPurchaseIntentPending,
   type Wallet,
   type ReconciledWallet,
 } from "../api";
@@ -597,6 +598,17 @@ export async function purchaseCatalogItem(
     await updateOpenCheckout(catalogItemKey, {
       charge: outcome.status === "pending" ? outcome.kind : "after_charge",
     });
+    // D2: tell the server which checkout the store holds as pending, so a
+    // payment that arrives much later is matched to it. Best effort and never
+    // awaited: a failure (offline, an older server) changes nothing here.
+    if (outcome.status === "pending" && outcome.kind === "store_pending" && intentId) {
+      const pendingIntent = intentId;
+      void Promise.resolve()
+        .then(() => markPurchaseIntentPending(pendingIntent))
+        .catch((error) => {
+          console.warn("[purchases] could not mark the checkout as pending:", error);
+        });
+    }
   }
   return outcome;
 }
