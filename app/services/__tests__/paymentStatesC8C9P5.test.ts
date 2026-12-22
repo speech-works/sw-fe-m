@@ -676,7 +676,9 @@ describe("D2: the app tells the server which checkout the store holds as pending
     mockPurchaseStoreProduct.mockRejectedValueOnce(
       Object.assign(storeError(C.PURCHASE_CANCELLED_ERROR), { userCancelled: true }),
     );
-    await purchaseCatalogItem("dating");
+    expect(await purchaseCatalogItem("dating")).toEqual({ status: "cancelled" });
+    mockPurchaseStoreProduct.mockResolvedValueOnce(undefined);
+    expect(await purchaseCatalogItem("dating")).toEqual({ status: "purchased" });
     await flush();
     expect(mockMarkPurchaseIntentPending).not.toHaveBeenCalled();
   });
