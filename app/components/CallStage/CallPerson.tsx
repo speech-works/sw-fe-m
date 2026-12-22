@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Pip, type PipHandle } from "../Pip/Pip";
 import type { AvatarManifest } from "../../types/avatar";
 
-export type PersonMood = "smile" | "talk" | "listen" | "hush" | "think" | "wait";
+export type PersonMood = "smile" | "talk" | "listen" | "hush" | "think" | "wait" | "help";
 
 /** The mouth moves in uneven steps, like speech. */
 const MOUTH_MS = [270, 240, 310, 250, 430];
@@ -15,6 +15,7 @@ const STILL_FACE = {
   listen: { face: "listening", look: [0.8, 0.8] },
   hush: { face: "warm", look: [0.8, 0.8] },
   think: { face: "thinking", look: [-0.8, -0.7] },
+  help: { face: "warm", look: [0.8, 0.8] },
 } as const;
 
 /** One person in a circle. A live kit avatar, cut only by the circle. */
@@ -36,6 +37,7 @@ export const CallPerson: React.FC<{
     if (mood !== "talk") {
       const { face, look: gaze } = STILL_FACE[mood];
       void person.current?.perform([{ at: 0, face, look: gaze === "off" ? "off" : [gaze[0], gaze[1]] }]);
+      if (mood === "help") void person.current?.body("nod"); // "yes": the head dips, so it stays in the circle
       return;
     }
     void person.current?.perform([{ at: 0, look: "off" }]);

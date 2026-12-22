@@ -1,7 +1,7 @@
 import catalog from "../../KitAvatar/kit/catalog.json";
 import { callProblem } from "../../../util/callProblem";
 import { callerLook } from "../callerLooks";
-import { clock, stagePhase } from "../phase";
+import { VoiceTimer, bigButton, clock, stagePhase } from "../phase";
 
 const on = { isCalling: true, isConnecting: false, pickedUp: true };
 
@@ -30,6 +30,52 @@ describe("what the calling screen shows", () => {
 
   it("the time left never goes below zero", () => {
     expect([clock(720), clock(65.9), clock(5), clock(-3)]).toEqual(["12:00", "1:05", "0:05", "0:00"]);
+  });
+});
+
+describe("one button, two jobs", () => {
+  const turn = { mine: true, spoke: false, takeYourTime: true, canHelp: true };
+
+  it("helps until the user speaks, then hands the turn back", () => {
+    expect(bigButton(turn)).toEqual({ job: "help", on: true });
+    expect(bigButton({ ...turn, spoke: true })).toEqual({ job: "pass", on: true });
+    expect(bigButton({ ...turn, mine: false })).toEqual({ job: "pass", on: false });
+  });
+
+  it("only helps when a pause ends the turn", () => {
+    const pause = { ...turn, takeYourTime: false };
+    expect(bigButton(pause)).toEqual({ job: "help", on: true });
+    expect(bigButton({ ...pause, spoke: true })).toEqual({ job: "help", on: false });
+    expect(bigButton({ ...pause, mine: false })).toEqual({ job: "help", on: false });
+  });
+
+  it("works as before with a server that cannot help", () => {
+    expect(bigButton({ ...turn, canHelp: false })).toEqual({ job: "pass", on: true });
+    expect(bigButton({ ...turn, canHelp: false, takeYourTime: false })).toBeNull();
+  });
+
+  it("shows help on its way, and only then", () => {
+    expect(stagePhase({ ...on, state: "user_listening", helping: true })).toBe("think");
+    expect(stagePhase({ ...on, state: "agent_preparing", helping: true })).toBe("think");
+    expect(stagePhase({ ...on, state: "agent_playing", helping: true })).toBe("them");
+    expect(stagePhase({ ...on, state: "ending", helping: true })).toBe("end");
+  });
+
+  it("knows a voice from a cough", () => {
+    const run = (loudMs: [number, number][]) => {
+      const voice = new VoiceTimer();
+      let heard = false;
+      for (let now = 1000; now < 5000; now += 50) {
+        heard = voice.heard(loudMs.some(([from, to]) => now >= from && now < to), now);
+      }
+      return heard;
+    };
+    expect(run([])).toBe(false);
+    expect(run([[1000, 1300]])).toBe(false);
+    expect(run([[1000, 1300], [2500, 2800], [4000, 4300]])).toBe(false);
+    expect(run([[1000, 1600]])).toBe(true);
+    // Short repeated sounds, close together, are someone starting a word.
+    expect(run([[1000, 1150], [1300, 1450], [1600, 1750]])).toBe(true);
   });
 });
 

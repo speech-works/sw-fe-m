@@ -43,7 +43,7 @@ import { useUserStore } from "../stores/user";
 import { normalizeManifest } from "../types/avatar";
 import { CallStage, type StageLine } from "./CallStage";
 import { callerLook } from "./CallStage/callerLooks";
-import { clock, stagePhase } from "./CallStage/phase";
+import { VoiceTimer, clock, stagePhase } from "./CallStage/phase";
 import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
@@ -209,6 +209,7 @@ const THINKING_LABEL_DELAY_MS = 350;
 const MISSED_SPEECH_WATCHDOG_MS = 2600;
 const LOCAL_SPEECH_COOLDOWN_MS = 650;
 const LOCAL_SPEECH_RMS_THRESHOLD = 0.018;
+const HELP_WAIT_MS = 12_000;
 const POST_PLAYBACK_READY_DELAY_MS = 120;
 const VISUAL_USER_LISTENING_DELAY_MS = 180;
 const VISUAL_INTERRUPT_MIN_MS = 300;
@@ -558,12 +559,13 @@ const CallingWidget: React.FC<Props> = ({
 
   // --- NEW UI STATE ---
   const [isMuted, setIsMuted] = useState(false);
-  const [showTips, setShowTips] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
-  // --- ⬇️ MODIFIED: This is now dynamic state ⬇️ ---
-  const [suggestedResponses, setSuggestedResponses] = useState<string[]>([]);
-  // --- ⬇️ ADDED: State for notification dot ⬇️ ---
-  const [showNotificationDot, setShowNotificationDot] = useState(false);
+  /** The user has said something since the other person last spoke. */
+  const [spoke, setSpoke] = useState(false);
+  const voiceTimerRef = useRef(new VoiceTimer());
+  /** The server on this call can help (it says so when it is ready). */
+  const [canHelp, setCanHelp] = useState(false);
+  const [helping, setHelping] = useState(false);
   // --- ⬇️ ADDED: Cost control state ⬇️ ---
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
   const [idleCountdown, setIdleCountdown] = useState<number | null>(null);
@@ -593,6 +595,8 @@ const CallingWidget: React.FC<Props> = ({
   // actually send them. ⬇️ ---
   /** ON from the start (founder, N1): a pause never ends the turn unless the user turns it off. */
   const [takeYourTime, setTakeYourTime] = useState(true);
+  const takeYourTimeRef = useRef(takeYourTime);
+  takeYourTimeRef.current = takeYourTime;
   const [headsetHint, setHeadsetHint] = useState(false);
   const headsetHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // "Turn your volume down a little." when the server says the mic hears the call.
@@ -705,7 +709,6 @@ const CallingWidget: React.FC<Props> = ({
   const callTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isMutedRef = useRef(false); // Ref for mute state for async listeners
   // --- ⬇️ ADDED: Ref to track current tips visibility for listener ⬇️ ---
-  const showTipsRef = useRef(showTips);
   const idleCountdownRef = useRef<NodeJS.Timeout | null>(null);
   const callEndReasonRef = useRef<string | null>(null);
   const callReadyRef = useRef(false);
@@ -1061,6 +1064,15 @@ const CallingWidget: React.FC<Props> = ({
     updateMicVisualLevel(rms);
     if (rms >= LOCAL_SPEECH_RMS_THRESHOLD) {
       markLocalSpeechDetected(source);
+    }
+    // Words from the server also count, but a voice is known sooner here. When a
+    // pause ends the turn only words count: a sound must not take the help away.
+    if (
+      takeYourTimeRef.current &&
+      !isMutedRef.current &&
+      voiceTimerRef.current.heard(rms >= LOCAL_SPEECH_RMS_THRESHOLD, Date.now())
+    ) {
+      setSpoke(true);
     }
   };
 
@@ -1564,11 +1576,13 @@ const CallingWidget: React.FC<Props> = ({
   }, []);
   // --- ⬆️ END OF MODIFICATION ⬆️ ---
 
-  // --- ⬇️ ADDED: useEffect to sync showTips state to ref ⬇️ ---
+  // Help is on its way until they speak. If it never comes the turn is the
+  // user's again, and they can ask once more.
   useEffect(() => {
-    showTipsRef.current = showTips;
-  }, [showTips]);
-  // --- ⬆️ END OF MODIFICATION ⬆️ ---
+    if (!helping) return;
+    const timer = setTimeout(() => setHelping(false), HELP_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [helping]);
 
   // (Ringtone functions are unchanged)
   const startRingTone = () => {
@@ -2049,8 +2063,10 @@ const CallingWidget: React.FC<Props> = ({
     setCallDuration(0); // Reset timer
     setIsMuted(false); // Ensure not muted
     isMutedRef.current = false;
-    setSuggestedResponses([]); // <-- ADDED: Clear suggestions
-    setShowNotificationDot(false); // <-- ADDED: Clear notification dot
+    setCanHelp(false);
+    setSpoke(false);
+    setHelping(false);
+    voiceTimerRef.current.reset();
     setIdleWarningVisible(false);
     setIdleCountdown(null);
     setCallEndReason(null);
@@ -2192,7 +2208,7 @@ const CallingWidget: React.FC<Props> = ({
           // line; without it the server never holds a reply for a handover.
           // `echoWarning`: shows "Turn your volume down a little." on an
           // `echo_warning` message.
-          clientFeatures: { fillers: true, handover: true, echoWarning: true },
+          clientFeatures: { fillers: true, handover: true, echoWarning: true, help: true },
         }),
       );
 
@@ -2418,7 +2434,7 @@ const CallingWidget: React.FC<Props> = ({
     ).catch((error) => {
       console.warn("Error handling call end:", error);
     });
-    setShowNotificationDot(false);
+    setHelping(false);
     setIdleWarningVisible(false);
     setIdleCountdown(null);
     if (idleCountdownRef.current) {
@@ -2517,6 +2533,7 @@ const CallingWidget: React.FC<Props> = ({
         clearCallReadyTimeout();
         callReadyRef.current = true;
         voiceCallV1EnabledRef.current = data.voiceCallV1Enabled !== false;
+        setCanHelp(data.help === true);
         syncUserListeningState("AI is ready");
         if (data.maxCallDurationMs) {
           setMaxCallDurationMs(data.maxCallDurationMs);
@@ -2534,8 +2551,7 @@ const CallingWidget: React.FC<Props> = ({
           syncUserListeningState();
           callDebugLog("[Mic] Activating mic via 'turn: user' command.");
           isMicActive.current = true;
-          setSuggestedResponses([]); // <-- ADDED: Clear old suggestions
-          setShowNotificationDot(false); // <-- ADDED: Clear dot
+          setHelping(false);
           dismissIdleWarning();
         }
         break;
@@ -2549,6 +2565,8 @@ const CallingWidget: React.FC<Props> = ({
         // We still use this event as a reliable signal that the user spoke.
         markBackendSpeechProgress();
         dismissIdleWarning();
+        setSpoke(true);
+        setHelping(false);
         // A final transcript means the server ended the caller's turn (in
         // "Take your time" mode, only after "I'm done"): a filler may follow.
         if (data.isFinal === true) {
@@ -2635,16 +2653,8 @@ const CallingWidget: React.FC<Props> = ({
         stopRingTone();
         syncAgentPreparingState();
 
-        // --- ⬇️ ADDED: Set new suggestions & notification dot ⬇️ ---
-        if (data.suggestions && data.suggestions.length > 0) {
-          setSuggestedResponses(data.suggestions);
-          // Only show dot if the panel is currently closed
-          // --- ⬇️ MODIFIED: Use ref for current state ⬇️ ---
-          if (!showTipsRef.current) {
-            setShowNotificationDot(true);
-          }
-        }
-        // --- ⬆️ END OF MODIFICATION ⬆️ ---
+        setSpoke(false);
+        voiceTimerRef.current.reset();
 
         const rawUrl = data.url;
         if (!rawUrl) {
@@ -2970,15 +2980,6 @@ const CallingWidget: React.FC<Props> = ({
     });
   };
 
-  // --- ⬇️ ADDED: New handler for tips button ⬇️ ---
-  const toggleTips = () => {
-    // If we are about to open the panel (i.e., showTips is currently false)
-    if (!showTips) {
-      setShowNotificationDot(false);
-    }
-    setShowTips((prev) => !prev);
-  };
-
   // Take-your-time toggle: only meaningful BEFORE a call starts (it's sent
   // once, in the join payload) — mid-call it's display-only, since the
   // backend reads it exactly once at join.
@@ -3037,7 +3038,13 @@ const CallingWidget: React.FC<Props> = ({
       callDebugLog("[WS] Sent end_of_turn");
     } catch {}
   };
-  // --- ⬆️ END OF MODIFICATION ⬆️ ---
+
+  // The user is stuck: the other person makes the question easier.
+  const askForHelp = () => {
+    if (ws.current?.readyState !== WebSocket.OPEN) return;
+    ws.current.send(JSON.stringify({ type: "help" }));
+    setHelping(true);
+  };
 
   // Headset enforcement now happens inside `startCall` so we can surface
   // the modal prompt instead of silently disabling the action.
@@ -3114,7 +3121,11 @@ const CallingWidget: React.FC<Props> = ({
     return () => clearTimeout(timer);
   }, [isCalling, visualCallState]);
 
-  const phase = stagePhase({ state: visualCallState, isCalling, isConnecting, pickedUp });
+  useEffect(() => {
+    if (visualCallState === "agent_playing") setHelping(false);
+  }, [visualCallState]);
+
+  const phase = stagePhase({ state: visualCallState, isCalling, isConnecting, pickedUp, helping });
   const them = agentName?.trim() || "Your caller";
   const askAgain = missedSpeechCueVisible && missedSpeechCueCount >= 2;
   const stageLine = (): StageLine => {
@@ -3124,7 +3135,7 @@ const CallingWidget: React.FC<Props> = ({
       case "them":
         return { text: `${them} is talking` };
       case "think":
-        return { text: `${them} is thinking` };
+        return { text: `${them} is ${helping ? "helping" : "thinking"}` };
       case "end":
         return { text: visualCallState === "technical_difficulty" ? "Something went wrong" : "Ending the call" };
       case "me":
@@ -3252,10 +3263,10 @@ const CallingWidget: React.FC<Props> = ({
         muted={isMuted}
         onMute={toggleMute}
         onPassTurn={sendEndOfTurn}
-        ideas={suggestedResponses}
-        ideasOpen={showTips}
-        ideasNew={showNotificationDot}
-        onIdeas={toggleTips}
+        spoke={spoke}
+        canHelp={canHelp}
+        helping={helping}
+        onHelp={askForHelp}
       />
 
       {/* --- HEADSET PROMPT OVERLAY --- */}

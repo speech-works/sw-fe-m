@@ -155,7 +155,9 @@ export const TurnRing: React.FC<{
   /** Null until the situation is known. */
   caller: AvatarManifest | null;
   me: AvatarManifest;
-}> = ({ phase, micLevel, caller, me }) => {
+  /** The user asked for help: the other person looks at them, not away. */
+  helping: boolean;
+}> = ({ phase, micLevel, caller, me, helping }) => {
   const { colors, scheme } = useTheme();
   const reduced = useReducedMotion();
   const onScreen = useOnScreen();
@@ -329,7 +331,7 @@ export const TurnRing: React.FC<{
             size={CALLER}
             fill={1.34}
             backdrop={dark ? CALLER_BACKDROP.dark : CALLER_BACKDROP.light}
-            mood={phase === "me" && hush ? "hush" : CALLER_MOOD[phase]}
+            mood={phase === "think" && helping ? "help" : phase === "me" && hush ? "hush" : CALLER_MOOD[phase]}
             nods={nods}
           />
         </Animated.View>

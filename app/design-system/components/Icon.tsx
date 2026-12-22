@@ -27,7 +27,7 @@ export type ExtraIconName =
   | "layer" | "clipboard-pulse" | "chat" | "graduation-cap" | "person-star"
   | "brightness" | "contrast" | "glasses"
   | "drop" | "emoji-meh" | "cut" | "backpack" | "arrow-repeat-all" | "arrow-sync"
-  | "arrow-trending" | "arrow-trending-down" | "speaker-off" | "call-end" | "hand-left"
+  | "arrow-trending" | "arrow-trending-down" | "speaker-off" | "call-end" | "hand-left" | "chat-help"
   // hand-authored (see CUSTOM in fluentPaths.ts — Fluent ships no beard/hat)
   | "beard" | "hat";
 
