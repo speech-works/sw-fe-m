@@ -10,8 +10,7 @@ import { ASYNC_KEYS_NAME } from "../../constants/asyncStorageKeys";
  * THIS STORE HOLDS NO ENTITLEMENT. Whether onboarding is complete is
  * `user.hasCompletedOnboarding` — the server's answer and only the server's.
  * All this records is that the person asked to be left alone, which changes how
- * loudly we ask, never whether they are allowed in. Same doctrine as
- * `stores/firstCall`, deliberately.
+ * loudly we ask, never whether they are allowed in.
  *
  * WHY IT HAS TO BE PERSISTED. The skip used to live in a `useState` inside
  * MainNavigator, so it died with the process. Every cold start re-latched the
@@ -24,7 +23,7 @@ import { ASYNC_KEYS_NAME } from "../../constants/asyncStorageKeys";
  * A TIMESTAMP RATHER THAN A BOOLEAN, even though nothing expires today. It
  * costs nothing now and means a "remind me in a week" policy has somewhere to
  * live without a migration. `isOnboardingQuieted` is where any such rule would
- * go — the same shape as `isFirstCallQuieted`.
+ * go.
  */
 interface OnboardingNudgeState {
   /** When they last asked us to stop asking. Null means never. */

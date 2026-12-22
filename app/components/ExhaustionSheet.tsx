@@ -483,7 +483,7 @@ const ExhaustionSheet: React.FC<ExhaustionSheetProps> = ({
               <Text variant="body" color="secondary">
                 {inProgram
                   ? "Program calls use a call credit, and you have none left. Top up to make this call, or skip it for today."
-                  : "You get one free call a week. Top up if you'd rather not wait for the next one."}
+                  : "Practise on 5 days in a week and a free call opens. Or top up now."}
               </Text>
             </View>
 

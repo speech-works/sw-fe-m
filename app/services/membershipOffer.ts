@@ -65,7 +65,7 @@ export const MEMBERSHIP_BENEFITS = [
     // PhoneCallConfig: TASTER_HARD_LIMIT_MS is 3 minutes, CALL_HARD_LIMIT_MS is
     // 10. The 3 belongs to the free WEEKLY TASTER specifically, so the sentence
     // says so rather than claiming every free call is three minutes.
-    desc: "Your free weekly call stops at three minutes, usually right when it starts to matter. Four member calls a month, and the ones you don't use bank up.",
+    desc: "Your Weekly Call stops at three minutes, usually right when it starts to matter. Four member calls a month, and the ones you don't use bank up.",
   },
   {
     id: "library",

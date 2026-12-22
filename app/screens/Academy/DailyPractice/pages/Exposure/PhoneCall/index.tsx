@@ -2,18 +2,11 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import axios from "axios";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Platform,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
 // Server-driven scenario glyphs are FontAwesome names (e.g. "robot"), matching
 // how the shared CallingWidget renders the same value — a scoped vendor-icon
 // exception, not part of the Fluent DS set.
@@ -25,7 +18,6 @@ import {
   PhoneCallScenario,
 } from "../../../../../../api/dailyPractice/types";
 import CallingWidget from "../../../../../../components/CallingWidget";
-import PressableScale from "../../../../../../components/PressableScale";
 import WalletChip from "../../../../../../components/WalletChip";
 import ExhaustionSheet from "../../../../../../components/ExhaustionSheet";
 import {
@@ -44,17 +36,10 @@ import {
 } from "../../../../../../util/functions/callAllowance";
 import {
   Text,
-  Icon,
-  IconButton,
-  Button,
-  icons,
   Sheet,
   useTheme,
   spacing,
   radius,
-  size as controlSize,
-  duration,
-  easing,
   useNavBarInset,
 } from "../../../../../../design-system";
 import {
@@ -85,8 +70,6 @@ const PhoneCall = () => {
   const { updateActivity } = useActivityStore();
   const insets = useSafeAreaInsets();
   const navBarInset = useNavBarInset();
-  /** Shared by the header row and the label absolutely centred inside it. */
-  const headerPaddingTop = insets.top + (Platform.OS === "android" ? 12 : 10);
   const { colors } = useTheme();
   // Phone Call = the "purple" accent from the Exposure hub card.
   const accentColor = colors.accent.purple;
@@ -126,7 +109,8 @@ const PhoneCall = () => {
 
   // Extract packContext from route params (if available) - requires casting as it might not be in the type def yet
   const route = useRoute<PhoneCallEDPStackRouteProp<"PhoneCallScreen">>();
-  const { packContext, practiceActivity, from } = (route.params as any) || {};
+  const { packContext, practiceActivity, from, scenarioId, pickScenario } =
+    (route.params as any) || {};
   /** Opened from a program day. The call there is fixed to the day's scenario. */
   const inProgram = !!packContext?.packId;
 
@@ -229,28 +213,9 @@ const PhoneCall = () => {
   const [saveFailed, setSaveFailed] = useState(false);
   const [isRetryingSave, setIsRetryingSave] = useState(false);
   const isDoneRef = useRef(false);
-  const reduceMotion = useReducedMotion();
-  const liveT = useSharedValue(0);
-
-  useEffect(() => {
-    liveT.value = withTiming(callLive ? 1 : 0, {
-      // Exit faster than enter: the affordance should get out of the way the
-      // moment the call connects, and come back gently once it is over.
-      duration: callLive ? duration.sheetOut : duration.reveal,
-      easing: callLive ? easing.in : easing.out,
-    });
-  }, [callLive, liveT]);
-
-  /** The chevron is the only part that leaves — fading opacity, never width,
-   *  so the label beside it cannot shift when a call starts or ends. */
-  const chevronStyle = useAnimatedStyle(() => ({
-    opacity: 1 - liveT.value,
-    transform: reduceMotion ? [] : [{ translateY: liveT.value * 4 }],
-  }));
-
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
-    if (inProgram) return;
+    if (inProgram || callLive) return;
     setIsModalVisible(true);
   };
 
@@ -545,6 +510,17 @@ const PhoneCall = () => {
     fetchScenarios();
   }, []);
 
+  // Opened for one situation (Home's Weekly Call). This screen can still be
+  // mounted from an earlier visit, so it follows the params, never mid-call.
+  useEffect(() => {
+    if (inProgram || callLive || !scenarioId) return;
+    const wanted = scenarioData.find((s) => s.id === scenarioId);
+    if (wanted) setSelectedScenario(wanted);
+    if (pickScenario && scenarioData.length > 0) setIsModalVisible(true);
+    // Not on callLive: the end of a call must not change what was picked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenarioId, pickScenario, scenarioData, inProgram]);
+
   // Leaving before the first dial: hand back the credit the pack reserved and
   // let the navigation through (see hasDialled). Read via refs because the
   // listener outlives the render that registered it.
@@ -630,49 +606,34 @@ const PhoneCall = () => {
           { backgroundColor: colors.background.canvas },
         ]}
       >
-        {/* Safe Area Top Layout */}
-        <View style={[styles.topHeader, { paddingTop: headerPaddingTop }]}>
-          <IconButton name="arrow-left" onPress={handleHeaderBack} />
-          <WalletChip refreshKey={walletRefreshKey} />
-          {/*
-            Centred on the SCREEN, not on the gap between two controls of
-            unequal width — the wallet chip grows with the credit count, so a
-            row-centred label drifts left as the number changes. Absolute and
-            inert: it is a label, and the only control up here is back.
-          */}
-          <View
-            pointerEvents="none"
-            style={[styles.headerLabelSlot, { top: headerPaddingTop }]}
-          >
-            <Text
-              variant="label"
-              color="tertiary"
-              numberOfLines={1}
-              style={styles.headerEyebrow}
-            >
-              AI CONVERSATION
-            </Text>
-          </View>
-        </View>
-
-        {/* Main Calling UI Place */}
-        {/* CallingWidget deliberately owns no safe-area logic — FirstCall's
-            <Screen edges={["top","bottom"]}> pads it there, and this screen pads
-            it here. Applying it in both places would double-pad. 0 on iOS. */}
-        <View style={[styles.mainContent, { paddingBottom: navBarInset }]}>
+        {/* The calling screen draws its own header, so it reaches the top edge.
+            The bottom is padded here. navBarInset is 0 on iOS. */}
+        <View style={[styles.mainContent, { paddingBottom: navBarInset + Math.max(insets.bottom, spacing.md) }]}>
           <CallingWidget
             // Keyed so a scenario change resets the widget cleanly. That makes
             // the picker DESTRUCTIVE mid-call — remounting hangs up a call the
-            // user has already paid a credit for — which is why the pull-tab
-            // below is disabled while `callLive`. Do not un-gate it.
+            // user has already paid a credit for — which is why the widget only
+            // offers it before a call, and `openScenarioPicker` refuses while
+            // `callLive`. Do not un-gate it.
             key={selectedScenario?.id}
             userId={user?.id || ""}
             websocketUrl={WS_BASE_URL || ""}
             scenarioId={selectedScenario?.id}
-            scenarioIcon={selectedScenario?.phoneCallData?.icon || "robot"}
-            agentName={selectedScenario?.phoneCallData?.agentName || "AI Agent"}
-            agentDesignation={
-              selectedScenario?.phoneCallData?.agentDesignation || "Assistant"
+            agentName={selectedScenario?.phoneCallData?.agentName}
+            agentDesignation={selectedScenario?.phoneCallData?.agentDesignation}
+            situation={selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
+            onPickSituation={inProgram ? undefined : openScenarioPicker}
+            onBack={handleHeaderBack}
+            topRight={<WalletChip refreshKey={walletRefreshKey} withWeeklyCall={!inProgram} />}
+            notice={
+              saveFailed
+                ? {
+                    text: isRetryingSave ? "Saving..." : "We could not save this call.",
+                    action: isRetryingSave
+                      ? undefined
+                      : { label: "Try again", onPress: () => void retrySave() },
+                  }
+                : null
             }
             ringtoneAsset={RINGING_SOUND_FILE}
             onCallStart={handleCallStart}
@@ -688,99 +649,15 @@ const PhoneCall = () => {
           />
         </View>
 
-        {saveFailed ? (
-          <View style={styles.saveFailed}>
-            <Text variant="bodySm" color="secondary" center>
-              We could not save this call.
-            </Text>
-            <Button
-              variant="secondary"
-              label={isRetryingSave ? "Saving..." : "Try again"}
-              disabled={isRetryingSave}
-              onPress={() => void retrySave()}
-            />
-          </View>
-        ) : null}
-
-        {/*
-          THE SCENARIO PULL-TAB.
-
-          The picker used to hang off the header title under a chevron pointing
-          DOWN, at a sheet that rises from the bottom. This puts the control at
-          the edge the sheet actually comes from, within thumb reach, and points
-          the chevron the way the sheet travels.
-
-          It never unmounts. During a call it stops being a control and becomes
-          a plain label — the chevron fades, the name stays — so the scenario is
-          still readable mid-call and nothing in the layout moves either way.
-
-          A program day fixes its scenario, so there the tab is not shown at
-          all. The dock stays for its bottom inset.
-        */}
-        <View
-          style={[
-            styles.tabDock,
-            // Clear of the home indicator / gesture bar; a floor for devices
-            // that report no bottom inset at all.
-            { paddingBottom: Math.max(insets.bottom, spacing.md) },
-          ]}
-        >
-          {inProgram ? null : (
-          <PressableScale
-            onPress={openScenarioPicker}
-            disabled={callLive}
-            haptic={false}
-            hitSlop={{
-              top: spacing.md,
-              bottom: spacing.sm,
-              left: spacing.xl,
-              right: spacing.xl,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              selectedScenario
-                ? `Scenario: ${selectedScenario.name}`
-                : "Choose a scenario"
-            }
-            accessibilityHint={
-              callLive ? undefined : "Opens the list of practice scenarios"
-            }
-            accessibilityState={{ disabled: callLive, expanded: isModalVisible }}
-            style={[
-              styles.tab,
-              {
-                backgroundColor: colors.surface.default,
-                borderColor: colors.border.hairline,
-              },
-            ]}
-          >
-            <Text
-              variant="bodySm"
-              color="secondary"
-              numberOfLines={1}
-              style={styles.tabLabel}
-            >
-              {selectedScenario?.name || "Choose a scenario"}
-            </Text>
-            <Animated.View style={chevronStyle}>
-              <Icon
-                name={icons.chevronUp}
-                size={controlSize.iconInline}
-                color={colors.text.tertiary}
-              />
-            </Animated.View>
-          </PressableScale>
-          )}
-        </View>
       </View>
 
       <Sheet visible={isModalVisible && !inProgram} onClose={closeModal}>
         <View style={styles.modalTitleContainer}>
           <Text variant="h2" center>
-            Practice Scenarios
+            Situations
           </Text>
           <Text variant="bodySm" color="secondary" center>
-            Select a scenario to practice
+            Pick one to practise
           </Text>
         </View>
 
@@ -884,61 +761,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.xl,
-    // paddingTop handled dynamically
-    paddingBottom: spacing.xl,
-    zIndex: 10,
-  },
-  // Sits on the control row's own centreline: same height as the back button,
-  // so the label is optically level with it rather than pinned to the top.
-  headerLabelSlot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: controlSize.backBtn,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerEyebrow: {
-    letterSpacing: 1,
-  },
   mainContent: {
     flex: 1,
     position: "relative",
   },
-  saveFailed: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.md,
-  },
-
-  // --- Scenario pull-tab (bottom edge) ---
-  tabDock: {
-    alignItems: "center",
-    paddingHorizontal: spacing.xl,
-  },
-  tab: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    // 8 + ~18 line + 8 = ~34pt tall; hitSlop above takes the touch target past
-    // the 44pt minimum without making the tab itself look like a button bar.
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    maxWidth: "100%",
-  },
-  tabLabel: {
-    // Long scenario names ellipsise instead of pushing the chevron off the pill.
-    flexShrink: 1,
-  },
-
   // Scenario picker sheet (dark canvas)
   modalTitleContainer: {
     gap: spacing.md,

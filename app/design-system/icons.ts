@@ -49,6 +49,7 @@ export const icons = {
   launch: "rocket", // open / launch a feature
   soon: "hourglass", // "coming soon"
   success: "circle-check", // confirmed / done
+  check: "check", // a bare tick inside a filled dot
   warning: "circle-alert", // caution / error state
   danger: "triangle-alert", // severe warning
   // Deliberately NOT "flag", even though that is the universal report glyph:
@@ -80,6 +81,9 @@ export const icons = {
   support: "life-buoy", // get support / lifeline
   care: "hand-helping", // reach out / care
   call: "phone-call", // call a hotline
+  hangUp: "call-end", // end a call
+  takeYourTime: "hand-left", // a pause does not end your turn
+  askForHelp: "chat-help", // on a call: ask the other person to make it easier
   listen: "ear", // listen
   heart: "heart",
   professionalHelp: "stethoscope", // professional / clinical help

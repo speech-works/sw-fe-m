@@ -61,8 +61,6 @@ export async function clearAllPersistedUserState(): Promise<void> {
       { useOnboardingStore },
       { useOnboardingDraftStore },
       { useOnboardingNudgeStore },
-      { useFirstCallStore },
-      { useCallHintsStore },
       { useDiscoveryPromptStore },
     ] = await Promise.all([
       import("../../stores/user"),
@@ -79,8 +77,6 @@ export async function clearAllPersistedUserState(): Promise<void> {
       import("../../stores/onboarding"),
       import("../../stores/onboardingDraft"),
       import("../../stores/onboardingNudge"),
-      import("../../stores/firstCall"),
-      import("../../stores/callHints"),
       import("../../stores/discoveryPrompt"),
     ]);
     resets.push(
@@ -108,18 +104,6 @@ export async function clearAllPersistedUserState(): Promise<void> {
         "onboardingNudge",
         () => useOnboardingNudgeStore.getState().clearSkip(),
       ],
-      // The next account on this phone gets its own first call, offered as
-      // loudly as anyone else's — a previous user's "not now" must not
-      // quiet it.
-      ["firstCall", () => {
-        useFirstCallStore.getState().clearDeferral();
-        // ...and the pre-signup "yes", which would otherwise ring the NEXT
-        // person to sign in on this phone.
-        useFirstCallStore.getState().clearPreSignup();
-      }],
-      // Discovering the call controls is a per-person thing, not a per-device
-      // one: the next user gets shown the hourglass too.
-      ["callHints", () => useCallHintsStore.getState().reset()],
       // Being findable is a disclosure, so the next account on this phone must
       // be ASKED, not inherit a previous user's answer. Without this reset the
       // record survives in memory across a logout inside one session and the

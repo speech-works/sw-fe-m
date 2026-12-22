@@ -55,7 +55,7 @@ export type ExploreStackParamList = {
     hasRecall?: boolean;
     accentKey?: "lime" | "purple" | "success" | "warning" | "danger" | "info";
   };
-  Breathing: { guidedActivity?: any; packContext?: PackContext; from?: "HOME" | "EXPLORE" | "MOOD_CHECK" | "FIRST_CALL" } | undefined;
+  Breathing: { guidedActivity?: any; packContext?: PackContext; from?: "HOME" | "EXPLORE" | "MOOD_CHECK" } | undefined;
   Meditation: { guidedActivity?: any; packContext?: PackContext; from?: "HOME" | "EXPLORE" | "MOOD_CHECK" } | undefined;
   Reframe: { guidedActivity?: any; packContext?: PackContext; from?: "HOME" | "EXPLORE" | "MOOD_CHECK" } | undefined;
   /** A program day's Reframe step only. */

@@ -31,11 +31,6 @@ import { getReachSummary } from "../../api/programGoals";
 import { ReachSummary } from "../../api/programGoals/types";
 import MoodCheckBanner from "./components/MoodCheckBanner";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
-import FirstCallCard, {
-  guessFirstCallShape,
-  type FirstCallShape,
-} from "../../components/Dashboard/FirstCallCard";
-import { useFirstCallStore } from "../../stores/firstCall";
 import {
   Page,
   Carousel,
@@ -98,36 +93,6 @@ const Home = () => {
   const showMoodCheck = !hasRecordedToday;
 
   /**
-   * THE FIRST CALL LIVES IN THE NUDGE CAROUSEL — BOTH OF ITS SHAPES.
-   *
-   * It is a 260pt card for a once-in-a-lifetime offer, and the loud shape used
-   * to sit on top of the programs shelf — the only thing on Home that sells —
-   * pushing its price and CTA behind the tab dock for every new user, who is
-   * exactly the person we most want to reach.
-   *
-   * BOTH SHAPES ARE SLIDES. The offer has one address, and deferring only
-   * changes how loud it is there — the hero is an amber fill, the quiet card is
-   * a neutral surface with a ringing watermark, and both are the same 260pt
-   * `PromoCard` shape as the mood nudge beside them.
-   *
-   * An earlier pass had the quiet shape as a compact row pinned inline above the
-   * shelf, which meant saying "not now" promoted the card up the page; a later
-   * one moved that row to the very bottom, which fixed the promotion but left
-   * two different objects in two different places for one offer. Same slot, two
-   * volumes, is the version that is both correct and learnable.
-   *
-   * The shape is guessed synchronously from the same two stores the card reads,
-   * so the layout does not wait on a request; `onShapeChange` corrects it if the
-   * server says there is nothing to offer.
-   */
-  const deferredAt = useFirstCallStore((s) => s.deferredAt);
-  const [serverFirstCallShape, setServerFirstCallShape] =
-    useState<FirstCallShape | null>(null);
-  const firstCallShape =
-    serverFirstCallShape ??
-    guessFirstCallShape({ takenAt: user?.firstCallTakenAt, deferredAt });
-
-  /**
    * ONE FETCH, TWO SURFACES.
    *
    * Home owns this rather than each component fetching for itself, for the
@@ -184,13 +149,7 @@ const Home = () => {
   const cards: string[] = [];
   if (showOnboarding) cards.push("onboarding");
 
-  // Before the mood check: the call is a standing offer that expires with the
-  // account, the mood check is a thing to do today. Today's business goes last
-  // because it comes back tomorrow.
-  if (firstCallShape !== "none") cards.push("firstCall");
-
-  // Before the mood check, after the call, for the same reason the call is:
-  // this is a standing thing about their life, and the mood check is today's
+  // Before the mood check: this is a standing thing about their life, and the mood check is today's
   // business that comes back tomorrow.
   if (reach?.oldestWaiting && !waitingHidden && !planDue) cards.push("goal");
 
@@ -287,13 +246,6 @@ const Home = () => {
     }
   }, [setUser, user?.level]);
 
-  // Pull-to-refresh remounts the card (via its key) and it re-asks the server,
-  // so drop the last answer and fall back to the synchronous guess until the
-  // new one lands.
-  useEffect(() => {
-    setServerFirstCallShape(null);
-  }, [refreshKey]);
-
   const currentHour = new Date().getHours();
   const greeting =
     currentHour < 12
@@ -328,14 +280,6 @@ const Home = () => {
   const firstName = user?.name ? user.name.split(" ")[0] : "";
 
   const renderCard = (cardType: string) => {
-    if (cardType === "firstCall") {
-      return (
-        <FirstCallCard
-          key={`first-call-${refreshKey}`}
-          onShapeChange={setServerFirstCallShape}
-        />
-      );
-    }
     if (cardType === "onboarding") {
       return (
         <OnboardingReminderCard
@@ -395,7 +339,7 @@ const Home = () => {
           />
         }
       >
-        <IdentityBlock />
+        <IdentityBlock refreshKey={refreshKey} />
 
         {planDue && reach?.oldestWaiting ? (
           <WaitingGoalCard

@@ -8,6 +8,10 @@ export type PhoneCallEDPStackParamList = {
     packContext?: PackContext;
     practiceActivity?: any;
     from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
+    /** The situation to start on. */
+    scenarioId?: string;
+    /** Any new number opens the list of situations. */
+    pickScenario?: number;
   };
 };
 export type PhoneCallEDPStackNavigationProp<

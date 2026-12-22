@@ -68,6 +68,8 @@ export interface SheetProps {
    *  tall sheet leaves little room (it must never be cut off at the top). */
   above?: React.ReactNode | ((spaceAbove: number) => React.ReactNode);
   aboveOverlap?: number;
+  /** Art painted on the sheet's own surface, behind the content, edge to edge. Clipped to the rounded top. */
+  art?: React.ReactNode;
   /**
    * Defer presenting until no other native modal is open, to avoid the iOS
    * two-native-Modal touch freeze. Use for root-mounted sheets that fire on
@@ -91,6 +93,7 @@ export const Sheet: React.FC<SheetProps> = ({
   visible,
   onClose,
   children,
+  art,
   title,
   right,
   color,
@@ -458,6 +461,17 @@ export const Sheet: React.FC<SheetProps> = ({
                 contentStyle,
               ]}
             >
+              {art ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { overflow: "hidden", borderTopLeftRadius: radius.pill, borderTopRightRadius: radius.pill },
+                  ]}
+                >
+                  {art}
+                </View>
+              ) : null}
               {innerContent}
             </View>
           )}

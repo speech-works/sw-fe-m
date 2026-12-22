@@ -3,8 +3,6 @@
  * "Connect headphones to take this call". Only when it is certain; any doubt
  * keeps today's flow, where the 402 NO_CREDITS stays the source of truth.
  */
-import * as fs from "fs";
-import * as path from "path";
 import {
   CALL_PRECHECK_TIMEOUT_MS,
   precheckCallAllowance,
@@ -152,16 +150,5 @@ describe("the tap: pre-check, then the headphones gate", () => {
         throw new Error("boom");
       }),
     ).toEqual(["headphones_gate"]);
-  });
-});
-
-describe("FirstCall is unchanged", () => {
-  it("passes no pre-check to the call widget", () => {
-    const src = fs.readFileSync(
-      path.join(__dirname, "../../../screens/FirstCall/index.tsx"),
-      "utf8",
-    );
-    expect(src).toContain("<CallingWidget");
-    expect(src).not.toContain("onBeforeCallGate");
   });
 });

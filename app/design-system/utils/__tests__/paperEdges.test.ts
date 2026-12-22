@@ -28,8 +28,6 @@ const ALLOWED: Record<string, string> = {
   // On a coloured ground, where the fill already has a boundary.
   "app/screens/Academy/DailyPractice/components/DonePractice/LevelUpTakeover.tsx":
     "full-screen celebration takeover paints its own dark ground under the disc",
-  "app/components/stage/CallerStage.tsx": "call stage is dark by design (ForceDark)",
-  "app/screens/FirstCall/RingingScreen.tsx": "incoming-call screen is dark by design",
 
   // Decorative, not an object with a shape to bound.
   //

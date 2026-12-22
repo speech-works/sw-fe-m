@@ -10,7 +10,7 @@ import { ASYNC_KEYS_NAME } from "../../constants/asyncStorageKeys";
  * `user_preferences.discoverable` — the server's answer and only the server's.
  * All this records is that the offer has been made once, which changes how
  * LOUDLY we ask and never whether they appear. Same doctrine as
- * `stores/onboardingNudge` and `stores/firstCall`, deliberately.
+ * `stores/onboardingNudge`, deliberately.
  *
  * WHY THE ASK LIVES HERE AND NOT IN ONBOARDING OR ON A TAB SWITCH.
  *

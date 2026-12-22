@@ -1,5 +1,4 @@
 import { ROUTE_NAMES } from "../../../../../constants/routes";
-import { fetchFirstCallOffer } from "../../../../../api/firstCall";
 
 /**
  * ============================================================================
@@ -137,16 +136,15 @@ export const PRIORITY_CARD_INTENTS: Record<
   PAYWALL: (nav) => nav.navigate("PremiumModal"),
   AVATAR_STUDIO: (nav) => nav.navigate("AvatarStudio"),
 
-  /**
-   * The one asynchronous intent. `FirstCall` needs a whole `offer` object that
-   * only the server can produce, so this fetches before navigating rather than
-   * letting the card carry an offer that may be stale by the time it is tapped.
-   * A missing offer is a silent no-op: better nothing than a broken call screen.
-   */
-  FIRST_CALL: async (nav) => {
-    const offer = await fetchFirstCallOffer();
-    if (offer?.available) nav.navigate("FirstCall", { offer });
-  },
+  /** The call screen, with this week's situation chosen. */
+  WEEKLY_CALL: (nav, params) =>
+    inExploreTab(nav, "DailyPracticeStack", {
+      screen: "ExposureStack",
+      params: {
+        screen: "PhoneCallStack",
+        params: { screen: "PhoneCallScreen", params: params ?? {} },
+      },
+    }),
 };
 
 /**

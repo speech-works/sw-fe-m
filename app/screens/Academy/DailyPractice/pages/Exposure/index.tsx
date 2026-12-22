@@ -6,7 +6,7 @@ import {
   haloAccentFor,
 } from "../../../../../assets/practice-icons/PracticeIcon";
 import PressableScale from "../../../../../components/PressableScale";
-import { useCallAllowance } from "../../../../../hooks/useCallAllowance";
+import { useCallBadge } from "../../../../../hooks/useCallBadge";
 import PracticeCategoryProgressCard from "../../components/PracticeCategoryProgressCard";
 import {
   EDPStackNavigationProp,
@@ -24,7 +24,6 @@ import {
   accentEdge,
   spacing,
   radius,
-  FlipDigit,
 } from "../../../../../design-system";
 
 /** Vivid accent role per sub-category — keeps each card distinct while the whole
@@ -37,7 +36,7 @@ const Exposure = () => {
   const { colors } = useTheme();
   const { user } = useUserStore();
   const { categories, fetchSummary } = usePracticeCategorySummaryStore();
-  const allowance = useCallAllowance();
+  const callBadge = useCallBadge();
 
   useFocusEffect(
     React.useCallback(() => {
@@ -90,7 +89,7 @@ const Exposure = () => {
       // Was "Speak freely, without hesitation" — a promise about FLUENCY, from
       // the one product that refuses to measure it. Someone who blocks halfway
       // through the call had been told by this card that the activity failed.
-      subtitle: "One free call a week",
+      subtitle: "5 practice days open a free call",
       onPress: () => navigation.navigate("PhoneCallStack"),
       iconName: "exposure-ai-phone-calls",
       accent: "purple", // pink → next-closest distinct role
@@ -133,34 +132,9 @@ const Exposure = () => {
                     <Text variant="h3" color={on}>
                       {item.title}
                     </Text>
-                    {item.spendsCall && allowance?.countdown ? (
-                      /* The countdown gets its digit on a flip tile. One row
-                         rather than one Text, because a View cannot live
-                         inside a <Text> reliably on Android. The whole
-                         sentence is still read as one thing by a screen
-                         reader — see accessibilityLabel. */
-                      <View
-                        style={[styles.subtitle, styles.subtitleRow]}
-                        accessible
-                        accessibilityLabel={allowance.subtitle ?? undefined}
-                      >
-                        <Text variant="body" color={on}>
-                          {allowance.countdown.before}
-                        </Text>
-                        <FlipDigit value={allowance.countdown.days} />
-                        <Text variant="body" color={on}>
-                          {allowance.countdown.after}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text variant="body" color={on} style={styles.subtitle}>
-                        {/* While the free call is spent the subtitle carries
-                            the wait, because a whole sentence here cannot be
-                            misread the way a three-word corner pill could. */}
-                        {(item.spendsCall && allowance?.subtitle) ||
-                          item.subtitle}
-                      </Text>
-                    )}
+                    <Text variant="body" color={on} style={styles.subtitle}>
+                      {item.subtitle}
+                    </Text>
                   </View>
                   <View style={styles.iconContainer} pointerEvents="none">
                     <View style={styles.iconWrapper}>
@@ -218,7 +192,7 @@ const Exposure = () => {
                   "spent" version of it vanished against the dark canvas it
                   overhangs, and a badge that is invisible half the time is
                   worse than one that simply is not there. */}
-              {item.spendsCall && allowance?.badge ? (
+              {item.spendsCall && callBadge ? (
                 <View
                   style={[
                     styles.cornerBadge,
@@ -226,7 +200,7 @@ const Exposure = () => {
                   ]}
                 >
                   <Text variant="label" color={colors.accentOn.success}>
-                    {allowance.badge}
+                    {callBadge}
                   </Text>
                 </View>
               ) : null}
@@ -279,11 +253,6 @@ const styles = StyleSheet.create({
   // The flip tile is a View, so the sentence around it becomes a row. Centred
   // rather than baseline-aligned: the tile is mid-rotation half the time, and
   // a baseline on a transformed box drifts.
-  subtitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-  },
   iconContainer: {
     position: "absolute",
     right: -20,
