@@ -372,10 +372,10 @@ const Settings = () => {
           style={styles.footer}
         >
           <TouchableOpacity style={styles.signOutButton} onPress={handleLogout}>
+            <Icon name="log-out" size={size.iconInline} color={colors.feedback.dangerText} />
             <Text variant="bodySm" color={colors.feedback.dangerText}>
               Log Out
             </Text>
-            <Icon name="log-out" size={size.iconInline} color={colors.feedback.dangerText} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.deleteAccountButton}

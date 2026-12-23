@@ -155,7 +155,7 @@ const Feedback = () => {
             label="Send Feedback"
             onPress={handleFeedbackSubmit}
             disabled={!isFormValid}
-            rightIcon="send"
+            leftIcon="send"
           />
       </Page>
 
