@@ -756,6 +756,8 @@ const CallingWidget: React.FC<Props> = ({
   const agentAudioStartedRef = useRef(false);
   /** This call ends because the voice never played. The server then may give it back. */
   const noSoundRef = useRef(false);
+  /** The voice played at least once in this call. An interruption does not undo it. */
+  const heardVoiceRef = useRef(false);
   const currentPlaybackJobIdRef = useRef<string | null>(null);
   const currentPlaybackResponseIdRef = useRef<string | null>(null);
   const currentPlaybackDurationMsRef = useRef<number | null>(null);
@@ -1177,7 +1179,7 @@ const CallingWidget: React.FC<Props> = ({
 
       console.error("[Audio] Timed out waiting for agent playback to start.");
       setStatus("Audio failed to start");
-      noSoundRef.current = !agentAudioStartedRef.current;
+      noSoundRef.current = !heardVoiceRef.current;
       endCall();
     }, AUDIO_START_TIMEOUT_MS);
   };
@@ -1386,6 +1388,8 @@ const CallingWidget: React.FC<Props> = ({
     endFillerWait();
     currentPlaybackStartedAtMsRef.current = Date.now();
     agentAudioStartedRef.current = true;
+    heardVoiceRef.current = true;
+    noSoundRef.current = false;
     clearAudioStartTimeout();
     const thinkingVisible = thinkingVisibleAtRef.current !== null;
     const thinkingVisibleMs = thinkingVisible
@@ -2106,6 +2110,7 @@ const CallingWidget: React.FC<Props> = ({
     callReadyRef.current = false;
     agentAudioStartedRef.current = false;
     noSoundRef.current = false;
+    heardVoiceRef.current = false;
     setIsAgentAudioPlaying(false);
     setMaxCallDurationMs(null);
     clearCallSafetyTimeouts();
@@ -2903,6 +2908,8 @@ const CallingWidget: React.FC<Props> = ({
               await newSound.unloadAsync();
             } catch {}
             if (mySeq === playSeq.current) {
+              // Hanging up on a voice that never loaded is a call with no sound.
+              if (!isStopping.current) noSoundRef.current = !heardVoiceRef.current;
               syncUserListeningState("Error playing audio");
             }
             soundRef.current = null;

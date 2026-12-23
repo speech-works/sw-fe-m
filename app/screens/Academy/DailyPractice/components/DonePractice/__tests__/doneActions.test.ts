@@ -1,4 +1,4 @@
-import { doneActions, type DoneState } from "../doneActions";
+import { doneActions, openedByThis, type DoneState } from "../doneActions";
 
 const base: DoneState = {
   isAborted: false, inProgram: false, fromMoodCheck: false, hasOnDone: false,
@@ -40,4 +40,14 @@ describe("the buttons on the practice ending", () => {
         if (main === "call") expect(extras).toContain("home");
       }
   });
+});
+
+describe("which ending offers the call", () => {
+  it.each([
+    ["the practice that opened it", "a", "a", true],
+    ["another practice", "a", "b", false],
+    ["a practice that was never saved", "a", undefined, false],
+    ["no call opened", null, "a", false],
+    ["no call opened, never saved", null, undefined, false],
+  ])("%s", (_name, openedBy, finished, want) => expect(openedByThis(openedBy, finished)).toBe(want));
 });

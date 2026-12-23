@@ -25,7 +25,7 @@ import { PracticeActivityContentType } from "../../../../../api/practiceActiviti
 import { activityKindFromContentType } from "../../../../../util/functions/post";
 import { useCompletionCelebration } from "./useCompletionCelebration";
 import { donePracticeHeadline } from "./doneTitle";
-import { doneActions } from "./doneActions";
+import { doneActions, openedByThis } from "./doneActions";
 import { DoneStage, type DoneStageHandle } from "./DoneStage";
 import { useReminderStore } from "../../../../../stores/reminders";
 import { isSpentOneTime } from "../../../../../stores/reminders/normalizeDate";
@@ -42,6 +42,8 @@ interface DonePracticeProps {
   from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
   /** The completed activity — enables sharing it as a card-post (when paired). */
   activityId?: string;
+  /** The finished practice, where it cannot be shared (`activityId` also offers sharing). */
+  completedId?: string;
   contentType?: PracticeActivityContentType;
   accentColor?: string;
   onAccentColor?: string;
@@ -61,6 +63,7 @@ const DonePractice = ({
   isAborted = false,
   from,
   activityId,
+  completedId,
   contentType,
   accentColor,
   onAccentColor,
@@ -170,9 +173,8 @@ const DonePractice = ({
   const hasReminder = useReminderStore((s) =>
     s.reminders.some((r) => r.active && !isSpentOneTime(r, Date.now())),
   );
-  // Mirror Work passes no id. Its own completion is then the latest one.
   const openedCall = useCelebrationStore(
-    (s) => s.callOpenedBy !== null && (!activityId || s.callOpenedBy === activityId),
+    (s) => openedByThis(s.callOpenedBy, activityId ?? completedId),
   );
   // The situation Home suggests. Without it the call screen picks one itself.
   const callSituation = useRef<string | undefined>(undefined);

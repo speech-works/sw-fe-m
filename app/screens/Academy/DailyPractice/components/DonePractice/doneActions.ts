@@ -30,6 +30,10 @@ export interface DoneState {
   openedCall: boolean;
 }
 
+/** Only the practice that opened the call offers it. One that was never saved has no id, and opened nothing. */
+export const openedByThis = (openedBy: string | null, finished: string | null | undefined): boolean =>
+  !!finished && openedBy === finished;
+
 export function doneActions(s: DoneState): { main: DoneAction; extras: DoneAction[] } {
   if (s.inProgram && !s.fromMoodCheck) return { main: "day", extras: [] };
   if (s.openedCall && !s.isAborted) return { main: "call", extras: ["home"] };

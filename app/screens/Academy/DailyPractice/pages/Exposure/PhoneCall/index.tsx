@@ -596,7 +596,10 @@ const PhoneCall = () => {
     return navigation.addListener("beforeRemove", (e) => {
       const type = e.data.action.type;
       if (e.defaultPrevented || (type !== "GO_BACK" && type !== "POP")) return;
-      setTimeout(() => navigate("Root", { screen: "HOME" }), 0);
+      // Asked again after every listener has run: the leave box may still stop it.
+      setTimeout(() => {
+        if (!e.defaultPrevented) navigate("Root", { screen: "HOME" });
+      }, 0);
     });
   }, [navigation, from]);
 
