@@ -69,6 +69,8 @@ import { runBeforeCallGate } from "../util/functions/callAllowance";
 import { evaluateCallGate, useCallGate } from "../util/functions/useCallGate";
 import { CALL_GATE_COPY } from "../util/functions/callGate";
 import { callCounts, safetyEndText } from "../util/functions/callEnding";
+import { helplineAfterHangUp } from "../util/functions/lastWords";
+import { HelplineSheet } from "./HelplineSheet";
 import { useCallModeStore } from "../stores/callMode";
 import { useRegisterNativeModal } from "../stores/nativeModal";
 import { useOnScreen } from "../design-system/useOnScreen";
@@ -587,12 +589,17 @@ const CallingWidget: React.FC<Props> = ({
   const [crisisResource, setCrisisResource] = useState<CrisisResource | null>(null);
   const crisisResourceRef = useRef<CrisisResource | null>(null);
   /**
-   * Which helpline card is open: during the call, or the one at the end. ONE
-   * Modal shows both, so the call can end under an open card without a second
-   * native Modal. `crisisResource` stays set until the next call: it also says
-   * this call had a safety talk.
+   * What shows the helpline: the sheet during the call, or the card at the end.
+   * If the call ends under an open sheet, the card waits until the sheet has
+   * gone (`helplineSheetUp`): two native Modals at once freeze touch on iOS.
+   * `crisisResource` stays set until the next call: it also says this call had
+   * a safety talk.
    */
   const [safetyCard, setSafetyCard] = useState<"call" | "end" | null>(null);
+  const [helplineSheetUp, setHelplineSheetUp] = useState(false);
+  const endCardVisible = safetyCard === "end" && !helplineSheetUp;
+  const safetyCardRef = useRef(safetyCard);
+  safetyCardRef.current = safetyCard;
   const afterSafetyCardRef = useRef<(() => void) | null>(null);
   const [maxCallDurationMs, setMaxCallDurationMs] = useState<number | null>(null);
   const [, setIsAgentAudioPlaying] = useState(false);
@@ -629,7 +636,7 @@ const CallingWidget: React.FC<Props> = ({
   useRegisterNativeModal(showHeadsetPrompt);
   useRegisterNativeModal(idleWarningVisible);
   useRegisterNativeModal(callEndReason !== null && !isCalling && crisisResource === null);
-  useRegisterNativeModal(safetyCard !== null);
+  useRegisterNativeModal(endCardVisible); // the sheet registers itself
   const [missedSpeechCueVisible, setMissedSpeechCueVisible] = useState(false);
   const [missedSpeechCueCount, setMissedSpeechCueCount] = useState(0);
   // --- ⬆️ END NEW UI STATE ⬆️ ---
@@ -2430,23 +2437,30 @@ const CallingWidget: React.FC<Props> = ({
       syncCallPlaybackState("ending", "Ending call...");
     }
     resetPlaybackLifecycleRefs();
-    const safetyTalk = crisisResourceRef.current !== null;
-    const shouldComplete = callCounts({
-      reason: endReason,
-      agentSpoke: agentAudioStartedRef.current,
-      safetyTalk,
-    });
-    // The open card turns into this one, or it opens again.
-    if (safetyTalk) setSafetyCard("end");
-    void Promise.resolve(
-      onCallEnd?.({
-        reason: endReason,
-        shouldComplete,
-        safetyTalk,
-      }),
-    ).catch((error) => {
-      console.warn("Error handling call end:", error);
-    });
+    const agentSpoke = agentAudioStartedRef.current;
+    const reportEnd = () => {
+      const safetyTalk = crisisResourceRef.current !== null;
+      // The card at the end shows the helpline, also when the sheet was closed.
+      if (safetyTalk) setSafetyCard("end");
+      void Promise.resolve(
+        onCallEnd?.({
+          reason: endReason,
+          shouldComplete: callCounts({ reason: endReason, agentSpoke, safetyTalk }),
+          safetyTalk,
+        }),
+      ).catch((error) => {
+        console.warn("Error handling call end:", error);
+      });
+    };
+    // A hang up can come right after words the server is still checking.
+    const listenOn =
+      userEndedRef.current &&
+      endReason === null &&
+      crisisResourceRef.current === null &&
+      componentMountedRef.current &&
+      ws.current?.readyState === WebSocket.OPEN;
+    let lastWords: Promise<void> | null = null;
+    if (!listenOn) reportEnd();
     setWaiting(null);
     setIdleWarningVisible(false);
     setIdleCountdown(null);
@@ -2471,9 +2485,24 @@ const CallingWidget: React.FC<Props> = ({
         try {
           ws.current.send(JSON.stringify({ type: "end_call" }));
         } catch {}
-        try {
-          ws.current.close();
-        } catch {}
+        const line = ws.current;
+        const close = () => {
+          try {
+            line.close();
+          } catch {}
+        };
+        if (listenOn) {
+          lastWords = helplineAfterHangUp(line).then((resource) => {
+            close();
+            if (resource) {
+              crisisResourceRef.current = resource;
+              setCrisisResource(resource);
+            }
+            reportEnd();
+          });
+        } else {
+          close();
+        }
       }
     } catch (e) {
       console.warn("Error closing ws:", e);
@@ -2485,6 +2514,7 @@ const CallingWidget: React.FC<Props> = ({
     } catch {}
 
     await cleanupAudio();
+    await lastWords; // no new call before this one has been reported
 
     // --- SWAPPED ORDER ---
     callDebugLog("[State] Setting state to IDLE");
@@ -2925,6 +2955,7 @@ const CallingWidget: React.FC<Props> = ({
           idleCountdownRef.current = null;
           crisisResourceRef.current = data.resource;
           setCrisisResource(data.resource);
+          setHelplineSheetUp(true);
           setSafetyCard("call");
         }
         break;
@@ -3200,10 +3231,6 @@ const CallingWidget: React.FC<Props> = ({
   const lastEndReasonRef = useRef(callEndReason);
   if (callEndReason !== null) lastEndReasonRef.current = callEndReason;
   const shownEndReason = callEndReason ?? lastEndReasonRef.current;
-  // Kept through the fade, for the same reason.
-  const lastSafetyCardRef = useRef(safetyCard);
-  if (safetyCard !== null) lastSafetyCardRef.current = safetyCard;
-  const safetyEnded = lastSafetyCardRef.current === "end";
 
   /** Runs the queued step once, whichever signal arrives first. */
   const flushAfterModal = (
@@ -3233,16 +3260,21 @@ const CallingWidget: React.FC<Props> = ({
     }
   }, [showHeadsetPrompt]);
   useEffect(() => {
-    if (Platform.OS !== "ios" && safetyCard === null) {
+    if (Platform.OS !== "ios" && !endCardVisible) {
       flushAfterModal(afterSafetyCardRef);
     }
-  }, [safetyCard]);
-  const closeSafetyCard = () => {
-    if (safetyCard === "end") {
-      queueAfterModal(afterSafetyCardRef, () => onSafetyTalkClosed?.());
-    }
+  }, [endCardVisible]);
+  const closeEndCard = () => {
+    queueAfterModal(afterSafetyCardRef, () => onSafetyTalkClosed?.());
     setSafetyCard(null);
   };
+  // A floor, in case the sheet never says that it has gone: the end card with
+  // the number must always come.
+  useEffect(() => {
+    if (safetyCard !== "end" || !helplineSheetUp) return;
+    const floor = setTimeout(() => setHelplineSheetUp(false), 900);
+    return () => clearTimeout(floor);
+  }, [safetyCard, helplineSheetUp]);
   useEffect(() => {
     if (Platform.OS !== "ios" && !callEndModalVisible) {
       flushAfterModal(afterEndModalRef);
@@ -3288,6 +3320,14 @@ const CallingWidget: React.FC<Props> = ({
         line={line}
         onBack={onBack}
         topRight={topRight}
+        onSupport={
+          crisisResource
+            ? () => {
+                setHelplineSheetUp(true);
+                setSafetyCard("call");
+              }
+            : undefined
+        }
         headsetReady={headsetConnected}
         onHeadset={() => void checkHeadset()}
         takeYourTime={takeYourTime}
@@ -3519,13 +3559,27 @@ const CallingWidget: React.FC<Props> = ({
         </View>
       </Modal>
 
-      {/* --- CRISIS SUPPORT RESOURCE --- */}
+      {/* --- HELPLINE, DURING THE CALL --- */}
+      <HelplineSheet
+        resource={crisisResource}
+        visible={safetyCard === "call"}
+        onClose={() => setSafetyCard((now) => (now === "call" ? null : now))}
+        onDismissed={() => {
+          // One moment later, so the end card is not put up in the same step
+          // that takes the sheet's Modal away.
+          setTimeout(() => {
+            if (safetyCardRef.current !== "call") setHelplineSheetUp(false);
+          }, 60);
+        }}
+      />
+
+      {/* --- HELPLINE, WHEN THE CALL HAS ENDED --- */}
       <Modal
-        visible={safetyCard !== null}
+        visible={endCardVisible}
         transparent={true}
         animationType="fade"
         statusBarTranslucent={true}
-        onRequestClose={closeSafetyCard}
+        onRequestClose={closeEndCard}
         onDismiss={() => flushAfterModal(afterSafetyCardRef)}
       >
         <View style={styles.promptOverlay}>
@@ -3537,11 +3591,10 @@ const CallingWidget: React.FC<Props> = ({
               style={{ marginBottom: spacing.lg }}
             />
             <Text style={styles.promptTitle}>
-              {safetyEnded ? "You matter" : crisisResource?.helplineName || "Support is available"}
+              You matter
             </Text>
             <Text style={styles.promptText}>
-              {safetyEnded && crisisResource ? safetyEndText(crisisResource) : crisisResource?.description ||
-                "If you're going through something difficult, you don't have to face it alone."}
+              {crisisResource ? safetyEndText(crisisResource) : ""}
             </Text>
             <View style={styles.promptButtonRow}>
               {crisisResource?.phone ? (
@@ -3589,7 +3642,7 @@ const CallingWidget: React.FC<Props> = ({
               <TouchableOpacity
                 style={styles.promptButtonSecondary}
                 accessibilityRole="button"
-                onPress={closeSafetyCard}
+                onPress={closeEndCard}
               >
                 <Text style={styles.promptButtonTextPlain}>Close</Text>
               </TouchableOpacity>

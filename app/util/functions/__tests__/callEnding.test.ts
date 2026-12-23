@@ -1,5 +1,5 @@
 import { NEUTRAL_CRISIS_RESOURCE, type CrisisResource } from "../../../api/crisis";
-import { callCounts, safetyEndText } from "../callEnding";
+import { callCounts, helplineLine, safetyEndText } from "../callEnding";
 
 jest.mock("../../../api/axiosClient", () => ({ __esModule: true, default: {} }));
 
@@ -35,5 +35,25 @@ describe("a call that ended", () => {
       "Someone at 1737 can talk now.",
     ]);
     expect(safetyEndText(NEUTRAL_CRISIS_RESOURCE)).toBe("The call has ended. You can find someone to talk to near you.");
+  });
+
+  // The descriptions are the server's (CrisisResources.ts).
+  it("says who answers and how to reach them, without the emergency part", () => {
+    const say = (helplineName: string, description: string) =>
+      helplineLine({ countryCode: "X", helplineName, phone: "1", description, emergencyNumber: "2" });
+    expect(say("988 Lifeline", "Call or text 988, free, 24/7.")).toBe("988 Lifeline. Call or text 988, free, 24/7.");
+    expect(say("Samaritans", "Call 116 123, free from any phone, 24/7. If a life is at risk, call 999 or 112.")).toBe(
+      "Samaritans. Call 116 123, free from any phone, 24/7.",
+    );
+    expect(say("1737, Need to talk?", "Call or text 1737, free, 24/7. If someone is in immediate danger, call 111.")).toBe(
+      "1737. Call or text 1737, free, 24/7.",
+    );
+    expect(
+      say("Tele-MANAS", "Govt. of India 24/7 tele-mental-health helpline, free, multilingual. Also reachable at 1-800-891-4416."),
+    ).toBe("Tele-MANAS. Govt. of India 24/7 tele-mental-health helpline, free, multilingual.");
+  });
+
+  it("keeps every word when there is no number to call", () => {
+    expect(helplineLine(NEUTRAL_CRISIS_RESOURCE)).toBe(NEUTRAL_CRISIS_RESOURCE.description);
   });
 });
