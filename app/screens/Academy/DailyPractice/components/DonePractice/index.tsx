@@ -30,6 +30,9 @@ import { DoneStage, type DoneStageHandle } from "./DoneStage";
 import { useReminderStore } from "../../../../../stores/reminders";
 import { isSpentOneTime } from "../../../../../stores/reminders/normalizeDate";
 import { LevelUpTakeover } from "./LevelUpTakeover";
+import { useCelebrationStore } from "../../../../../stores/celebration";
+import { getWeeklyCall } from "../../../../../api/weeklyCall";
+import { runIntent } from "../../../../Home/components/IdentityBlock/PriorityCard/intents";
 import MembershipDock from "../../../../../components/MembershipDock";
 
 interface DonePracticeProps {
@@ -167,6 +170,20 @@ const DonePractice = ({
   const hasReminder = useReminderStore((s) =>
     s.reminders.some((r) => r.active && !isSpentOneTime(r, Date.now())),
   );
+  // Mirror Work passes no id. Its own completion is then the latest one.
+  const openedCall = useCelebrationStore(
+    (s) => s.callOpenedBy !== null && (!activityId || s.callOpenedBy === activityId),
+  );
+  // The situation Home suggests. Without it the call screen picks one itself.
+  const callSituation = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!openedCall) return;
+    getWeeklyCall()
+      .then((call) => {
+        callSituation.current = call.situation?.practiceId;
+      })
+      .catch(() => undefined);
+  }, [openedCall]);
   const { main, extras } = doneActions({
     isAborted,
     inProgram,
@@ -176,6 +193,7 @@ const DonePractice = ({
     canShare: !!activityId,
     hasShared,
     hasReminder,
+    openedCall,
   });
 
   const goExplore = () =>
@@ -185,12 +203,19 @@ const DonePractice = ({
         params: { screen: "Explore", params: { scrollToJumpIn: true } },
       }),
     );
+  const goHome = () => leaveScreen(() => navigation.navigate("Root", { screen: ROUTE_NAMES.HOME }));
   const mainButton: Record<string, { label: string; icon?: IconName; go: () => void }> = {
+    call: {
+      label: "Take your free call",
+      icon: icons.call,
+      go: () =>
+        leaveScreen(() => void runIntent("WEEKLY_CALL", navigation, { ...(callSituation.current ? { scenarioId: callSituation.current } : {}), from: "HOME" })),
+    },
     explore: { label: "Explore more", icon: icons.explore, go: goExplore },
     home: {
       label: "Back to home",
       icon: icons.home,
-      go: () => leaveScreen(() => navigation.navigate("Root", { screen: ROUTE_NAMES.HOME })),
+      go: goHome,
     },
     done: { label: "Done", icon: icons.success, go: () => leaveScreen(() => onDone?.()) },
     // A caller that forgot onDone still lands on the day.
@@ -204,7 +229,9 @@ const DonePractice = ({
   return (
     <FxFront>
       <ScreenView style={styles.screen}>
-        {accentColor ? (
+        {/* Only while on screen: it stays mounted under the call and behind Home,
+            and its dark clock would be unreadable there. */}
+        {accentColor && isFocused ? (
           <StatusBar barStyle="dark-content" backgroundColor={pageColor} />
         ) : (
           <SchemeStatusBar />
@@ -245,6 +272,8 @@ const DonePractice = ({
               if (action === "wait") return <View key="buddy" style={styles.wait} />;
               if (action === "explore")
                 return <Button key={action} variant="secondary" label="Explore more" leftIcon={icons.explore} onPress={goExplore} />;
+              if (action === "home")
+                return <Button key={action} variant="secondary" label="Back to home" leftIcon={icons.home} onPress={goHome} />;
               if (action === "invite")
                 return (
                   <Button

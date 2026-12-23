@@ -34,7 +34,7 @@ export const readingTips = {
     "Each line break is a place you can stop, if you want to.",
   ],
   quote: [
-    "Read with intention.Understand the meaning before you speak. Let it guide your tone and delivery",
+    "Read with intention. Understand the meaning before you speak. Let it guide your tone and delivery.",
     "Try saying the quote as if you were telling it to a friend.",
     "Practice emphasis. Try reading the same quote multiple times, stressing different words to explore meaning and rhythm.",
     "Record & reflect. Listening back to your quote readings can help track progress and reinforce positive speech patterns.",

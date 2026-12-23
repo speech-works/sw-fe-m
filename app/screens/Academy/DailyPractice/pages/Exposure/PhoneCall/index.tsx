@@ -57,6 +57,7 @@ import {
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
+import { navigate } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
@@ -407,6 +408,9 @@ const PhoneCall = () => {
     } finally {
       useUserStore.getState().fetchUser();
       setTrackedActivityId(null);
+      // A call with no sound is given back a moment after it ends.
+      setWalletRefreshKey((k) => k + 1);
+      setTimeout(() => setWalletRefreshKey((k) => k + 1), 2000);
     }
   };
 
@@ -576,11 +580,25 @@ const PhoneCall = () => {
     onSave: () => {
       void finishActivity();
     },
+    // A call has its own rule: it counts once the other person was heard.
+    saves: "always",
     accentColor,
     family: "Exposure",
     from,
     packContext,
   });
+
+  // Home opens this screen inside the Explore tab, so going back would end in
+  // Explore. Every way back (header, "Go Back", Android) takes them home.
+  // After the hook above, which may keep them here.
+  useEffect(() => {
+    if (from !== "HOME") return;
+    return navigation.addListener("beforeRemove", (e) => {
+      const type = e.data.action.type;
+      if (e.defaultPrevented || (type !== "GO_BACK" && type !== "POP")) return;
+      setTimeout(() => navigate("Root", { screen: "HOME" }), 0);
+    });
+  }, [navigation, from]);
 
   if (isDone) {
     if (reportActivityId && !reportDismissed) {

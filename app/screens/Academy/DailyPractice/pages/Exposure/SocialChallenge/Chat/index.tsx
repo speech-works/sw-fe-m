@@ -160,6 +160,7 @@ const Chat = () => {
     activityId: practiceActivityId,
     isCompleted: isDone,
     onSave: onDonePress,
+    work: { name: "reply", done: messages.some((m) => m.type === "outgoing") },
     accentColor,
     family: "Exposure",
     from,

@@ -141,6 +141,7 @@ const WordPractice = () => {
     activityId: currentActivityId,
     isCompleted: practiceComplete,
     onSave: actions.onDonePress,
+    work: { name: "recording", done: !!voiceRecordingUri },
     family: "Reading",
     from,
     packContext,

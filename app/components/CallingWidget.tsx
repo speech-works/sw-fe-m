@@ -754,6 +754,8 @@ const CallingWidget: React.FC<Props> = ({
   const postPlaybackReadyTimeoutRef =
     useRef<ReturnType<typeof setTimeout> | null>(null);
   const agentAudioStartedRef = useRef(false);
+  /** This call ends because the voice never played. The server then may give it back. */
+  const noSoundRef = useRef(false);
   const currentPlaybackJobIdRef = useRef<string | null>(null);
   const currentPlaybackResponseIdRef = useRef<string | null>(null);
   const currentPlaybackDurationMsRef = useRef<number | null>(null);
@@ -1175,6 +1177,7 @@ const CallingWidget: React.FC<Props> = ({
 
       console.error("[Audio] Timed out waiting for agent playback to start.");
       setStatus("Audio failed to start");
+      noSoundRef.current = !agentAudioStartedRef.current;
       endCall();
     }, AUDIO_START_TIMEOUT_MS);
   };
@@ -2102,6 +2105,7 @@ const CallingWidget: React.FC<Props> = ({
     callEndReasonRef.current = null;
     callReadyRef.current = false;
     agentAudioStartedRef.current = false;
+    noSoundRef.current = false;
     setIsAgentAudioPlaying(false);
     setMaxCallDurationMs(null);
     clearCallSafetyTimeouts();
@@ -2489,7 +2493,9 @@ const CallingWidget: React.FC<Props> = ({
         ws.current.onclose = null;
         ws.current.onerror = null;
         try {
-          ws.current.send(JSON.stringify({ type: "end_call" }));
+          ws.current.send(
+            JSON.stringify({ type: "end_call", ...(noSoundRef.current ? { reason: "no_sound" } : {}) }),
+          );
         } catch {}
         const line = ws.current;
         const close = () => {

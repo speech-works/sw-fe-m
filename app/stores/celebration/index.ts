@@ -36,6 +36,9 @@ export interface CelebrationSnapshot {
 
 interface CelebrationState {
   snapshot: CelebrationSnapshot | null;
+  /** The latest completion opened the Weekly Call: its activity id. */
+  callOpenedBy: string | null;
+  setCallOpenedBy: (activityId: string) => void;
   /** Snapshot the current user's totals, bound to the completing activity.
    *  No-op (null) when no user is loaded. */
   capture: (activityId?: string | null) => void;
@@ -47,8 +50,12 @@ interface CelebrationState {
 
 export const useCelebrationStore = create<CelebrationState>((set, get) => ({
   snapshot: null,
+  callOpenedBy: null,
+  setCallOpenedBy: (activityId) => set({ callOpenedBy: activityId }),
 
   capture: (activityId?: string | null) => {
+    // A new completion: the last one's news is old.
+    set({ callOpenedBy: null });
     const user = useUserStore.getState().user;
     if (!user || user.totalXp === undefined) {
       set({ snapshot: null });

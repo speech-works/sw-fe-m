@@ -176,6 +176,7 @@ const Reframe = () => {
     activityId: currentActivityId,
     isCompleted: isDone,
     onSave: () => void finishActivity(),
+    work: { name: "reply", done: !!selectedReframe || writtenReframe.trim().length > 0 },
     accentColor,
     family: "Cognitive",
     from,

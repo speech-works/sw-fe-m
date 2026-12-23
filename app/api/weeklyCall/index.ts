@@ -8,6 +8,8 @@ export interface WeeklyCall {
   daysDone: number;
   /** 5, or 3 in the first week of a new account. */
   daysNeeded: number;
+  /** Practice days that opened the open call: 3 for a first week's call. Missing on an older server. */
+  openedWithDays?: number;
   practisedToday: boolean;
   /** This week's call was earned. With `open` false, it has been taken. */
   earnedThisWeek: boolean;

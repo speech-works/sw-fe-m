@@ -190,6 +190,7 @@ const CVExercise = () => {
     activityId: currentActivityId,
     isCompleted: isDone,
     onSave: onDonePress,
+    work: { name: "recording", done: !!voiceRecordingUri },
     accentColor,
     family: "Fun",
     from,

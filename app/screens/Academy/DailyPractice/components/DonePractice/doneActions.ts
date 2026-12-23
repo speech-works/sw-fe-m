@@ -8,8 +8,10 @@
  *   has a buddy            share this session, until it is shared
  *   no reminder set        set one
  * Inside a program there is only the way back to the day.
+ * When this practice opened the free call: the call, or home, where the open
+ * call waits. Nothing else asks for them then.
  */
-export type DoneAction = "explore" | "home" | "done" | "day" | "share" | "invite" | "reminder" | "wait";
+export type DoneAction = "call" | "explore" | "home" | "done" | "day" | "share" | "invite" | "reminder" | "wait";
 
 export interface DoneState {
   isAborted: boolean;
@@ -24,11 +26,14 @@ export interface DoneState {
   hasShared: boolean;
   /** A reminder that will still ring. */
   hasReminder: boolean;
+  /** This practice opened the Weekly Call. */
+  openedCall: boolean;
 }
 
 export function doneActions(s: DoneState): { main: DoneAction; extras: DoneAction[] } {
+  if (s.inProgram && !s.fromMoodCheck) return { main: "day", extras: [] };
+  if (s.openedCall && !s.isAborted) return { main: "call", extras: ["home"] };
   if (s.fromMoodCheck) return { main: "home", extras: ["explore"] };
-  if (s.inProgram) return { main: "day", extras: [] };
 
   const extras: DoneAction[] = [];
   if (!s.isAborted) {

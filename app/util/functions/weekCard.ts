@@ -16,7 +16,7 @@ export function dayLabel(date: string, plusDays = 0): string {
   });
 }
 
-/** Practice days a week needs. The server says 3 instead in a first week. */
+/** Practice days a week needs. The server says fewer in a first week, and only then. */
 const FULL_WEEK = 5;
 
 export type WeekCardKind = "days" | "open" | "taken" | "nextWeek";
@@ -30,8 +30,11 @@ export interface WeekCardView {
   caption: string;
   /** The sheet behind it. */
   title: string;
-  /** The days round the phone. A week that cannot earn shows the next one, empty. */
-  sheetDays: { done: number; needed: number };
+  /**
+   * The days round the phone. A week that cannot earn shows the next one, empty.
+   * Null in a first week, which never says that later weeks need more days.
+   */
+  sheetDays: { done: number; needed: number } | null;
   situation: string | null;
   body: string;
   action: "practise" | "take";
@@ -41,6 +44,7 @@ export function weekCardView(call: WeeklyCall): WeekCardView {
   const situation = call.situation?.name ?? null;
 
   if (call.open && call.openUntilDate) {
+    const days = call.openedWithDays ?? call.daysNeeded;
     const until = dayLabel(call.openUntilDate);
     return {
       kind: "open",
@@ -48,7 +52,7 @@ export function weekCardView(call: WeeklyCall): WeekCardView {
       hero: "Call open",
       caption: `Until ${until}`,
       title: "Your Weekly Call",
-      sheetDays: { done: call.daysNeeded, needed: call.daysNeeded },
+      sheetDays: { done: days, needed: days },
       situation,
       body: `Open until ${until}`,
       action: "take",
@@ -57,7 +61,7 @@ export function weekCardView(call: WeeklyCall): WeekCardView {
 
   const newWeek = dayLabel(call.weekEndsDate, 1);
   // The next week is never a first week.
-  const freshWeek = { done: 0, needed: FULL_WEEK };
+  const freshWeek = call.daysNeeded < FULL_WEEK ? null : { done: 0, needed: FULL_WEEK };
   if (call.earnedThisWeek) {
     return {
       kind: "taken",
