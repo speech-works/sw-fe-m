@@ -137,8 +137,9 @@ export function usePriorityCard(): PriorityCardHook {
       // a snooze hides it for the days the console chose.
       if (reason === "skipped" || reason === "snoozed") {
         if (isFront) {
-          setCard(null);
-          setQueued(EMPTY);
+          // The next page of the folder takes the slot.
+          setCard(queued[0] ?? null);
+          setQueued(queued.length > 1 ? queued.slice(1) : EMPTY);
         } else {
           setQueued((prev) => prev.filter((q) => q.key !== target.key));
         }
@@ -147,7 +148,7 @@ export function usePriorityCard(): PriorityCardHook {
       // Fire and forget. Never block navigation on this.
       void ackPriorityCard(target.key, reason, actionId);
     },
-    [card],
+    [card, queued],
   );
 
   return { card, queued, acknowledge };

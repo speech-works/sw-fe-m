@@ -62,6 +62,9 @@ import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
 
+const goHome = () => navigate("Root", { screen: "HOME" });
+const goHomeSoon = () => void setTimeout(goHome, 0);
+
 const PhoneCall = () => {
   const navigation =
     useNavigation<
@@ -586,6 +589,7 @@ const PhoneCall = () => {
     family: "Exposure",
     from,
     packContext,
+    onDiscarded: from === "HOME" ? goHomeSoon : undefined,
   });
 
   // Home opens this screen inside the Explore tab, so going back would end in
@@ -598,7 +602,7 @@ const PhoneCall = () => {
       if (e.defaultPrevented || (type !== "GO_BACK" && type !== "POP")) return;
       // Asked again after every listener has run: the leave box may still stop it.
       setTimeout(() => {
-        if (!e.defaultPrevented) navigate("Root", { screen: "HOME" });
+        if (!e.defaultPrevented) goHome();
       }, 0);
     });
   }, [navigation, from]);

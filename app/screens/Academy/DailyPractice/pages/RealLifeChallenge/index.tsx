@@ -278,7 +278,7 @@ const RealLifeChallenge = () => {
       currentStep === ChallengeStep.SUMMARY ||
       (currentStep === ChallengeStep.INSTRUCTION && !recordingUri),
     onSave: () => void finishActivity(),
-    work: { name: "recording", done: recorded || !!recordingUri },
+    work: { name: "recording", done: recorded || !!recordingUri || !!reflectionText.trim() },
     family: "Explore",
     from,
     packContext,
