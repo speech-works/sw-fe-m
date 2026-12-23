@@ -587,13 +587,14 @@ const CallingWidget: React.FC<Props> = ({
   // must stay visible through and after the call ending, not disappear the
   // instant the socket closes. Cleared only by the user dismissing it.
   const [crisisResource, setCrisisResource] = useState<CrisisResource | null>(null);
+  /** Set only for a safety talk. `crisisResource` alone may also be a check-in. */
   const crisisResourceRef = useRef<CrisisResource | null>(null);
   /**
    * What shows the helpline: the sheet during the call, or the card at the end.
    * If the call ends under an open sheet, the card waits until the sheet has
    * gone (`helplineSheetUp`): two native Modals at once freeze touch on iOS.
-   * `crisisResource` stays set until the next call: it also says this call had
-   * a safety talk.
+   * `crisisResource` stays set until the next call, or until the call ends when
+   * the server only asked if the caller is safe.
    */
   const [safetyCard, setSafetyCard] = useState<"call" | "end" | null>(null);
   const [helplineSheetUp, setHelplineSheetUp] = useState(false);
@@ -2442,6 +2443,11 @@ const CallingWidget: React.FC<Props> = ({
       const safetyTalk = crisisResourceRef.current !== null;
       // The card at the end shows the helpline, also when the sheet was closed.
       if (safetyTalk) setSafetyCard("end");
+      else {
+        // A check-in the caller answered with "yes": the call ends as usual.
+        setSafetyCard(null);
+        setCrisisResource(null);
+      }
       void Promise.resolve(
         onCallEnd?.({
           reason: endReason,
@@ -2953,7 +2959,8 @@ const CallingWidget: React.FC<Props> = ({
           setIdleCountdown(null);
           if (idleCountdownRef.current) clearInterval(idleCountdownRef.current);
           idleCountdownRef.current = null;
-          crisisResourceRef.current = data.resource;
+          // `checkIn`: Alex only asks if they are safe. The practice may go on.
+          if (!data.checkIn) crisisResourceRef.current = data.resource;
           setCrisisResource(data.resource);
           setHelplineSheetUp(true);
           setSafetyCard("call");
