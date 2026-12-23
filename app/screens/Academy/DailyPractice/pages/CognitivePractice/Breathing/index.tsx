@@ -10,6 +10,7 @@ import { BreathingHalo } from "./components/BreathingHalo";
 
 import { useMarkActivityStart } from "../../../../../../hooks/useMarkActivityStart";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
+import { COUNTS_AFTER_MS } from "../../../../../../hooks/leaveQuestion";
 import { getCognitivePracticeByType } from "../../../../../../api/dailyPractice";
 import {
   CognitivePractice,
@@ -21,7 +22,6 @@ import {
 } from "../../../../../../constants/breathing";
 import {
   completePracticeActivity,
-  abortPracticeActivity,
 } from "../../../../../../api/practiceActivities";
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useBackgroundAudio } from "../../../../../../hooks/useBackgroundAudio";
@@ -80,10 +80,6 @@ const Breathing = () => {
   const [techniques, setTechniques] = useState<CognitivePractice[]>([]);
   const [isDone, setIsDone] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [showEarlyExitPrompt, setShowEarlyExitPrompt] = useState(false);
-  const [isAborted, setIsAborted] = useState(false);
-
-  const totalSessionDurationInSeconds = 5 * 60; // 5 minutes converted to seconds
 
   /**
    * The technique being paced. In pack/passed-activity mode the record comes
@@ -200,60 +196,10 @@ const Breathing = () => {
     }
   };
 
+  /** One rule in the whole app: it counts after 1 minute. Before that, the back arrow's question. */
   const handleCompletePress = () => {
-    if (elapsedSeconds < 300) {
-      setShowEarlyExitPrompt(true);
-    } else {
-      handleComplete();
-    }
-  };
-
-  const confirmEarlyExit = () => {
-    setShowEarlyExitPrompt(false);
-    // Let the Sheet finish animating out (300ms) before aborting, which
-    // navigates. Two native modals overlapping is an app-wide touch freeze
-    // on iOS, and the margin costs nothing.
-    setTimeout(() => {
-      handleAbort();
-    }, 400);
-  };
-
-  const handleAbort = async () => {
-    setIsLoading(true);
-    try {
-      const userId = practiceSession?.user?.id || user?.id;
-      if (currentActivityId && userId) {
-        console.log("[Breathing Debug] handleAbort: Aborting activity", currentActivityId);
-        const abortedActivity = await abortPracticeActivity({
-          id: currentActivityId,
-          userId: userId,
-          packId: packContext?.packId,
-          moduleId: packContext?.moduleId,
-        });
-        updateActivity(currentActivityId, abortedActivity);
-        useUserStore.getState().fetchUser();
-      }
-
-      // Stop audio before navigating
-      await stopBackground();
-
-      if (packContext && navigation.canGoBack()) {
-        navigation.goBack();
-      } else if (packContext) {
-        navigation.navigate("PackModule", {
-          packId: packContext.packId,
-          moduleId: packContext.moduleId,
-          initialBlockIndex: packContext.blockIndex,
-        });
-      } else {
-        setIsAborted(true);
-        setIsDone(true);
-      }
-    } catch (e) {
-      console.error("Failed to abort activity", e);
-    } finally {
-      setIsLoading(false);
-    }
+    if (elapsedSeconds * 1000 < COUNTS_AFTER_MS) navigation.goBack();
+    else void handleComplete();
   };
 
   // ─── On mount: load the music, then immediately play it (because mute === false) ────
@@ -393,7 +339,8 @@ const Breathing = () => {
 
   // ── IMMERSIVE MODE (dark canvas + preserved breathing halo) ─────────────────
   if (currentActivityId && !isDone) {
-    const sessionComplete = elapsedSeconds >= totalSessionDurationInSeconds;
+    // The clock turns green at the length its card promises (3, 4 or 5 minutes).
+    const sessionComplete = elapsedSeconds >= (selectedTechnique?.guidedBreathingData?.durationMinutes ?? 5) * 60;
     return (
       <View
         style={[styles.immersiveContainer, { backgroundColor: colors.background.canvas }]}
@@ -436,37 +383,6 @@ const Breathing = () => {
           />
         </View>
 
-        {/* Vitals Feedback Modal */}
-
-        {/* Early Exit Prompt Bottom Sheet */}
-        <Sheet
-          visible={showEarlyExitPrompt}
-          onClose={() => setShowEarlyExitPrompt(false)}
-        >
-          <View style={styles.skipModal}>
-            <Text variant="h2" center>
-              Finish early?
-            </Text>
-            <Text variant="body" color="secondary" center>
-              We recommend at least 5 minutes of practice for the best results. Are you sure you want to end your session early?
-            </Text>
-            <View style={styles.skipModalActions}>
-              <Button
-                label="End session"
-                variant="primary"
-                onPress={confirmEarlyExit}
-                accentColor={accentColor}
-                onAccentColor={onAccentColor}
-              />
-              <Button
-                label="Continue practice"
-                variant="secondary"
-                onPress={() => setShowEarlyExitPrompt(false)}
-              />
-            </View>
-          </View>
-        </Sheet>
-
         {exitSheet}
       </View>
     );
@@ -481,7 +397,6 @@ const Breathing = () => {
         accentColor={accentColor}
         onAccentColor={onAccentColor}
         onDone={undefined}
-        isAborted={isAborted}
         from={from}
       />
     );
@@ -712,27 +627,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing["6xl"],
   },
   // Early-exit sheet
-  skipModal: {
-    alignItems: "center",
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-  },
-  skipModalContainer: {
-    padding: spacing["3xl"],
-    alignItems: "center",
-    paddingBottom: spacing["5xl"],
-  },
-  skipModalTitle: {
-    marginBottom: space.groupGap,
-  },
-  skipModalDesc: {
-    marginBottom: spacing["3xl"],
-    lineHeight: 24,
-  },
-  skipModalActions: {
-    width: "100%",
-    gap: space.rowGap,
-  },
   // Intro tips (dark)
   tipsHeading: {
     marginBottom: space.groupGap,

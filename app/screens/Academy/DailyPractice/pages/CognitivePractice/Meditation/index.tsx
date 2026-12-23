@@ -37,7 +37,6 @@ import { MoodType } from "../../../../../../api/moodCheck/types";
 import {
   completePracticeActivity,
   startPracticeActivity,
-  abortPracticeActivity,
 } from "../../../../../../api/practiceActivities";
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { MeditationAura } from "./components/MeditationAura";
@@ -47,6 +46,7 @@ import { useUserStore } from "../../../../../../stores/user";
 import { showErrorBottomSheet } from "../../../../../../util/functions/bottomSheet";
 import DonePractice from "../../../components/DonePractice";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
+import { COUNTS_AFTER_MS } from "../../../../../../hooks/leaveQuestion";
 import { track } from "../../../../../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../../../../../util/analytics/analyticsEvents";
 import { ExploreStackNavigationProp } from "../../../../../../navigators/stacks/ExploreStack/types";
@@ -77,8 +77,6 @@ const Meditation = () => {
   // Mute toggle for both background and hover audio
   const [mute, setMute] = useState(false);
   const [isDone, setIsDone] = useState(false);
-  const [showEarlyExitPrompt, setShowEarlyExitPrompt] = useState(false);
-  const [isAborted, setIsAborted] = useState(false);
 
   // Use existing route params
 
@@ -527,69 +525,10 @@ const Meditation = () => {
     }
   };
 
+  /** One rule in the whole app: it counts after 1 minute. Before that, the back arrow's question. */
   const handleCompletePress = () => {
-    if (progress < 300) {
-      setShowEarlyExitPrompt(true);
-    } else {
-      handleComplete();
-    }
-  };
-
-  const confirmEarlyExit = () => {
-    setShowEarlyExitPrompt(false);
-    // Let the Sheet finish animating out (300ms) before aborting, which
-    // navigates. Two native modals overlapping is an app-wide touch freeze
-    // on iOS, and the margin costs nothing.
-    setTimeout(() => {
-      handleAbort();
-    }, 400);
-  };
-
-  const handleAbort = async () => {
-    setIsPlaying(false);
-    setIsStarted(false);
-
-    const userId = user?.id || practiceSession?.user?.id;
-    if (currentActivityId && userId) {
-      try {
-        const abortedActivity = await abortPracticeActivity({
-          id: currentActivityId,
-          userId: userId,
-          packId: packContext?.packId,
-          moduleId: packContext?.moduleId,
-        });
-        updateActivity(currentActivityId, {
-          ...abortedActivity,
-          cognitivePractice: meditationScenarios[selectedIndex as number],
-        });
-
-        // Track activity abandonment
-        track(ANALYTICS_EVENTS.ACTIVITY_ABANDONED, {
-          activityId: currentActivityId,
-          contentType: PracticeActivityContentType.COGNITIVE_PRACTICE,
-          title: meditationScenarios[selectedIndex as number]?.name,
-          isPackContext: !!packContext?.packId,
-          progressSeconds: progress
-        });
-
-        useUserStore.getState().fetchUser();
-      } catch (e) {
-        console.error("Failed to abort activity", e);
-      }
-    }
-
-    if (packContext && navigation.canGoBack()) {
-      navigation.goBack();
-    } else if (packContext) {
-      navigation.navigate("PackModule", {
-        packId: packContext.packId,
-        moduleId: packContext.moduleId,
-        initialBlockIndex: packContext.blockIndex,
-      } as any);
-    } else {
-      setIsAborted(true);
-      setIsDone(true);
-    }
+    if (progress * 1000 < COUNTS_AFTER_MS) navigation.goBack();
+    else handleComplete();
   };
 
   const handleComplete = () => {
@@ -676,35 +615,6 @@ const Meditation = () => {
           />
         </View>
 
-        {/* Early Exit Prompt Bottom Sheet */}
-        <Sheet
-          visible={showEarlyExitPrompt}
-          onClose={() => setShowEarlyExitPrompt(false)}
-        >
-          <View style={styles.skipModal}>
-            <Text variant="h2" center>
-              Finish early?
-            </Text>
-            <Text variant="body" color="secondary" center>
-              We recommend at least 5 minutes of practice for the best results. Are you sure you want to end your session early?
-            </Text>
-            <View style={styles.skipModalActions}>
-              <Button
-                label="End session"
-                variant="primary"
-                onPress={confirmEarlyExit}
-                accentColor={accentColor}
-                onAccentColor={onAccentColor}
-              />
-              <Button
-                label="Continue practice"
-                variant="secondary"
-                onPress={() => setShowEarlyExitPrompt(false)}
-              />
-            </View>
-          </View>
-        </Sheet>
-
         {exitSheet}
       </View>
     );
@@ -719,7 +629,6 @@ const Meditation = () => {
         accentColor={accentColor}
         onAccentColor={onAccentColor}
         onDone={undefined}
-        isAborted={isAborted}
         from={from}
       />
     );
@@ -879,27 +788,6 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   // Early-exit sheet
-  skipModal: {
-    alignItems: "center",
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-  },
-  skipModalContainer: {
-    padding: spacing["3xl"],
-    alignItems: "center",
-    paddingBottom: spacing["5xl"],
-  },
-  skipModalTitle: {
-    marginBottom: space.groupGap,
-  },
-  skipModalDesc: {
-    marginBottom: spacing["3xl"],
-    lineHeight: 24,
-  },
-  skipModalActions: {
-    width: "100%",
-    gap: space.rowGap,
-  },
   // Library modal
   modalContent: {
     flex: 1,

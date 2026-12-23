@@ -25,15 +25,15 @@ export function leaveQuestion(practisedMs: number, work?: PracticeWork): LeaveQu
     return {
       canSave: true,
       title: "Save this practice?",
-      message: "You haven't finished this practice yet. Save your progress to keep it, or discard this attempt.",
+      message: "If you discard it, it will not count.",
       stay: "Save & Finish",
       leave: "Discard",
     };
   }
   return {
     canSave: false,
-    title: "Leave this practice?",
-    message: work ? `It counts after 1 minute or 1 ${work.name}.` : "It counts after 1 minute.",
+    title: "Leave without saving?",
+    message: work ? `Practice for 1 minute or ${work.name === "reply" ? "send" : "make"} 1 ${work.name} to save it.` : "Practice for 1 minute to save it.",
     stay: "Keep practicing",
     leave: "Leave",
   };
