@@ -6,6 +6,7 @@ import { radius, hitTarget } from "../primitives/scale";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
 
+type ForwardIcon = Extract<IconName, "chevron-right" | "arrow-right" | "external-link">;
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type ButtonSize = "sm" | "md" | "lg";
 
@@ -21,8 +22,10 @@ export interface ButtonProps {
   /** Shown beside the spinner while `loading`. Without it the spinner stands alone. */
   loadingLabel?: string;
   disabled?: boolean;
+  /** Says what the button is about. This is the side for icons, in every button. */
   leftIcon?: IconName;
-  rightIcon?: IconName;
+  /** Only "this takes you on": a forward arrow (founder, 23 Dec 2026: icons must not sit left and right at random). */
+  rightIcon?: ForwardIcon;
   /** Stretch to container width (default) or hug content. */
   fullWidth?: boolean;
   /** Ink for the `ghost`/`outline` text + border when the button sits on a

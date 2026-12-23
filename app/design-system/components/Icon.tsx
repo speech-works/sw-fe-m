@@ -18,7 +18,7 @@ type FeatherName = React.ComponentProps<typeof Feather>["name"];
 /** Canonical names we use that aren't Feather glyphs (they render via the `FLUENT`
  *  map / brand exception). */
 export type ExtraIconName =
-  | "crown" | "infinity" | "bot" | "rocket" | "calendar-heart" | "heart-handshake"
+  | "comment-text" | "crown" | "infinity" | "bot" | "rocket" | "calendar-heart" | "heart-handshake"
   | "flame" | "chart-column" | "circle-alert" | "handshake" | "circle-check"
   | "ear" | "stethoscope" | "triangle-alert" | "sparkles" | "trophy"
   | "circle-arrow-up" | "message-circle-question-mark" | "lightbulb" | "sprout"

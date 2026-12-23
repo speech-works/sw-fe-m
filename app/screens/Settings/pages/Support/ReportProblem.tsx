@@ -135,7 +135,7 @@ const ReportProblem = () => {
             label="Submit Report"
             onPress={handleReportSubmit}
             disabled={!isFormValid}
-            rightIcon="send"
+            leftIcon="send"
           />
       </Page>
 
