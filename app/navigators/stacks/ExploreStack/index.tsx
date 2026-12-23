@@ -22,6 +22,7 @@ import PoemPractice from "../../../screens/Academy/DailyPractice/pages/ReadingPr
 import QuotePractice from "../../../screens/Academy/DailyPractice/pages/ReadingPractice/QuotePractice";
 import StoryPractice from "../../../screens/Academy/DailyPractice/pages/ReadingPractice/StoryPractice";
 import Explore from "../../../screens/Explore";
+import { usePageCovered } from "../../../screens/Home/components/IdentityBlock/PriorityCard/PageCover";
 import ProgramsScreen from "../../../screens/Programs";
 import ProgramDetailScreen from "../../../screens/Programs/ProgramDetail";
 import GoalsAskScreen from "../../../screens/Programs/GoalsAsk";
@@ -37,8 +38,10 @@ import { STACK_ROOT_ROUTE_NAMES } from "../../../constants/routes";
 const Stack = createNativeStackNavigator<ExploreStackParamList>();
 
 export default function ExploreStackNavigator() {
+  // Under the cover a screen is simply there: a slide would show as the cover fades.
+  const covered = usePageCovered();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: covered ? "none" : "default" }}>
       <Stack.Screen name={STACK_ROOT_ROUTE_NAMES.EXPLORE} component={Explore} />
       <Stack.Screen name="DailyPracticeStack" component={DPStackNavigator} />
       <Stack.Screen name="LibraryStack" component={LibStackNavigator} />

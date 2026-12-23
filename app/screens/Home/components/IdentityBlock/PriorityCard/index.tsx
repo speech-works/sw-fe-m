@@ -16,7 +16,6 @@ import {
 import type {
   HomePriorityCard,
   HomePriorityCardAction,
-  NextCardPreview,
 } from "../../../../../api/homeCards";
 import {
   runIntent,
@@ -27,6 +26,8 @@ import {
 import { safeIcon } from "./safeIcon";
 import { backPath, FACE_TOP } from "./folderPath";
 import { resolveAccent } from "./accent";
+import { FolderSheet, MAX_PAGES } from "./FolderSheet";
+import { leavePageCover, showPageCover } from "./PageCover";
 import { Pages } from "./Pages";
 import { PriorityCardModal } from "./PriorityCardModal";
 
@@ -88,8 +89,9 @@ export interface PriorityCardProps {
    * The cards queued behind this one. Their presence, not a count, is what turns
    * the card into a folder: the pages need something to draw.
    */
-  queued?: NextCardPreview[];
+  queued?: HomePriorityCard[];
   onAcknowledge: (
+    card: HomePriorityCard,
     reason: "tapped" | "skipped" | "snoozed",
     actionId?: string,
   ) => void;
@@ -152,6 +154,9 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
+  /** The card whose choices are on screen: this one, or a page from the folder. */
+  const [active, setActive] = useState(card);
 
   const iconName = safeIcon(card.icon);
   /**
@@ -178,7 +183,9 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
    * whose choices have all been filtered out (see `usePriorityCard`) would
    * otherwise open an empty sheet, and `PriorityCardModal` indexes [0].
    */
-  const hasChoices = card.intent === SHEET_INTENT && card.actions.length >= 2;
+  const hasChoices = (c: HomePriorityCard) =>
+    c.intent === SHEET_INTENT && c.actions.length >= 2;
+  const leads = useCallback((c: HomePriorityCard) => !hasChoices(c), []);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -194,28 +201,52 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
     [navigation],
   );
 
-  const onPress = useCallback(() => {
-    if (!hasChoices) {
+  const openCard = useCallback(
+    (c: HomePriorityCard) => {
+      if (hasChoices(c)) {
+        /**
+         * ── OPENING A CHOOSER IS NOT CHOOSING ─────────────────────────────────
+         * Acknowledging here would RETIRE an ON_TAP card before anyone chose.
+         * The ack waits for a choice; see `onChoose`.
+         */
+        setActive(c);
+        setModalOpen(true);
+        return;
+      }
       // Report first, navigate second. The ack is fire and forget and never
-      // blocks, so ordering only decides which one wins a race, and losing the
-      // ack costs one extra impression while losing the navigation costs the
-      // tap.
-      onAcknowledge("tapped");
-      go(card.intent, card.intentParams);
+      // blocks, so losing it costs one extra impression, while losing the
+      // navigation costs the tap.
+      onAcknowledge(c, "tapped");
+      go(c.intent, c.intentParams);
+    },
+    [go, onAcknowledge],
+  );
+
+  /** A folder opens and shows its pages. A single card goes straight there. */
+  const isFolder = !!queued?.length;
+  const onPress = useCallback(() => {
+    if (isFolder) setFolderOpen(true);
+    else openCard(card);
+  }, [card, isFolder, openCard]);
+
+  /** The page they tapped, opened only once the folder has gone (two native modals freeze iOS). */
+  const [pickedPage, setPickedPage] = useState<HomePriorityCard | null>(null);
+  const onPickPage = useCallback((c: HomePriorityCard, covered: boolean) => {
+    setPickedPage(c);
+    if (!covered) {
+      setFolderOpen(false);
       return;
     }
-
-    /**
-     * ── OPENING A CHOOSER IS NOT CHOOSING ───────────────────────────────────
-     * This used to acknowledge here, before the sheet opened, and on an ON_TAP
-     * card that RETIRED it. Somebody who opened the sheet, read it and closed
-     * it had spent the card and never saw it again. The ack now waits for a
-     * choice; see `onChoose`.
-     */
-    // No measuring. The sheet rises from the bottom of the screen rather than
-    // out of this card, so it needs nothing about where the card happens to be.
-    setModalOpen(true);
-  }, [card.intent, card.intentParams, go, hasChoices, onAcknowledge]);
+    showPageCover(c);
+    // The cover must be drawn before the folder's window goes, or Home flashes.
+    requestAnimationFrame(() => requestAnimationFrame(() => setFolderOpen(false)));
+  }, []);
+  const onFolderDismissed = useCallback(() => {
+    if (!pickedPage) return;
+    setPickedPage(null);
+    openCard(pickedPage);
+    leavePageCover();
+  }, [openCard, pickedPage]);
 
   /**
    * Choosing CLOSES the sheet and remembers where to go. It does not navigate.
@@ -247,18 +278,18 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
        * card, not sent from here.
        */
       if (action.intent === SNOOZE_INTENT) {
-        onAcknowledge("snoozed", action.id);
+        onAcknowledge(active, "snoozed", action.id);
         setModalOpen(false);
         return;
       }
 
       // The real acknowledgement for a sheet card. Deliberately here rather
       // than when the sheet opened: see `onPress`.
-      onAcknowledge("tapped");
+      onAcknowledge(active, "tapped");
       setPending(action);
       setModalOpen(false);
     },
-    [onAcknowledge],
+    [active, onAcknowledge],
   );
 
   const onDismissed = useCallback(() => {
@@ -269,8 +300,8 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
 
   const onSkip = useCallback(() => {
     setModalOpen(false);
-    onAcknowledge("skipped");
-  }, [onAcknowledge]);
+    onAcknowledge(active, "skipped");
+  }, [active, onAcknowledge]);
 
   const label = [card.label, card.line1, card.line2].filter(Boolean).join(". ");
 
@@ -357,7 +388,7 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
         accessibilityLabel={label}
         accessibilityHint={
           queued?.length
-            ? `${queued.length} more update${queued.length > 1 ? "s" : ""} waiting after this one.`
+            ? `Opens a folder with ${queued.length + 1} cards.`
             : undefined
         }
       >
@@ -431,10 +462,21 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
         )}
       </PressableScale>
 
-      {hasChoices ? (
+      {isFolder ? (
+        <FolderSheet
+          visible={folderOpen}
+          cards={[card, ...queued].slice(0, MAX_PAGES)}
+          backPanel={backPanel}
+          leads={leads}
+          onPick={onPickPage}
+          onClose={() => setFolderOpen(false)}
+          onDismissed={onFolderDismissed}
+        />
+      ) : null}
+      {hasChoices(active) ? (
         <PriorityCardModal
           visible={modalOpen}
-          card={card}
+          card={active}
           onChoose={onChoose}
           onSkip={onSkip}
           onClose={() => setModalOpen(false)}

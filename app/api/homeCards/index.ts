@@ -6,7 +6,6 @@ export type {
   HomePriorityCardAction,
   HomePriorityCardResponse,
   HomePriorityCardState,
-  NextCardPreview,
 } from "./types";
 
 /**

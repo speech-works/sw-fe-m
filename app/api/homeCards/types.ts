@@ -20,7 +20,8 @@ export type HomePriorityCardState =
   | "NO_CARDS_CONFIGURED"
   | "NO_AUDIENCE_MATCH"
   | "ALL_RETIRED"
-  | "GAP";
+  | "GAP"
+  | "WEEKLY_CALL";
 
 export interface HomePriorityCardAction {
   /** Stable key, so a handler can switch on it without matching on the label. */
@@ -77,33 +78,15 @@ export interface HomePriorityCard {
   opened: boolean;
 }
 
-/**
- * Just enough of a queued card to draw it as a page in the folder. Copy only.
- * There is no key and no intent here ON PURPOSE: a page must be unopenable, or
- * a queued card could be reached out of turn.
- */
-export interface NextCardPreview {
-  label: string;
-  line1: string;
-  /**
-   * TEACH | NUDGE | INVITE | OFFER. Metadata only — it no longer drives colour.
-   * The page's fill comes from `accent`, which the console sets per card, so two
-   * TEACH cards can deliberately look different.
-   */
-  cardType: string;
-  /** Design-system accent KEY. See PriorityCard/accent.ts. */
-  accent: string;
-}
-
 export interface HomePriorityCardResponse {
   state: HomePriorityCardState;
   card: HomePriorityCard | null;
   /**
    * The cards queued behind this one, cheapest priority first, capped server
    * side. Empty means a plain card; anything in it turns the slot into a folder.
-   * The first entry is drawn with its copy, the rest as coloured pages.
+   * Whole cards: the folder opens, and any page in it can be tapped.
    */
-  queued: NextCardPreview[];
+  queued: HomePriorityCard[];
   /**
    * How many OTHER cards this user also matches, capped server-side. Not a
    * total, and NOT read by this app: `queued.length` is the same number and is

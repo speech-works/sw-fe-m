@@ -85,6 +85,12 @@ export interface SheetProps {
    * surface to stay readable.
    */
   backdrop?: "opaque" | "dim";
+  /**
+   * A layer over the whole window, the sheet included. It takes no touches.
+   * While it is set, the sheet closes without its slide. Put the same picture
+   * up in the app before closing, because the layer goes with the window.
+   */
+  overlay?: React.ReactNode;
 }
 
 /** Bottom-sheet modal: backdrop (dim, or opaque under a header) that fades in place (never slides), the
@@ -105,6 +111,7 @@ export const Sheet: React.FC<SheetProps> = ({
   aboveOverlap = 0,
   exclusive = false,
   backdrop: backdropProp,
+  overlay,
 }) => {
   const { colors, elevation } = useTheme();
   const insets = useSafeAreaInsets();
@@ -121,6 +128,9 @@ export const Sheet: React.FC<SheetProps> = ({
   // in its deps (an inline closure would otherwise re-run the animation each render).
   const onDismissedRef = useRef(onDismissed);
   onDismissedRef.current = onDismissed;
+  const coveredRef = useRef(false);
+  coveredRef.current = !!overlay;
+  const [emptied, setEmptied] = useState(false);
 
   // The grab handle must read on whatever surface the sheet uses: a bright
   // accent fill needs a dark handle, the default dark card a light one.
@@ -187,6 +197,19 @@ export const Sheet: React.FC<SheetProps> = ({
         cancelled = true;
         unsub?.();
       };
+    } else if (coveredRef.current) {
+      // Empty the window first, then close it. iOS keeps a picture of a Modal as
+      // it closes and can show it again when the NEXT one closes, so a full
+      // layer here would flash up later, on some other sheet.
+      backdrop.setValue(0);
+      translateY.setValue(SCREEN_H);
+      setEmptied(true);
+      const t = setTimeout(() => {
+        setMounted(false);
+        setEmptied(false);
+        onDismissedRef.current?.();
+      }, duration.fast);
+      return () => clearTimeout(t);
     } else {
       Animated.parallel([
         Animated.timing(backdrop, {
@@ -478,6 +501,11 @@ export const Sheet: React.FC<SheetProps> = ({
         </Animated.View>
       </View>
       </KeyboardAvoidingView>
+      {overlay && !emptied ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {overlay}
+        </View>
+      ) : null}
     </Modal>
   );
 };

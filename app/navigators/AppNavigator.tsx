@@ -13,6 +13,7 @@ import { navigationRef } from "../util/functions/navigation";
 // The Pip lab: dev builds open it from the dev menu. A release build made with EXPO_PUBLIC_PIP_LAB=1 (speed checks on a real phone)
 // opens it at start. Normal release builds do not register it.
 import PipLab from "../screens/PipLab";
+import { PageCoverHost } from "../screens/Home/components/IdentityBlock/PriorityCard/PageCover";
 import FxLab from "../screens/FxLab";
 // The Moments lab (founder picks 2 of 4 Pip moves for each of 24 moments): dev menu "Moments lab", lab builds only.
 import MomentsLab from "../screens/MomentsLab";
@@ -39,6 +40,7 @@ export default function AppNavigator() {
   }, []);
 
   return (
+    <>
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Root" component={BottomTabNavigator} />
       {PIP_LAB ? <Stack.Screen name="PipLab" component={PipLab} /> : null}
@@ -73,5 +75,8 @@ export default function AppNavigator() {
           Settings) reach it by name from any stack. */}
       <Stack.Screen name="AvatarStudio" component={AvatarStudio} />
     </Stack.Navigator>
+    {/* A page from the Home folder fills the phone while its screen opens under it. */}
+    <PageCoverHost />
+    </>
   );
 }
