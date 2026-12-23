@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PipOnEdge, pipEdgeBox } from "../../../../../components/Pip/PipOnEdge";
 import type { PipOnEdgeHandle } from "../../../../../components/Pip/PipOnEdge";
-import { MOMENT_SPOT, momentFx } from "../../../../../components/Pip/fx/momentFx";
+import { momentFx } from "../../../../../components/Pip/fx/momentFx";
 import type { MomentFxId } from "../../../../../components/Pip/fx/momentFx";
-import type { FxSpot } from "../../../../../components/Pip/fx/fitFx";
 import { closed } from "../../../../../components/CallStage/shapes";
 import { duration, easing, radius, spacing, useMotion, useTheme, withAlpha } from "../../../../../design-system";
+
+import { placeProps } from "./doneProps";
 
 /**
  * The practice ending's picture (founder pick, 23 Dec 2026: "One sheet"): soft
@@ -47,16 +48,6 @@ const LAYERS = [
 ];
 const LAYER_ALPHA = 0.05;
 
-/**
- * Where a moment's props stand. The note and the book were drawn under him;
- * here that is the title and the main button, so they stand beside him on the
- * sheet's edge, smaller (see fitFx: the spot is his place in the design).
- */
-const PROPS_BESIDE_HIM: Partial<Record<MomentFxId, FxSpot>> = {
-  "practice-done": { x: 178, y: 357, size: 483 },
-  "practice-ended-early": { x: 149, y: 287, size: 483 },
-};
-
 const layerPath = (mid: number, r: number, turn: number) =>
   closed(mid, 48, (a) => r * (0.9 + 0.055 * Math.sin(2 * a + 0.8 + turn) + 0.045 * Math.sin(3 * a - turn)));
 
@@ -71,12 +62,15 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
 
   const [pipSize, setPipSize] = useState<number | null>(null);
   const measured = useRef(false);
+  /** Free height over his head, in his widths. */
+  const headRoom = useRef(0);
   const onRoom = useCallback(
     (room: number) => {
       if (measured.current || room <= 0) return;
       measured.current = true;
       const perWidth = pipEdgeBox(1000).visible / 1000;
       const fits = Math.floor(Math.min(PIP_MAX, width * 0.72, (room - HEAD_ROOM) / perWidth));
+      headRoom.current = room / fits - perWidth;
       setPipSize(fits >= PIP_MIN ? fits : 0);
     },
     [width],
@@ -106,8 +100,8 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
 
   useImperativeHandle(ref, () => ({
     play: async (moment) => {
-      const effect = await momentFx(moment);
-      if (alive.current) await pip.current?.play(effect, PROPS_BESIDE_HIM[moment] ?? MOMENT_SPOT[moment]);
+      const { effect, spot } = placeProps(await momentFx(moment), headRoom.current);
+      if (alive.current) await pip.current?.play(effect, spot);
     },
   }), []);
 

@@ -23,7 +23,6 @@ import { getMyBuddy } from "../../../../../api/buddies";
 import { useInboxStore } from "../../../../../stores/inbox";
 import { PracticeActivityContentType } from "../../../../../api/practiceActivities/types";
 import { activityKindFromContentType } from "../../../../../util/functions/post";
-import { useMotion } from "../../../../../design-system/useMotion";
 import { useCompletionCelebration } from "./useCompletionCelebration";
 import { donePracticeHeadline } from "./doneTitle";
 import { doneActions } from "./doneActions";
@@ -50,6 +49,8 @@ interface DonePracticeProps {
    */
   inProgram?: boolean;
 }
+
+const LEVEL_CARD_LATEST_MS = 9000;
 
 const DonePractice = ({
   practiceName = "practice",
@@ -89,90 +90,67 @@ const DonePractice = ({
 
   // "Step done" and no confetti inside a program; see doneTitle.ts.
   const headline = donePracticeHeadline({ isAborted, inProgram });
-  const { reduced } = useMotion();
   // A step inside a program is a statement, not a celebration (see doneTitle.ts): the avatar only comes up.
   const moment: MomentFxId | null = isAborted ? "practice-ended-early" : headline.confetti ? "practice-done" : null;
   const stage = useRef<DoneStageHandle>(null);
-  const pipDoneOnce = useRef(false);
-  const levelPlayed = useRef(false);
 
   // Routine completions stay a plain warm screen (they happen many times a
   // day). Only a real level-up — rare, genuinely exciting — earns a moment.
   // `activityId` binds the celebration to THIS completion's snapshot.
   const celebration = useCompletionCelebration({ enabled: !isAborted, activityId });
-  const [showTakeover, setShowTakeover] = useState(false);
-  // Every level plays the same way: Pip's level moment on this page after the done moment, and the takeover card.
   const { leveledUp } = celebration;
-  const leveledUpRef = useRef(leveledUp);
-  leveledUpRef.current = leveledUp;
-  const playLevel = useCallback(() => {
-    if (levelPlayed.current || !isFocused) return;
-    levelPlayed.current = true;
-    void stage.current?.play("level-up");
-  }, [isFocused]);
+  const [levelCard, setLevelCard] = useState<"waiting" | "open" | "closed" | "left">("waiting");
+
+  /**
+   * ONE THING AT A TIME (founder, 23 Dec 2026: "animation is not hidden by
+   * modal"). The avatar's moment plays to its end, then the level's moment, and
+   * only then the level card opens over them. It used to open on a timer, in the
+   * middle of both.
+   *   level known when he is up   only the level's moment, then the card
+   *   level known later           the running moment ends first
+   * Someone who leaves before the card loses only the card: Home shows the level.
+   */
+  const live = useRef({ leveledUp, isFocused, here: true });
+  live.current.leveledUp = leveledUp;
+  live.current.isFocused = isFocused;
   useEffect(() => {
-    if (leveledUp && pipDoneOnce.current) playLevel();
-  }, [leveledUp, playLevel]);
-  // The done moment ends: a level that is already known follows it. One that arrives later plays when it arrives.
-  const onStageReady = useCallback(async () => {
-    if (moment) await stage.current?.play(moment);
-    pipDoneOnce.current = true;
-    if (leveledUpRef.current) playLevel();
-  }, [moment, playLevel]);
-  const takeoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** The takeover is a once-per-screen moment: never re-arm after it has been
-   *  shown (otherwise an OS reduce-motion toggle re-runs the effect and the
-   *  celebration re-appears after the user dismissed it). */
-  const armedRef = useRef(false);
-
-  const dismissTakeover = useCallback(() => {
-    if (takeoverTimer.current) {
-      clearTimeout(takeoverTimer.current);
-      takeoverTimer.current = null;
-    }
-    setShowTakeover(false);
-  }, []);
-
-  /** Leaving the screen still clears the pending timer eagerly — the focus gate
-   *  below is the real guarantee, this is just tidiness (no orphan timer). */
-  const leaveScreen = useCallback(
-    (go: () => void) => {
-      dismissTakeover();
-      go();
-    },
-    [dismissTakeover],
-  );
-
-  // Arm the level-up takeover a beat after the success screen settles; reduced
-  // motion arms it sooner. Navigating away before it arms simply loses it —
-  // Home shows the new level.
-  useEffect(() => {
-    if (celebration.leveledUp && !armedRef.current) {
-      armedRef.current = true;
-      takeoverTimer.current = setTimeout(
-        () => setShowTakeover(true),
-        reduced ? 400 : 900,
-      );
-    }
+    const now = live.current;
+    now.here = true;
     return () => {
-      if (takeoverTimer.current) clearTimeout(takeoverTimer.current);
+      now.here = false;
     };
-  }, [celebration.leveledUp, reduced]);
-
-  // Blur (the screen stops being focused — e.g. the pack fallback navigates to
-  // PackModule over this still-mounted screen) cancels a pending arm. This is
-  // the evented cleanup: a navigation event, not a per-exit-button call, so it
-  // covers every way off the screen. Rendering is also gated on `isFocused`, so
-  // even a timer that already fired can't surface the modal off-screen.
+  }, []);
+  const resting = useRef(false);
+  const levelStarted = useRef(false);
+  const playLevel = useCallback(async () => {
+    if (levelStarted.current || !live.current.isFocused) return;
+    levelStarted.current = true;
+    // A moment that cannot play must never cost them the card.
+    await stage.current?.play("level-up").catch(() => undefined);
+    if (live.current.here && live.current.isFocused) setLevelCard((c) => (c === "waiting" ? "open" : c));
+  }, []);
+  const onStageReady = useCallback(async () => {
+    if (moment && !live.current.leveledUp) await stage.current?.play(moment).catch(() => undefined);
+    resting.current = true;
+    if (live.current.leveledUp) void playLevel();
+  }, [moment, playLevel]);
   useEffect(() => {
-    const unsub = navigation.addListener("blur", () => {
-      if (takeoverTimer.current) {
-        clearTimeout(takeoverTimer.current);
-        takeoverTimer.current = null;
-      }
-    });
-    return unsub;
-  }, [navigation]);
+    if (leveledUp && resting.current) void playLevel();
+  }, [leveledUp, playLevel]);
+  // Longer than both moments together: if the avatar could not play (no room for him), the card still comes.
+  useEffect(() => {
+    if (!leveledUp) return;
+    const t = setTimeout(() => {
+      if (live.current.isFocused) setLevelCard((c) => (c === "waiting" ? "open" : c));
+    }, LEVEL_CARD_LATEST_MS);
+    return () => clearTimeout(t);
+  }, [leveledUp]);
+
+  /** Every way off this screen: the card never opens over the next one. */
+  const leaveScreen = useCallback((go: () => void) => {
+    setLevelCard("left");
+    go();
+  }, []);
 
   useEffect(() => {
     if (isAborted) return;
@@ -239,9 +217,9 @@ const DonePractice = ({
           /* The membership offer, after something went well. It decides for
              itself whether to appear (member, payments off, asked this week).
              It stays away after a session that ended early, inside a program,
-             and while the level card is up. */
+             and until a new level has had its moment and its card. */
           top={
-            !isAborted && !showTakeover && !inProgram ? (
+            !isAborted && !inProgram && (!leveledUp || levelCard === "closed") ? (
               <View style={styles.offer}>
                 <MembershipDock />
               </View>
@@ -316,9 +294,9 @@ const DonePractice = ({
         {/* Level-up celebration: exclusive AnimatedModal, defers while any other
             native modal (e.g. the Reminder sheet) is up. */}
         <LevelUpTakeover
-          visible={showTakeover && isFocused}
+          visible={levelCard === "open" && isFocused}
           newLevel={celebration.newLevel}
-          onClose={dismissTakeover}
+          onClose={() => setLevelCard("closed")}
         />
         {/* The avatar's props act over the sheet, not under it. */}
         <FxFrontHost />
