@@ -60,6 +60,11 @@ interface UseConfirmOnExitParams {
   from?: string;
   /** Pack context, if launched from a pack — reuses the existing PackModule destination. */
   packContext?: PackContext | null;
+  /**
+   * Runs after Discard has taken them back. A replayed back does not ask this
+   * screen's own listeners again, so a different way out has to happen here.
+   */
+  onDiscarded?: () => void;
   accentColor?: string;
   onAccentColor?: string;
 }
@@ -144,6 +149,7 @@ export function useConfirmOnExit({
   family,
   from,
   packContext,
+  onDiscarded,
   accentColor,
   onAccentColor,
 }: UseConfirmOnExitParams): { exitSheet: React.ReactElement } {
@@ -230,7 +236,8 @@ export function useConfirmOnExit({
     const action = pendingActionRef.current;
     if (action) navigation.dispatch(action);
     else navigateToExit(navigation, { family, from, packContext });
-  }, [navigation, family, from, packContext]);
+    onDiscarded?.();
+  }, [navigation, family, from, packContext, onDiscarded]);
 
   const exitSheet = (
     <PromptBottomSheet
