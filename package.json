@@ -85,6 +85,7 @@
     "expo-sensors": "~14.1.4",
     "expo-speech": "~13.1.7",
     "expo-speech-recognition": "^56.0.0",
+    "expo-store-review": "~8.1.5",
     "expo-system-ui": "~5.0.11",
     "expo-updates": "~0.28.18",
     "expo-web-browser": "~14.2.0",

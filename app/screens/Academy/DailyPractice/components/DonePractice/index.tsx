@@ -35,6 +35,7 @@ import { useCompletionCelebration } from "./useCompletionCelebration";
 import { donePracticeHeadline } from "./doneTitle";
 import { LevelUpTakeover } from "./LevelUpTakeover";
 import MembershipDock from "../../../../../components/MembershipDock";
+import { noteActiveDay } from "../../../../../util/functions/askForReview";
 
 interface DonePracticeProps {
   practiceName?: string;
@@ -115,6 +116,11 @@ const DonePractice = ({
   // day). Only a real level-up — rare, genuinely exciting — earns a moment.
   // `activityId` binds the celebration to THIS completion's snapshot.
   const celebration = useCompletionCelebration({ enabled: !isAborted, activityId });
+  // A finished practice counts toward the days before we may ask for a
+  // store rating (stores/reviewPrompt). Aborted runs do not count.
+  useEffect(() => {
+    if (!isAborted) noteActiveDay();
+  }, [isAborted]);
   const [showTakeover, setShowTakeover] = useState(false);
   // Every level plays the same way: Pip's level moment on this page after the done moment, and the takeover card.
   const { leveledUp } = celebration;
