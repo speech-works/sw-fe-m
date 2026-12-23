@@ -221,6 +221,7 @@ export async function completePracticeActivity({
       "<< API: Practice Activity Completed Successfully",
       response.data,
     );
+    if (response.data?.weeklyCallOpened) useCelebrationStore.getState().setCallOpenedBy(id);
     // Which axes this moved, as the server resolved them. Recorded at the
     // chokepoint for the same reason the XP snapshot above is: every practice
     // flow gets it with no per-caller wiring.
@@ -279,6 +280,7 @@ export async function completeMirrorWorkActivity(
     { userId, mirrorWorkPayload },
   );
   console.log('<< API: Mirror Work Activity Completed Successfully', response.data);
+  if (response.data?.weeklyCallOpened) useCelebrationStore.getState().setCallOpenedBy(id);
   // Mirror work moves STEADIER and REGULAR. Only Regular is currently shown
   // (see VISIBLE_AXES), so the success screen names that one — recorded here
   // rather than filtered, because what the server says it moved and what we

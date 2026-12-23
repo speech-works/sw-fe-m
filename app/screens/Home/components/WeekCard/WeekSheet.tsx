@@ -86,20 +86,20 @@ export const WeekSheet: React.FC<
 > = ({ call, visible, onClose, onDismissed, onPractise, onTake, onPickAnother }) => {
   const view = weekCardView(call);
   const open = view.kind === "open";
-  const { done, needed } = view.sheetDays;
+  const days = view.sheetDays;
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
       onDismissed={onDismissed}
       art={
-        <View style={styles.phone}>
-          <LitPhone size={PHONE} glow={520} open={open} amount={done / needed} />
+        <View style={[styles.phone, !days && styles.phoneAlone]}>
+          <LitPhone size={PHONE} glow={520} open={open} amount={days ? days.done / days.needed : 0} />
         </View>
       }
     >
       <View style={styles.body}>
-        <DayArc done={done} needed={needed} />
+        {days ? <DayArc done={days.done} needed={days.needed} /> : <View style={styles.alone} />}
         <View style={styles.words}>
           <Text variant="eyebrow" color="accent">
             {view.title.toUpperCase()}
@@ -140,6 +140,9 @@ const styles = StyleSheet.create({
   },
   // The phone's middle sits on the arc's own centre.
   phone: { position: "absolute", alignSelf: "center", top: ABOVE_DAYS + ARC + DAY / 2 - PHONE / 2 },
+  // No days: the phone stands at the top by itself.
+  phoneAlone: { top: ABOVE_DAYS },
+  alone: { height: PHONE },
   words: { alignItems: "center", gap: spacing.sm },
   actions: { gap: spacing.md },
 });

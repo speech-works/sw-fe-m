@@ -136,6 +136,7 @@ const ProgramThought = () => {
     activityId,
     isCompleted: done,
     onSave: () => void finish(addReply(saved, thought, text)),
+    work: { name: "reply", done: saved.length > 0 || text.trim().length > 0 },
     family: "Cognitive",
     packContext,
   });

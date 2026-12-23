@@ -196,6 +196,7 @@ const RealLifeChallenge = () => {
       exposurePractice: easierVariant,
     } as any);
     setCurrentActivityId(null);
+    setRecorded(false);
     setCurrentStep(ChallengeStep.INSTRUCTION);
   };
 
@@ -219,6 +220,8 @@ const RealLifeChallenge = () => {
   // on discard, on going back, and on leaving the screen. Never uploaded.
   const [recordingUri, setRecordingUri] = useState<string | undefined>();
   const recordingUriRef = useRef<string | undefined>(undefined);
+  /** They recorded and moved on. The file is gone by then, the work is not. */
+  const [recorded, setRecorded] = useState(false);
   const keepRecording = (uri?: string) => {
     recordingUriRef.current = uri;
     setRecordingUri(uri);
@@ -275,6 +278,7 @@ const RealLifeChallenge = () => {
       currentStep === ChallengeStep.SUMMARY ||
       (currentStep === ChallengeStep.INSTRUCTION && !recordingUri),
     onSave: () => void finishActivity(),
+    work: { name: "recording", done: recorded || !!recordingUri },
     family: "Explore",
     from,
     packContext,
@@ -361,6 +365,7 @@ const RealLifeChallenge = () => {
     // Someone who just recorded the answer in the app has already done it, so
     // the "have you tried this in real life" question has nothing to ask.
     if (recordingConfig && recordingUri) {
+      setRecorded(true);
       deleteRecordingFile();
       setCurrentStep(ChallengeStep.REFLECTION);
       return;

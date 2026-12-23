@@ -2,8 +2,8 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { G, Path, Rect } from "react-native-svg";
 import { Text, useTheme, mix } from "../../../../../design-system";
-import type { NextCardPreview } from "../../../../../api/homeCards";
-import { resolveAccent } from "./accent";
+import type { HomePriorityCard } from "../../../../../api/homeCards";
+import { resolveAccent, type ResolvedAccent } from "./accent";
 import {
   T,
   MIN_FOLDABLE_WIDTH,
@@ -127,7 +127,42 @@ const UP_NEXT = { x: 7, y: 6, size: 9.5, opacity: 0.62 };
 const stroke = (color: string): string | undefined =>
   color === "transparent" ? undefined : color;
 
-export const Pages: React.FC<{ queued: NextCardPreview[]; width: number }> = ({
+/** A page with its corner turned down. The order here IS the fold: the sheet with
+ *  its corner missing, the colour inside it, the shadow the flap throws down and
+ *  left onto that colour, then the flap and its reverse on top. */
+const FoldedShape: React.FC<{ w: number; h: number; accent: ResolvedAccent }> = ({ w, h, accent }) => {
+  const { colors } = useTheme();
+  const matte = colors.surface.inverse;
+  const hair = StyleSheet.hairlineWidth;
+  return (
+    <>
+      <Path d={sheetPath(w, h)} fill={matte} stroke={colors.border.default} strokeWidth={hair} />
+      <Path d={fillPath(w, h)} fill={accent.fill} stroke={stroke(accent.edgeColor)} strokeWidth={hair} />
+      <Path d={flapShadowPath(w)} fill="#000" fillOpacity={0.15} />
+      <Path d={flapPath(w)} fill={matte} />
+      <Path d={flapFillPath(w)} fill={mix(accent.fill, matte, REVERSE_MIX)} />
+    </>
+  );
+};
+
+const CLEAR = 2;
+
+/** The same page on its own, larger: the pages of the open folder. */
+export const FoldedPage: React.FC<{ width: number; height: number; accent: ResolvedAccent; scale: number }> = ({
+  width,
+  height,
+  accent,
+  scale,
+}) => (
+  // Drawn with a clear margin: a tilted layer is only smooth inside its own edge.
+  <Svg width={width + 2 * CLEAR} height={height + 2 * CLEAR} style={styles.large} pointerEvents="none">
+    <G x={CLEAR} y={CLEAR} scale={scale}>
+      <FoldedShape w={width / scale} h={height / scale} accent={accent} />
+    </G>
+  </Svg>
+);
+
+export const Pages: React.FC<{ queued: HomePriorityCard[]; width: number }> = ({
   queued,
   width,
 }) => {
@@ -196,24 +231,7 @@ export const Pages: React.FC<{ queued: NextCardPreview[]; width: number }> = ({
         <G x={FRONT.x} y={FRONT.y}>
           {folded ? (
             <>
-              {/* The order here IS the fold: the sheet with its corner missing,
-                  the colour inside it, the shadow the flap throws down and left
-                  onto that colour, then the flap and its reverse on top. */}
-              <Path
-                d={sheetPath(fw, FRONT.h)}
-                fill={matte}
-                stroke={mountEdge}
-                strokeWidth={hair}
-              />
-              <Path
-                d={fillPath(fw, FRONT.h)}
-                fill={f.fill}
-                stroke={stroke(f.edgeColor)}
-                strokeWidth={hair}
-              />
-              <Path d={flapShadowPath(fw)} fill="#000" fillOpacity={0.15} />
-              <Path d={flapPath(fw)} fill={matte} />
-              <Path d={flapFillPath(fw)} fill={mix(f.fill, matte, REVERSE_MIX)} />
+              <FoldedShape w={fw} h={FRONT.h} accent={f} />
             </>
           ) : (
             <>
@@ -267,6 +285,7 @@ export const Pages: React.FC<{ queued: NextCardPreview[]; width: number }> = ({
 };
 
 const styles = StyleSheet.create({
+  large: { position: "absolute", left: -CLEAR, top: -CLEAR },
   /**
    * `eyebrow` owns the capitals and the tracking; only the SIZE is overridden.
    * The peek is a miniature of the card below it, and 13pt of eyebrow on a page

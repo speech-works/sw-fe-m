@@ -322,7 +322,9 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
 
             The resting state is now the Weekly Call card. The Level card is
             left for when the server has no answer about the call. */}
-        {priorityCard ? (
+        {/* An open call always comes first. The server also keeps the other
+            cards back in the first week and while a call is open. */}
+        {priorityCard && !weeklyCall?.open ? (
           <PriorityCard
             card={priorityCard}
             queued={priorityCardQueued}

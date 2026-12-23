@@ -481,6 +481,7 @@ const Twister = () => {
     activityId: currentActivityId,
     isCompleted: practiceComplete,
     onSave: onDonePress,
+    work: { name: "recording", done: !!voiceRecordingUri },
     accentColor,
     family: "Fun",
     from,

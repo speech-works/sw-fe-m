@@ -156,7 +156,7 @@ const CognitivePractice = () => {
 
   return (
     <Page
-      title="Cognitive Therapy"
+      title="Cognitive"
       description="Strengthen your mind and focus with daily exercises."
       onBack={() => navigation.goBack()}
     >

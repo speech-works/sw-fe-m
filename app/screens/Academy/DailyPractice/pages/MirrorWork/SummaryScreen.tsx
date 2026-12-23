@@ -234,6 +234,8 @@ export const SummaryScreen: React.FC = () => {
     isCompleted: () =>
       isDone || showFeedbackModal || wasMirrorWorkCompleted(practiceActivityId),
     onSave: handleComplete,
+    // What they wrote is worth keeping, however short the session was.
+    work: reflectionText?.trim() ? { name: 'reflection', done: true } : undefined,
     family: 'Cognitive',
     packContext,
   });
@@ -244,6 +246,7 @@ export const SummaryScreen: React.FC = () => {
     return (
       <DonePractice
         practiceName="Mirror Work"
+        completedId={practiceActivityId}
         inProgram={!!packContext?.packId}
         onDone={
           packContext?.packId

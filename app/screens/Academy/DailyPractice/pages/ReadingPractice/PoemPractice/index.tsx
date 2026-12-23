@@ -524,6 +524,7 @@ const PoemPractice = () => {
     activityId: currentActivityId,
     isCompleted: practiceComplete,
     onSave: onDonePress,
+    work: { name: "recording", done: !!voiceRecordingUri },
     family: "Reading",
     from,
     packContext,

@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import PromptBottomSheet from "../components/PromptBottomSheet";
 import type { PackContext } from "../utils/packActivityNavigation";
 import { useActivityStore } from "../stores/activity";
+import { leaveQuestion, type PracticeWork } from "./leaveQuestion";
+
+/** When each activity was first on screen. Mirror Work is three screens of one activity. */
+const startedAt = new Map<string, number>();
 
 /**
  * Which landing the user returns to when they DISCARD an unfinished practice.
@@ -46,6 +50,10 @@ interface UseConfirmOnExitParams {
    * opens). Reused so there is exactly one completion path per activity.
    */
   onSave: () => void | Promise<void>;
+  /** What this practice makes, and if there is one yet. It counts before the minute is over. */
+  work?: PracticeWork;
+  /** "always": the screen itself decides when there is something to save. */
+  saves?: "always";
   /** Static family for the Discard destination (see ExitFamily). */
   family: ExitFamily;
   /** Entry origin (e.g. "HOME" | "EXPLORE" | "MOOD_CHECK"), for parity with the existing onDone destinations. */
@@ -120,6 +128,8 @@ function navigateToExit(
  *     in-place done view; vitals modal runs where the activity has one).
  *   - Discard       → leaves to the family landing (no completion, NO refund).
  *   - Keep practicing (X / backdrop) → stay.
+ * Before a minute or a first recording there is nothing to save, so the choices
+ * are only to keep practicing or to leave (see leaveQuestion.ts).
  *
  * Pair with `gestureEnabled: false` on the activity route so the iOS swipe
  * gesture can't bypass the intercept. Returns an element to render in the tree.
@@ -129,6 +139,8 @@ export function useConfirmOnExit({
   activityId,
   isCompleted,
   onSave,
+  work,
+  saves,
   family,
   from,
   packContext,
@@ -137,6 +149,11 @@ export function useConfirmOnExit({
 }: UseConfirmOnExitParams): { exitSheet: React.ReactElement } {
   const isActive = !!activityId;
   const [visible, setVisible] = useState(false);
+  /** Decided when they leave, so the box never changes while it is open. */
+  const [question, setQuestion] = useState(() => leaveQuestion(0));
+  if (activityId && !startedAt.has(activityId)) startedAt.set(activityId, Date.now());
+  const workRef = useRef(work);
+  workRef.current = work;
   // Latch so the Save/Discard navigation isn't re-intercepted by the listener.
   const allowLeave = useRef(false);
   // The intercepted back action, replayed on Discard so the active screen is
@@ -176,6 +193,8 @@ export function useConfirmOnExit({
       if (!isActive || resolveCompleted() || allowLeave.current) return;
       pendingActionRef.current = e.data?.action ?? null;
       e.preventDefault();
+      const since = startedAt.get(activityIdRef.current ?? "") ?? Date.now();
+      setQuestion(leaveQuestion(saves === "always" ? Infinity : Date.now() - since, workRef.current));
       setVisible(true);
     });
     return unsub;
@@ -217,11 +236,11 @@ export function useConfirmOnExit({
     <PromptBottomSheet
       visible={visible}
       onClose={() => setVisible(false)}
-      title="Save this practice?"
-      message="You haven't finished this practice yet. Save your progress to keep it, or discard this attempt."
-      icon="content-save-outline"
-      primaryButton={{ label: "Save & Finish", onPress: handleSave }}
-      secondaryButton={{ label: "Discard", onPress: handleDiscard }}
+      title={question.title}
+      message={question.message}
+      icon={question.canSave ? "content-save-outline" : "timer-outline"}
+      primaryButton={{ label: question.stay, onPress: question.canSave ? handleSave : () => setVisible(false) }}
+      secondaryButton={{ label: question.leave, onPress: handleDiscard }}
       accentColor={accentColor}
       onAccentColor={onAccentColor}
     />

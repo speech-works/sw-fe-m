@@ -55,6 +55,8 @@ export const ReflectionScreen: React.FC = () => {
     activityId: practiceActivityId,
     isCompleted: () => wasMirrorWorkCompleted(practiceActivityId),
     onSave: handleContinue,
+    // What they wrote is worth keeping, however short the session was.
+    work: reflectionText.trim() ? { name: 'reflection', done: true } : undefined,
     family: 'Cognitive',
     packContext,
   });

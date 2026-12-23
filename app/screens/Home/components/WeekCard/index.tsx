@@ -45,7 +45,7 @@ export const WeekCard: React.FC<{
   /** Days are counted in dots. Every other state is about the phone. */
   const phone = view !== null && view.kind !== "days";
   const toCall = (params: { scenarioId?: string; pickScenario?: number }) =>
-    void runIntent("WEEKLY_CALL", navigation, params);
+    void runIntent("WEEKLY_CALL", navigation, { ...params, from: "HOME" });
 
   return (
     <>

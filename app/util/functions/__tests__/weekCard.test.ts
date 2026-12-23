@@ -40,6 +40,19 @@ describe("the week card", () => {
     }
   });
 
+  it("the first week's call shows 3 ticks, also when it is still open in week 2", () => {
+    const open = { open: true, openUntilDate: "2026-12-29", openedWithDays: 3 };
+    for (const daysNeeded of [3, 5])
+      expect(weekCardView(call({ ...open, daysNeeded })).sheetDays).toEqual({ done: 3, needed: 3 });
+    // An older server does not say how many days opened it.
+    expect(weekCardView(call({ ...open, openedWithDays: undefined })).sheetDays).toEqual({ done: 5, needed: 5 });
+  });
+
+  it("a first week whose call is taken or out of reach shows no days at all", () => {
+    for (const c of [{ earnedThisWeek: true }, { canStillEarn: false }])
+      expect(weekCardView(call({ ...c, daysNeeded: 3 })).sheetDays).toBeNull();
+  });
+
   it("an open call wins over a week that cannot earn another", () => {
     const v = weekCardView(call({ open: true, openUntilDate: "2026-12-29", canStillEarn: false }));
     expect(v.kind).toBe("open");
