@@ -105,6 +105,7 @@ export const icons = {
   affirmation: "message-square", // an affirmation
   prompt: "message-circle-question-mark", // a shared question/prompt
   challenge: "flag", // a shared challenge
+  feedback: "comment-text", // tell us what you think
   mood: "smile", // mood
   trend: "arrow-trending", // trend
   trendDown: "arrow-trending-down", // trend, downward

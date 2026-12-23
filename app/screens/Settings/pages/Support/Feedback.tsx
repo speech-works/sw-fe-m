@@ -18,6 +18,7 @@ import {
   Toggle,
   Page,
   Icon,
+  icons,
   IconName,
 } from "../../../../design-system";
 
@@ -155,7 +156,7 @@ const Feedback = () => {
             label="Send Feedback"
             onPress={handleFeedbackSubmit}
             disabled={!isFormValid}
-            leftIcon="send"
+            leftIcon={icons.feedback}
           />
       </Page>
 
