@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
+  FadeIn,
   FadeInDown,
   FadeOutUp,
   useAnimatedStyle,
@@ -17,6 +18,7 @@ import {
   IconButton,
   Text,
   TextLink,
+  duration,
   icons,
   radius,
   size,
@@ -54,6 +56,8 @@ interface Props {
   onBack?: () => void;
   /** Top right before the call. */
   topRight?: React.ReactNode;
+  /** Set once danger was heard in this call: opens the helpline again. */
+  onSupport?: () => void;
 
   headsetReady: boolean;
   onHeadset: () => void;
@@ -151,7 +155,7 @@ export const CallStage: React.FC<Props> = (p) => {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + (Platform.OS === "android" ? 12 : 10) }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, live && p.onSupport ? styles.headerApart : null]}>
         <View style={styles.headerSide}>
           {before && p.onBack ? (
             <IconButton name="arrow-left" onPress={p.onBack} accessibilityLabel="Go back" />
@@ -163,7 +167,24 @@ export const CallStage: React.FC<Props> = (p) => {
           </Text>
         </View>
         <View style={[styles.headerSide, styles.headerEnd]}>
-          {before ? p.topRight : null}
+          {before ? (
+            p.topRight
+          ) : live && p.onSupport ? (
+            <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.reveal)}>
+              <PressableScale
+                onPress={p.onSupport}
+                hitSlop={spacing.sm}
+                accessibilityRole="button"
+                accessibilityLabel="Support. Opens the helpline"
+                style={[styles.support, { backgroundColor: colors.surface.control }]}
+              >
+                <Icon name={icons.heart} size={size.iconXs} color={colors.text.primary} />
+                <Text variant="caption" maxFontSizeMultiplier={1.3}>
+                  Support
+                </Text>
+              </PressableScale>
+            </Animated.View>
+          ) : null}
         </View>
       </View>
 
@@ -296,6 +317,7 @@ export const CallStage: React.FC<Props> = (p) => {
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingBottom: spacing["2xl"], overflow: "hidden" },
   header: { flexDirection: "row", alignItems: "center", height: size.backBtn, paddingHorizontal: spacing.lg, zIndex: 2 },
+  headerApart: { gap: spacing.md },
   headerSide: { minWidth: 88, alignItems: "flex-start" },
   headerEnd: { alignItems: "flex-end" },
   chip: {
@@ -307,6 +329,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
+  },
+  // The size of the "1 call" pill, which has this place before a call.
+  support: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
   },
   who: { alignItems: "center", gap: spacing.xxs, paddingTop: spacing.lg, paddingHorizontal: spacing.xl, zIndex: 2 },
   situation: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 28 },

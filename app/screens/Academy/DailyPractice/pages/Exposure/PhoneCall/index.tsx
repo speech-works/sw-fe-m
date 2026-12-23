@@ -213,6 +213,8 @@ const PhoneCall = () => {
   const [saveFailed, setSaveFailed] = useState(false);
   const [isRetryingSave, setIsRetryingSave] = useState(false);
   const isDoneRef = useRef(false);
+  /** This call had a safety talk: nothing celebrates, asks or reports after it. */
+  const quietRef = useRef(false);
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
     if (inProgram || callLive) return;
@@ -280,7 +282,8 @@ const PhoneCall = () => {
       // widget never dialled, and the picker must stay available.
       setCallLive(startedId !== null);
       if (startedId !== null) {
-        hasDialledRef.current = true;
+          hasDialledRef.current = true;
+        quietRef.current = false;
         setHasDialled(true);
         hasConnectedRef.current = false;
         setHasConnected(false);
@@ -367,10 +370,10 @@ const PhoneCall = () => {
 
       setSaveFailed(false);
       // Capture the id for the post-call report before we clear it below.
-      setReportActivityId(activityId);
+      if (!quietRef.current) setReportActivityId(activityId);
       // Clear the local activity ID state so starting another call creates a new one
       setTrackedActivityId(null);
-      setIsDone(true);
+      if (!quietRef.current) setIsDone(true);
       return true;
     } catch (error) {
       console.error("Failed to complete phone call activity", error);
@@ -410,13 +413,30 @@ const PhoneCall = () => {
   const handleCallEnd = async ({
     shouldComplete,
     reason,
+    safetyTalk,
   }: {
     shouldComplete: boolean;
     reason: string | null;
+    safetyTalk: boolean;
   }) => {
     // Every termination lands here, including the ones that return early below.
     // The line is down the moment this fires, so release the picker first.
     setCallLive(false);
+
+    // The helpline card is the only thing on screen now, so nothing waits for
+    // an answer. The practice is saved in the background, with one more try.
+    if (safetyTalk) {
+      quietRef.current = true;
+      if (!shouldComplete) {
+        await abortCurrentActivity(reason === "technical_difficulty" || reason === null);
+        if (inProgram) setPackActivitySpent(true);
+        return;
+      }
+      if (await markActivityComplete()) return;
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await markActivityComplete();
+      return;
+    }
 
     if (reason === "limit_reached") {
       return;
@@ -533,6 +553,7 @@ const PhoneCall = () => {
         // A program call that never connected is not a call (hasConnected).
         (packContext?.packId ? hasConnectedRef.current : hasDialledRef.current) ||
         isDoneRef.current ||
+        quietRef.current ||
         !currentActivityIdRef.current
       ) {
         return;
@@ -551,7 +572,7 @@ const PhoneCall = () => {
     activityId: (inProgram ? hasConnected : hasDialled)
       ? currentActivityId
       : null,
-    isCompleted: isDone,
+    isCompleted: () => isDoneRef.current || quietRef.current,
     onSave: () => {
       void finishActivity();
     },
@@ -646,6 +667,7 @@ const PhoneCall = () => {
               setHasConnected(true);
             }}
             onDroppedChoice={handleDroppedChoice}
+            onSafetyTalkClosed={handleHeaderBack}
           />
         </View>
 

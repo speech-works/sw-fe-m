@@ -18,7 +18,7 @@ export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
   { id: "harassment", label: "Harassment or bullying" },
   { id: "hate", label: "Hate speech or slurs" },
   { id: "sexual", label: "Sexual or explicit content" },
-  { id: "self_harm", label: "Self-harm or dangerous content" },
+  { id: "self_harm", label: "Someone may be in crisis" },
   { id: "spam", label: "Spam or a scam" },
   { id: "other", label: "Something else" },
 ];
