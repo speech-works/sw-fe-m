@@ -1846,9 +1846,16 @@ const Community = () => {
   };
 
   // Never while another sheet is up: two native modals freeze touch.
-  const voiceQuestion = (
-    <VoiceQuestion ready={!loading && !error && !showWelcome && !codeSheet && !supportSignal} />
-  );
+  const otherSheetUp =
+    showWelcome ||
+    !!codeSheet ||
+    !!supportSignal ||
+    leaveVisible ||
+    blockConfirmVisible ||
+    blockReasonVisible ||
+    !!openRequest ||
+    !!blockRequester;
+  const voiceQuestion = <VoiceQuestion ready={!loading && !error && !otherSheetUp} />;
 
   /**
    * REQUESTS MODE COMES FIRST, before the paired/unpaired split.

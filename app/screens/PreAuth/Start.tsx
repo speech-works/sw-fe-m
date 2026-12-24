@@ -59,7 +59,11 @@ const Start = () => {
   const signedIn = !!useRoute<any>().params?.signedIn;
   const isFocused = useIsFocused();
   const stage = useRef<DoneStageHandle>(null);
-  const answers = useOnboardingDraftStore((s) => s.answers);
+  const draft = useOnboardingDraftStore((s) => s.answers);
+  // A send still on its way can clear the draft while this page is open. The plan keeps what it showed.
+  const shown = useRef(draft);
+  if (Object.keys(draft).length > 0) shown.current = draft;
+  const answers = shown.current;
   const setAnswer = useOnboardingDraftStore((s) => s.setAnswer);
 
   // Someone who left halfway comes back to the first question without an answer.

@@ -48,7 +48,7 @@ export const VoiceQuestion: React.FC<{ ready: boolean }> = ({ ready }) => {
   };
 
   return (
-    <Sheet visible={open && isFocused} onClose={close}>
+    <Sheet visible={open && isFocused} onClose={close} exclusive>
       <View style={styles.body}>
         <Text variant="h2" color="primary" center accessibilityRole="header">
           Talking by voice with other people who stutter feels...
