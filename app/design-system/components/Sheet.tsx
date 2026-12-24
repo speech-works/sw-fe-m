@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Modal,
   View,
@@ -9,7 +9,9 @@ import {
   Dimensions,
   Animated,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
+  PanResponder,
   Platform,
   useWindowDimensions,
 } from "react-native";
@@ -19,6 +21,7 @@ import { useTheme } from "../useTheme";
 import { useKeyboardInset } from "../useKeyboardInset";
 import { radius, space, size, spacing } from "../primitives/scale";
 import { duration } from "../motion";
+import { inPullZone, isPull, pullCloses } from "../sheetPull";
 import {
   hasOpenModalExcept,
   useNativeModalStore,
@@ -29,8 +32,11 @@ import { Text } from "./Text";
 import { Gradient } from "./Gradient";
 
 const { height: SCREEN_H } = Dimensions.get("window");
-/** Decorative drag affordance shown on headerless sheets. */
+/** The bar on headerless sheets. Pull it down to close (see sheetPull.ts). */
 const GRAB_HANDLE = { w: 40, h: 5 } as const;
+/** How long a pulled-down sheet waits for its owner to close it before it comes back up. Long enough for an owner that
+ *  closes by leaving its screen, so that sheet never bounces up on its way out. */
+const REFUSED_MS = 400;
 
 export interface SheetProps {
   visible: boolean;
@@ -94,7 +100,8 @@ export interface SheetProps {
 }
 
 /** Bottom-sheet modal: backdrop (dim, or opaque under a header) that fades in place (never slides), the
- * card + optional header slide up together. Tap the backdrop to close. */
+ * card + optional header slide up together. Tap the backdrop, or pull the top down, to close: both call `onClose` and
+ * nothing else, so a sheet that ignores one ignores the other. */
 export const Sheet: React.FC<SheetProps> = ({
   visible,
   onClose,
@@ -145,12 +152,93 @@ export const Sheet: React.FC<SheetProps> = ({
   // in place). Emil's rule — keep opacity, remove transform/position.
   const reduced = useReducedMotion();
 
+  // --- pull down to close ---
+  const live = useRef({ visible, onClose, header: 0, scrolls: false });
+  live.current.visible = visible;
+  live.current.onClose = onClose;
+  const box = useRef({ top: 0, height: 0 }).current;
+  const scroll = useRef({ view: 0, content: 0 }).current;
+  const measureScroll = (part: Partial<typeof scroll>) => {
+    Object.assign(scroll, part);
+    live.current.scrolls = scroll.content > scroll.view + 1;
+  };
+  // Set from the moment a pull closes the sheet until it is gone or has come back up.
+  const pulledRef = useRef(false);
+  const refusedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pan = useMemo(() => {
+    const back = () => {
+      pulledRef.current = false;
+      // A sheet that is closing owns the slide. Touching it here would stop the exit, and the sheet would never go away.
+      if (!live.current.visible) return;
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: duration.base,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    };
+    const canStartAt = (pageY: number) =>
+      live.current.visible &&
+      !pulledRef.current &&
+      inPullZone({
+        fromTop: pageY - box.top,
+        header: live.current.header,
+        scrolls: live.current.scrolls,
+        typing: Keyboard.isVisible(),
+      });
+    // `from` is how far the finger had gone when the pull began, so the sheet never jumps to catch up. null: not a pull.
+    let from: number | null = null;
+    // With the keyboard up, people pull down to put it away, not to throw away what they typed. So the first pull does
+    // only that, and the sheet stays.
+    let hidKeyboard = false;
+    return PanResponder.create({
+      // RN's Modal takes every touch as it lands, and then nobody inside it is asked about moves. So the top strip has to
+      // take its own. Only the strip: a touch anywhere else is left exactly as it was.
+      onStartShouldSetPanResponder: (e) => canStartAt(e.nativeEvent.pageY),
+      // A finger that landed on a button in the strip: the button keeps the tap, a downward pull is ours.
+      onMoveShouldSetPanResponder: (_, g) => isPull(g.dx, g.dy, g.numberActiveTouches) && canStartAt(g.moveY - g.dy),
+      // Never lock native scrolling (Android), whatever the finger is on.
+      onShouldBlockNativeResponder: () => false,
+      onPanResponderGrant: () => {
+        from = null;
+        hidKeyboard = false;
+      },
+      onPanResponderMove: (_, g) => {
+        if (!live.current.visible || hidKeyboard) return;
+        if (from === null) {
+          if (!isPull(g.dx, g.dy, g.numberActiveTouches)) return;
+          if (Keyboard.isVisible()) {
+            hidKeyboard = true;
+            Keyboard.dismiss();
+            return;
+          }
+          from = g.dy;
+        }
+        translateY.setValue(Math.max(0, g.dy - from));
+      },
+      onPanResponderRelease: (_, g) => {
+        if (from === null || !live.current.visible) return;
+        if (!pullCloses(g.dy - from, g.vy, box.height)) return back();
+        pulledRef.current = true;
+        refusedTimer.current = setTimeout(back, REFUSED_MS);
+        live.current.onClose();
+      },
+      onPanResponderTerminate: () => {
+        if (from !== null) back();
+      },
+    });
+  }, [translateY, box]);
+  useEffect(() => () => { if (refusedTimer.current) clearTimeout(refusedTimer.current); }, []);
+
   // NOTE: this sheet runs on the RN `Animated` engine (not Reanimated), so it can't
   // consume the Reanimated `easing.*` bezier worklets. Durations ARE tokenized
   // (`duration.fast`/`sheetIn`/`sheetOut`); the curves use RN's native out/in-cubic as
   // the engine-local analog of `easing.out`/`easing.in`. This is the one motion
   // engine-boundary exception (cf. the count-up rAF in AnimatedNumber).
   useEffect(() => {
+    if (refusedTimer.current) clearTimeout(refusedTimer.current);
+    const pulled = pulledRef.current;
+    pulledRef.current = false;
     if (visible) {
       let cancelled = false;
       let unsub: (() => void) | undefined;
@@ -224,7 +312,8 @@ export const Sheet: React.FC<SheetProps> = ({
               Animated.timing(translateY, {
                 toValue: SCREEN_H,
                 duration: duration.sheetOut,
-                easing: Easing.in(Easing.cubic),
+                // After a pull it is already moving: an ease-in would stop it for a moment first.
+                easing: pulled ? Easing.out(Easing.quad) : Easing.in(Easing.cubic),
                 useNativeDriver: true,
               }),
             ]),
@@ -247,6 +336,7 @@ export const Sheet: React.FC<SheetProps> = ({
     [sheetId],
   );
 
+  if (!hasHeader) live.current.header = 0;
   if (!mounted) return null;
 
   // What the fade must end on: the bottom of a gradient sheet, or its solid
@@ -293,6 +383,8 @@ export const Sheet: React.FC<SheetProps> = ({
       <View style={styles.scrollWrap}>
         <ScrollView
           bounces={false}
+          onLayout={(e) => measureScroll({ view: e.nativeEvent.layout.height })}
+          onContentSizeChange={(_, h) => measureScroll({ content: h })}
           showsVerticalScrollIndicator={false}
           /**
            * WITHOUT THIS, EVERY CONTROL IN A SHEET IS DEAD WHILE THE KEYBOARD
@@ -426,7 +518,16 @@ export const Sheet: React.FC<SheetProps> = ({
             unit takes its content height whatever the container has left, and
             a `flex-end` column spills the excess off the TOP — the header is
             the first thing to go. */}
-        <Animated.View style={{ flexShrink: 1, transform: [{ translateY }] }} onLayout={above ? e => setUnitH(e.nativeEvent.layout.height) : undefined}>
+        <Animated.View
+          {...pan.panHandlers}
+          style={{ flexShrink: 1, transform: [{ translateY }] }}
+          onLayout={(e) => {
+            const { y, height } = e.nativeEvent.layout;
+            box.top = y;
+            box.height = height;
+            if (above) setUnitH(height);
+          }}
+        >
           {above && unitH > 0 ? (
             // zero height: takes no room in the sheet; its child hangs upward from the card's top edge
             <View pointerEvents="none" style={{ height: 0, overflow: "visible", zIndex: 0 }}>
@@ -434,7 +535,7 @@ export const Sheet: React.FC<SheetProps> = ({
             </View>
           ) : null}
           {hasHeader ? (
-            <View style={styles.header}>
+            <View style={styles.header} onLayout={(e) => { live.current.header = e.nativeEvent.layout.height; }}>
               {/* The title yields to the actions, never the other way round: a
                   long title with two buttons beside it used to push the close
                   button off the right edge of the screen. */}
