@@ -1,4 +1,4 @@
-import { CommonActions, createNavigationContainerRef, StackActions } from "@react-navigation/native";
+import { CommonActions, createNavigationContainerRef, StackActions, TabActions } from "@react-navigation/native";
 
 export const navigationRef = createNavigationContainerRef<any>();
 
@@ -28,7 +28,7 @@ function pagesInExploreTab() {
   const tab = tabs.routes[tabs.index ?? 0];
   const stack = tab?.name === "EXPLORE" ? tab.state : undefined;
   // Home can open a page there before the tab was ever used: then it is the first one.
-  return stack && (stack.index || stack.routes[0]?.name !== "Explore") ? stack : null;
+  return stack && (stack.index || stack.routes[0]?.name !== "Explore") ? { stack, tabs } : null;
 }
 
 /**
@@ -39,14 +39,19 @@ function pagesInExploreTab() {
 export function goHome() {
   if (!navigationRef.isReady()) return;
   const open = pagesInExploreTab();
-  if (open?.key) {
+  if (open?.stack.key) {
+    const { stack, tabs } = open;
     const close =
-      open.routes[0]?.name === "Explore"
+      stack.routes[0]?.name === "Explore"
         ? StackActions.popToTop()
         : // The whole state, not part of it: a part is not filled in yet when it is read back below.
-          CommonActions.reset({ ...open, index: 0, routes: [{ name: "Explore" }] } as Parameters<typeof CommonActions.reset>[0]);
-    navigationRef.dispatch({ ...close, target: open.key });
+          CommonActions.reset({ ...stack, index: 0, routes: [{ name: "Explore" }] } as Parameters<typeof CommonActions.reset>[0]);
+    navigationRef.dispatch({ ...close, target: stack.key });
     if (pagesInExploreTab()) return;
+    // Straight to the tab. `openTab` only leaves a wish in the params, and that is
+    // lost while Explore draws for the first time: Back ended on Explore.
+    navigationRef.dispatch({ ...TabActions.jumpTo("HOME"), target: tabs.key });
+    return;
   }
   openTab("HOME");
 }

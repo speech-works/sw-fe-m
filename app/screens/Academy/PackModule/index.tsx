@@ -23,6 +23,7 @@ import {
   TextBlockContent,
 } from "../../../api/packs/types";
 import { getProgramGoals } from "../../../api/programGoals";
+import { getWhatNext } from "../../../api/whatNext";
 import { ProgramGoal } from "../../../api/programGoals/types";
 import { DailyLog } from "../../Programs/DailyLog";
 import { DayDone } from "../../../components/Pack/DayDone";
@@ -1269,6 +1270,12 @@ const PackModuleScreen = () => {
         );
         if (goalState.needsReport) {
           navigation.replace("ProgramGoalsReport", { packId });
+          return;
+        }
+        // A program that asks for no goals has no report, so it ends here.
+        // Only the finish itself: doing the last day again asks nothing.
+        if (finishedOnLastDay && !goalState.goals.length && (await getWhatNext(packId)).ask) {
+          navigation.replace("ProgramEnding", { packId });
           return;
         }
       } catch {

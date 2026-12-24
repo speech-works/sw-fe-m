@@ -28,6 +28,7 @@ import ProgramDetailScreen from "../../../screens/Programs/ProgramDetail";
 import GoalsAskScreen from "../../../screens/Programs/GoalsAsk";
 import ReachScreen from "../../../screens/Programs/Reach";
 import GoalsReportScreen from "../../../screens/Programs/GoalsReport";
+import ProgramEndingScreen from "../../../screens/Programs/ProgramEnding";
 import PaymentStackNavigator from "../PaymentStack";
 import DPStackNavigator from "./DailyPracticeStack";
 import LibStackNavigator from "./LibraryStack";
@@ -60,6 +61,11 @@ export default function ExploreStackNavigator() {
       <Stack.Screen
         name="ProgramGoalsReport"
         component={GoalsReportScreen}
+        options={{ gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="ProgramEnding"
+        component={ProgramEndingScreen}
         options={{ gestureEnabled: false }}
       />
       <Stack.Screen name="PackModule" component={PackModuleScreen} />

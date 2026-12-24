@@ -14,7 +14,7 @@ describe("going to a tab", () => {
     ({
       index: 0,
       routes: [
-        { name: "Root", state: { index: 1, routes: [{ name: "HOME" }, { name: "EXPLORE", state: { key: "explore", index, routes: [{ name: first }] } }] } },
+        { name: "Root", state: { key: "tabs", index: 1, routes: [{ name: "HOME" }, { name: "EXPLORE", state: { key: "explore", index, routes: [{ name: first }] } }] } },
       ],
     }) as any;
   beforeEach(() => {
@@ -58,14 +58,16 @@ describe("going to a tab", () => {
     rootState.mockReturnValueOnce(explore(2)).mockReturnValueOnce(explore(0));
     goHome();
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "POP_TO_TOP", target: "explore" }));
-    expect(sent).toHaveBeenCalledWith("Root", { screen: "HOME" }, { pop: true });
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "JUMP_TO", payload: { name: "HOME", params: undefined }, target: "tabs" });
   });
 
   it("closes a page that is the tab's first one", () => {
     rootState.mockReturnValueOnce(explore(0, "MoodCheckStack")).mockReturnValueOnce(explore(0));
     goHome();
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "RESET", target: "explore" }));
-    expect(sent).toHaveBeenCalledTimes(1);
+    // Not through the params: that wish is lost while Explore draws for the first time.
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "JUMP_TO", target: "tabs" }));
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it("sends the whole state of the tab, so the read after it is right", () => {
@@ -84,5 +86,6 @@ describe("going to a tab", () => {
     rootState.mockReturnValue(explore(2));
     goHome();
     expect(sent).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });
