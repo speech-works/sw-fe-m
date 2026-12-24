@@ -10,8 +10,10 @@ import { ToolType } from "../tools/types";
 import type { MirrorWorkComparison } from "../../screens/Academy/DailyPractice/pages/MirrorWork/util/mirrorReflection/types";
 
 import { EVENT_NAMES } from "../../stores/events/constants";
+import { isOutOfEnergy } from "../../util/functions/energy";
 import { dispatchCustomEvent } from "../../util/functions/events";
 import { useCelebrationStore } from "../../stores/celebration";
+import { useUserStore } from "../../stores/user";
 
 interface CreateActivitySessionReq {
   sessionId?: string; // Optional: backend handles auto-session creation
@@ -117,12 +119,17 @@ export async function startPracticeActivity({
       "<< API: Practice Activity Started Successfully",
       response.data,
     );
+    // Starting took energy, also if they leave half way: Home shows what is left.
+    void useUserStore.getState().fetchUser();
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
       const { errorCode } = error.response.data;
 
-      if (suppressErrorModal) {
+      if (isOutOfEnergy(error)) {
+        // One sheet for every practice, whoever started it.
+        dispatchCustomEvent(EVENT_NAMES.SHOW_NO_ENERGY);
+      } else if (suppressErrorModal) {
         /* The caller has a better answer than a generic dialog — the phone-call
            screen opens its own sheet for NO_CREDITS. Showing both meant two
            native modals presented at once, which is not merely ugly: it freezes

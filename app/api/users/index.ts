@@ -57,6 +57,16 @@ export interface User {
     store?: "app_store" | "play_store" | "stripe" | "unknown" | null;
   };
   level?: number;
+  /**
+   * Energy: how much they can practise before they have to wait. Counted in
+   * points. Read it only through util/functions/energy.ts.
+   */
+  currentStamina?: number;
+  /** ISO time from which the running point comes back. */
+  lastStaminaUpdate?: string;
+  maxStaminaCap?: number;
+  staminaRegenRateMs?: number;
+  practiceStaminaCost?: number;
 
   createdAt?: Date;
   updatedAt?: Date;

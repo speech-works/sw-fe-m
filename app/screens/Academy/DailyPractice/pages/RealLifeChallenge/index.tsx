@@ -53,6 +53,7 @@ enum ChallengeStep {
 import { PracticeActivity } from "../../../../../api/practiceActivities/types";
 import { PackContext } from "../../../../../utils/packActivityNavigation";
 import { goHome } from "../../../../../util/functions/navigation";
+import { isOutOfEnergy } from "../../../../../util/functions/energy";
 
 type RealLifeChallengeParams = {
   id?: string;
@@ -258,12 +259,16 @@ const RealLifeChallenge = () => {
     logTag: "RealLifeChallenge",
     // RealLifeChallenge historically does not emit ACTIVITY_STARTED analytics.
     trackStart: false,
+    rethrowErrors: true,
   });
 
   // Auto-start activity on mount if not already started
   useEffect(() => {
     if (!packContext?.alreadyStarted && currentStep === ChallengeStep.INSTRUCTION && !isFetching && challengeData) {
-      markActivityStart();
+      markActivityStart().catch((error) => {
+        // Refused, so nothing done here could be saved. The energy sheet says why.
+        if (isOutOfEnergy(error)) navigation.goBack();
+      });
     }
   }, [isFetching, challengeData]);
 

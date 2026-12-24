@@ -11,5 +11,7 @@ export const EVENT_NAMES = {
   STOP_ONBOARDING: "STOP_ONBOARDING",
   SHOW_ERROR_MODAL: "SHOW_ERROR_MODAL",
   SHOW_SUCCESS_MODAL: "SHOW_SUCCESS_MODAL",
+  /** A practice was refused: no energy left. EnergySheet answers it. */
+  SHOW_NO_ENERGY: "SHOW_NO_ENERGY",
   // Add more event names as needed
 };

@@ -57,6 +57,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CDPStackRouteProp } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/CognitivePracticeStack/types";
 import { showErrorBottomSheet } from "../../../../../../util/functions/bottomSheet";
+import { isOutOfEnergy } from "../../../../../../util/functions/energy";
 import SyncLoader from "../../../../../../components/SyncLoader";
 import ReframeWeather, { reframeSkyTop } from "./components/ReframeWeather";
 import ReframeCard from "./components/ReframeCard";
@@ -342,6 +343,8 @@ const Reframe = () => {
     try {
       await markActivityStart();
     } catch (error: any) {
+      // Answered already, by the energy sheet.
+      if (isOutOfEnergy(error)) return;
       console.error("Error starting reframe practice:", error);
       if (error?.response?.data?.errorCode === "PACK_NOT_OWNED") {
         showErrorBottomSheet(

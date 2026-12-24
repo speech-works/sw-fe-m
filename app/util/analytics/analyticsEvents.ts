@@ -111,6 +111,9 @@ export const ANALYTICS_EVENTS = {
     PAYMENT_COMPLETED: 'payment_completed',          // props: { planId, catalogKey, amountInr }
     PAYMENT_FAILED: 'payment_failed',             // props: { planId, catalogKey, amountInr, reason }
 
+    // ── Energy ────────────────────────────────────────────────────────
+    STAMINA_DEPLETED: 'stamina_depleted',            // a practice was refused; props: none
+
     // ── Community ─────────────────────────────────────────────────────
     COMMUNITY_POST_VIEWED: 'community_post_viewed',
     COMMUNITY_POST_CREATED: 'community_post_created',

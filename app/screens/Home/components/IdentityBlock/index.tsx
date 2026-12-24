@@ -1,10 +1,21 @@
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import PressableScale from "../../../../components/PressableScale";
 import { UserAvatar } from "../../../../components/UserAvatar";
-import { fonts, ProgressRing, radius, spacing, Text, useTheme } from "../../../../design-system";
+import {
+  fonts,
+  Icon,
+  icons,
+  ProgressRing,
+  radius,
+  size,
+  spacing,
+  Text,
+  useTheme,
+} from "../../../../design-system";
+import { useEnergy } from "../../../../hooks/useEnergy";
 import { useAvatarSavedStore } from "../../../../stores/avatarSaved";
 import { useUserStore } from "../../../../stores/user";
 import { WeekCard } from "../WeekCard";
@@ -18,8 +29,9 @@ import { usePriorityCard } from "./PriorityCard/usePriorityCard";
  * person's own card. With no answer about the Weekly Call, their own card takes
  * the whole row.
  *
- * THE RING NEVER SHOWS THE LEVEL (founder, 24 Dec 2026): a circle that closes
- * says the journey ends. The level lives in Settings and on the progress page.
+ * THE RING IS THEIR ENERGY (founder, 24 Dec 2026): how much they can still
+ * practise. Each finished practice takes a fifth, and it comes back with time.
+ * It never shows the level: a circle that closes for good says the journey ends.
  *
  * THE CARD'S HEIGHT IS FULL. minHeight 138 less padding leaves 106: the ring's
  * 70, one row of text at 28, and 8 between them. `space-between` does not warn
@@ -61,6 +73,8 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
     acknowledge: acknowledgePriorityCard,
   } = usePriorityCard();
   const weeklyCall = useWeeklyCall(refreshKey);
+  // Null until the server has said: the ring is then a plain frame.
+  const energy = useEnergy(useIsFocused());
 
   const card = [
     styles.card,
@@ -69,7 +83,7 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
   ];
 
   return (
-    <View style={styles.row}>
+    <View style={styles.cards}>
       {/* An open call always comes first. The server also keeps the other
           cards back in the first week and while a call is open. */}
       {priorityCard && !weeklyCall?.open ? (
@@ -87,15 +101,15 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
         style={card}
         accessibilityRole="button"
         accessibilityLabel={
-          user?.avatarManifest
-            ? "Your avatar. Opens the avatar studio."
-            : "Your avatar, not personalised yet. Opens the avatar studio."
+          (user?.avatarManifest ? "Your avatar. " : "Your avatar, not personalised yet. ") +
+          (energy ? `Practices left: ${energy.practices}. ` : "") +
+          "Opens the avatar studio."
         }
       >
         <View style={styles.inner}>
           <View style={styles.avatar}>
             <ProgressRing
-              progress={0}
+              progress={(energy?.percent ?? 0) / 100}
               size={RING.size}
               strokeWidth={RING.stroke}
               color={colors.accentGraphic}
@@ -107,9 +121,19 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
             </ProgressRing>
           </View>
 
-          <Text variant="h2" color="primary" numberOfLines={1} style={styles.name}>
-            Avatar
-          </Text>
+          <View style={styles.row}>
+            <Text variant="h2" color="primary" numberOfLines={1} style={styles.name}>
+              Avatar
+            </Text>
+            {energy ? (
+              <View style={styles.energy}>
+                <Icon name={icons.energy} size={size.iconXs} color={colors.text.accent} />
+                <Text variant="caption" color="accent">
+                  {energy.practices} left
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {/* Mounted only for the second it takes to cross. */}
@@ -120,9 +144,19 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
 };
 
 const styles = StyleSheet.create({
-  row: {
+  cards: {
     flexDirection: "row",
     gap: spacing.lg,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  energy: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
   },
   card: {
     flex: 1,
@@ -140,6 +174,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   name: {
+    flexShrink: 1,
     letterSpacing: -0.3,
     fontFamily: fonts.extrabold,
   },

@@ -17,6 +17,7 @@ import { MirrorWorkData, MirrorWorkDayCopy } from './types';
 import { selectSessionPrompts } from './util/promptSelection';
 import { loadSeenOpeners, recordSeenOpener } from './util/promptSelectionStorage';
 import { useMarkActivityStart } from '../../../../../hooks/useMarkActivityStart';
+import { isOutOfEnergy } from '../../../../../util/functions/energy';
 import { getCognitivePracticeByType } from '../../../../../api/dailyPractice';
 import { CognitivePracticeType } from '../../../../../api/dailyPractice/types';
 import { PracticeActivityContentType } from '../../../../../api/practiceActivities/types';
@@ -184,6 +185,8 @@ export const PrepScreen: React.FC = () => {
       try {
         activityId = await markActivityStart();
       } catch (e: any) {
+        // Refused, not failed: the energy sheet says when it opens again.
+        if (isOutOfEnergy(e)) return;
         console.warn('[MirrorWorkPrep] start failed; opening session ungamified:', e);
       }
 

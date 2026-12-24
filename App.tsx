@@ -4,6 +4,7 @@ import React, { useEffect, useMemo } from "react";
 import { AppState, StyleSheet } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { PostHogProvider } from "posthog-react-native";
+import EnergySheet from "./app/components/EnergySheet";
 import OutcomeModal from "./app/components/OutcomeModal";
 import NotificationAsk from "./app/components/NotificationAsk";
 // Safe-area probe for the Android bottom-inset question. Renders NOTHING
@@ -396,6 +397,8 @@ const App: React.FC = () => {
                     <ThemedNavRoot>
                       <MainNavigator />
                       <OutcomeModal />
+                      {/* A practice was refused: when the next one opens. */}
+                      <EnergySheet />
                       {/* Our own notification ask, before the phone's dialog (askNotificationsNicely). */}
                       <NotificationAsk />
                       <InsetProbe />
