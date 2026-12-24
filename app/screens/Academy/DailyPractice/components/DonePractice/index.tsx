@@ -20,9 +20,9 @@ import {
   SchemeStatusBar,
 } from "../../../../../design-system";
 import Reminder from "../Reminder";
-import { submitOnboardingAnswers } from "../../../../../api/onboarding";
 import { MOMENTS, START_KEYS, type Moment } from "../../../../../constants/startQuestions";
 import { useStartAskedStore } from "../../../../../stores/startAsked";
+import { sendLateAnswers } from "../../../../../util/functions/sendLateAnswers";
 import { StepBox } from "./StepBox";
 import { phoneTime, setDailyReminder } from "./setDailyReminder";
 import { mapPracticeToCategory } from "../../../../../constants/reminderTemplates";
@@ -231,7 +231,8 @@ const DonePractice = ({
     if (!key) return setAsking(false);
     setPracticeMoment(key);
     void stage.current?.react();
-    void submitOnboardingAnswers({ answers: { [START_KEYS.MOMENT]: key } }).catch(() => undefined);
+    useStartAskedStore.getState().keepUnsent(START_KEYS.MOMENT, key);
+    void sendLateAnswers();
     setTimeout(() => live.current.here && setAsking(false), ANSWER_SHOWN_MS);
   };
   // The phone's permission question waits until the new level has had its card.

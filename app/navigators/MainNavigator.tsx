@@ -14,6 +14,7 @@ import {
   useOnboardingNudgeStore,
 } from "../stores/onboardingNudge";
 import { useOnboardingDraftStore } from "../stores/onboardingDraft";
+import { useSendLateAnswers } from "./useSendLateAnswers";
 import { useSendStartAnswers } from "./useSendStartAnswers";
 
 export default function MainNavigator() {
@@ -122,6 +123,7 @@ export default function MainNavigator() {
     return unsub;
   }, [draftHydrated]);
   const sending = useSendStartAnswers(isLoggedIn, userId, draftHydrated);
+  useSendLateAnswers(isLoggedIn);
 
   // An account without start answers is asked, once. Not while finished answers
   // still wait on the phone, and not before storage has said what it holds.

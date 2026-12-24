@@ -21,6 +21,7 @@ import {
   icons,
   Button,
   Gradient,
+  withAlpha,
 } from "../../../../../../design-system";
 import { PipWaiting } from "../../../../../../components/Pip/PipWaiting";
 
@@ -387,6 +388,17 @@ const PhoneCallReport: React.FC<Props> = ({
         )}
       </ScrollView>
 
+      {/* Scrolled text fades out before it reaches the clock. */}
+      <View pointerEvents="none" style={styles.topFade}>
+        <View style={{ height: insets.top, backgroundColor: colors.background.canvas }} />
+        <Gradient
+          colors={[colors.background.canvas, withAlpha(colors.background.canvas, 0)]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.topFadeEdge}
+        />
+      </View>
+
       {/* Bottom fade — content dissolves into the canvas before the floating CTA
           (matches the Page footer + recorder dock). */}
       <View
@@ -540,6 +552,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   transcriptSpeaker: { fontFamily: fonts.extrabold },
+
+  topFade: { position: "absolute", top: 0, left: 0, right: 0 },
+  topFadeEdge: { height: spacing.xl },
 
   // CTA
   footerScrim: {
