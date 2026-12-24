@@ -67,6 +67,7 @@ import {
   size,
   duration,
   easing,
+  iconTileFor,
 } from "../../design-system";
 import {
   BuddySummary,
@@ -1636,7 +1637,7 @@ const Community = () => {
           <UserAvatar manifest={manifest} size={85} accessibilityLabel={label} />
         </View>
       ) : (
-        <View style={[styles.pAvatarFallback, { backgroundColor: colors.surface.control }]}>
+        <View style={[styles.pAvatarFallback, { backgroundColor: colors.surface.controlOnCard }]}>
           <Text variant="h3" color="accent">{initials}</Text>
         </View>
       );
@@ -1685,7 +1686,7 @@ const Community = () => {
             {/* Bond Level — hero tile */}
             <View style={[styles.bondCard, { backgroundColor: colors.accent.warning }, accentEdge(colors, "warning")]}>
               <View style={styles.tierRow}>
-                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.default, marginBottom: 0 }]}>
+                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.nestedCard, marginBottom: 0 }]}>
                   {/* Server-driven MCI glyph — behavior-frozen passthrough (see import note). */}
                   <MaterialCommunityIcons
                     name={(team?.bondStageIcon as any) ?? "account-heart"}
@@ -1695,7 +1696,7 @@ const Community = () => {
                     // (~1.5:1) but correct on the dark one; pick per scheme so the
                     // hue-carrying ink is legible in both — dark accentOn cut on
                     // light, bright accent on dark.
-                    color={bestForeground(colors.surface.default, [
+                    color={bestForeground(colors.surface.nestedCard, [
                       colors.accent.warning,
                       colors.accentOn.warning,
                     ])}
@@ -1723,11 +1724,11 @@ const Community = () => {
             {/* Two stat tiles */}
             <View style={styles.statsRow}>
               <View style={[styles.statTile, { backgroundColor: colors.accent.purple }, accentEdge(colors, "purple")]}>
-                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.default }]}>
+                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.nestedCard }]}>
                   <Icon
                     name={icons.energy}
                     size={size.icon}
-                    color={bestForeground(colors.surface.default, [
+                    color={bestForeground(colors.surface.nestedCard, [
                       colors.accent.purple,
                       colors.accentOn.purple,
                     ])}
@@ -1737,11 +1738,11 @@ const Community = () => {
                 <Text variant="eyebrow" color={colors.accentOn.purple} style={[styles.statTileLabel]}>GROWTH THIS WEEK</Text>
               </View>
               <View style={[styles.statTile, { backgroundColor: colors.accent.info }, accentEdge(colors, "info")]}>
-                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.default }]}>
+                <View style={[styles.statIconCircle, { backgroundColor: colors.surface.nestedCard }]}>
                   <Icon
                     name={icons.daysTogether}
                     size={size.icon}
-                    color={bestForeground(colors.surface.default, [
+                    color={bestForeground(colors.surface.nestedCard, [
                       colors.accent.info,
                       colors.accentOn.info,
                     ])}
@@ -1781,8 +1782,8 @@ const Community = () => {
           <View style={[styles.actionGroup, { backgroundColor: colors.surface.elevated }, elevation.e1]}>
             {/* Share Progress */}
             <PressableScale style={styles.actionRow} scaleTo={0.98} onPress={() => handleConsent(!iShare)}>
-              <View style={[styles.actionIconSquare, { backgroundColor: colors.surface.control }]}>
-                <Icon name={icons.stats} size={size.tabIcon} color={colors.text.primary} />
+              <View style={[styles.actionIconSquare, { backgroundColor: colors.iconTile[iconTileFor(icons.stats)].bg }]}>
+                <Icon name={icons.stats} size={size.tabIcon} color={colors.iconTile[iconTileFor(icons.stats)].on} />
               </View>
               <View style={styles.actionTextWrap}>
                 <Text variant="title">Share my progress</Text>
@@ -1798,8 +1799,8 @@ const Community = () => {
                 ("Learn more about community") described a screen that doesn't
                 exist: this one is organizations and crisis helplines. */}
             <PressableScale style={styles.actionRow} scaleTo={0.98} onPress={() => navigation.navigate("Resources")}>
-              <View style={[styles.actionIconSquare, { backgroundColor: colors.surface.control }]}>
-                <Icon name={icons.support} size={size.tabIcon} color={colors.text.primary} />
+              <View style={[styles.actionIconSquare, { backgroundColor: colors.iconTile[iconTileFor(icons.support)].bg }]}>
+                <Icon name={icons.support} size={size.tabIcon} color={colors.iconTile[iconTileFor(icons.support)].on} />
               </View>
               <View style={styles.actionTextWrap}>
                 <Text variant="title">Stuttering support</Text>

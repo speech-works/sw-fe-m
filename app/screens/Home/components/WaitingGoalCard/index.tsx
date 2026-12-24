@@ -197,7 +197,7 @@ export function WaitingGoalCard({
         kind === "primary"
           ? [{ backgroundColor: colors.action.primary }, primaryEdge(colors)]
           : {
-              backgroundColor: colors.surface.control,
+              backgroundColor: colors.surface.controlOnCard,
               borderColor: colors.border.strong,
               borderWidth: StyleSheet.hairlineWidth,
             },

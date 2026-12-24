@@ -74,7 +74,7 @@ const CAROUSEL_HEIGHT = Math.min(height * 0.28, 250); // Scale the picture with 
 const AVATAR_SIZE = Math.min(width * 0.8, (CAROUSEL_HEIGHT * 372) / 322);
 
 const RulerTicks = React.memo(() => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <>
       {Array.from({ length: 40 }).map((_, i) => (
@@ -82,9 +82,9 @@ const RulerTicks = React.memo(() => {
           key={i}
           style={[
             styles.rulerLine,
-            { backgroundColor: colors.border.default },
+            { backgroundColor: scheme === "dark" ? colors.border.default : colors.surface.control },
             i % 5 === 0
-              ? { height: 24, backgroundColor: colors.border.strong }
+              ? { height: 24, backgroundColor: colors.border.mark }
               : {},
           ]}
         />
@@ -238,7 +238,7 @@ const MoodCheck = () => {
           <View
             style={[
               styles.pillContainer,
-              { backgroundColor: colors.surface.control },
+              { backgroundColor: colors.surface.controlOnPage },
             ]}
           >
             {emotions.map((emo, index) => (

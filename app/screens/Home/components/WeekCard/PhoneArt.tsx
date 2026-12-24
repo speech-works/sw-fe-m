@@ -130,13 +130,15 @@ const HopOnRing: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 /** The small card's art. Open: the phone hops out over the card's top edge, so the card must not clip. */
 export const CardPhone: React.FC<{ open: boolean; cardRadius: number }> = ({ open, cardRadius }) => {
   const { colors, scheme } = useTheme();
-  const light = scheme === "light" ? 1.4 : 1;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[StyleSheet.absoluteFill, { overflow: "hidden", borderRadius: cardRadius }]}>
-        <View style={{ position: "absolute", right: open ? -70 : -80, top: -90 }}>
-          <SoftGlow size={260} color={colors.accent.warning} strength={(open ? 0.55 : 0.12) * light} />
-        </View>
+        {/* The light scheme is flat: the phone stands there without a glow. */}
+        {scheme === "dark" ? (
+          <View style={{ position: "absolute", right: open ? -70 : -80, top: -90 }}>
+            <SoftGlow size={260} color={colors.accent.warning} strength={open ? 0.55 : 0.12} />
+          </View>
+        ) : null}
         {open ? null : (
           <View style={{ position: "absolute", right: 6, top: 8 }}>
             <Handset size={74} />
@@ -173,13 +175,15 @@ export const LitPhone: React.FC<{ size: number; glow: number; open: boolean; amo
   const offset = (size - glow) / 2;
   return (
     <View style={{ width: size, height: size }}>
-      <Animated.View style={[{ position: "absolute", left: offset, top: offset }, light]}>
-        <SoftGlow
-          size={glow}
-          color={colors.accent.warning}
-          strength={(scheme === "light" ? 0.38 : 0.2) * (0.4 + 0.6 * amount)}
-        />
-      </Animated.View>
+      {scheme === "dark" ? (
+        <Animated.View style={[{ position: "absolute", left: offset, top: offset }, light]}>
+          <SoftGlow
+            size={glow}
+            color={colors.accent.warning}
+            strength={0.2 * (0.4 + 0.6 * amount)}
+          />
+        </Animated.View>
+      ) : null}
       <Handset size={size} ringing={open} />
     </View>
   );

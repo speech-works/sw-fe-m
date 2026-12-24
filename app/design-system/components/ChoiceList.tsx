@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text as RNText, View } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { radius, spacing } from "../primitives/scale";
 import { fonts } from "../primitives/fonts";
 import { haptics } from "../haptics";
@@ -57,6 +58,7 @@ export function ChoiceList({
   accessibilityPrefix,
 }: ChoiceListProps) {
   const { colors } = useTheme();
+  const rowFill = useControlFill();
   const ring = accent ?? colors.action.primary;
   const tick = onAccent ?? colors.action.onPrimary;
 
@@ -81,7 +83,7 @@ export function ChoiceList({
             style={[
               styles.row,
               {
-                backgroundColor: colors.surface.control,
+                backgroundColor: rowFill,
                 borderColor: on ? ring : colors.border.default,
                 opacity: off ? 0.5 : 1,
               },
@@ -91,7 +93,7 @@ export function ChoiceList({
               style={[
                 styles.mark,
                 multiple && styles.tickBox,
-                { borderColor: on ? ring : colors.border.strong },
+                { borderColor: on ? ring : colors.border.mark },
                 multiple && on && { backgroundColor: ring },
               ]}
             >

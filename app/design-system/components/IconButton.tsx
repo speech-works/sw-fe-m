@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { size as sizes } from "../primitives/scale";
 import { Icon, IconName } from "./Icon";
 
@@ -26,7 +27,8 @@ export const IconButton: React.FC<IconButtonProps> = ({
   color,
   accessibilityLabel,
 }) => {
-  const { colors, scheme, elevation } = useTheme();
+  const { colors } = useTheme();
+  const controlFill = useControlFill();
   const isControl = variant === "control";
   return (
     <PressableScale
@@ -43,10 +45,9 @@ export const IconButton: React.FC<IconButtonProps> = ({
         },
         isControl
           ? {
-              backgroundColor: scheme === "dark" ? colors.surface.control : colors.surface.inverse,
-              ...(scheme === "dark"
-                ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border.strong }
-                : elevation.e2),
+              backgroundColor: controlFill,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: colors.border.strong,
             }
           : { backgroundColor: "transparent" },
       ]}

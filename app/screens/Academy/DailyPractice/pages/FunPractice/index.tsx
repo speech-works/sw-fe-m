@@ -122,7 +122,7 @@ const FunPractice = () => {
                       {item.iconName === "fun-roleplay" ? (
                         <AnimatedRoleplayIcon
                           size={80}
-                          housing={colors.surface.default}
+                          housing={colors.surface.nestedCard}
                         />
                       ) : (
                         <PracticeIcon
@@ -139,7 +139,7 @@ const FunPractice = () => {
                 <View
                   style={[
                     styles.startChip,
-                    { backgroundColor: colors.surface.default },
+                    { backgroundColor: colors.surface.nestedCard },
                   ]}
                 >
                   <Icon name={icons.play} size={size.iconXs} color={colors.text.primary} />

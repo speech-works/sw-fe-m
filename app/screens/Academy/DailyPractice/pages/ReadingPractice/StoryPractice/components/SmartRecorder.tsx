@@ -13,6 +13,7 @@ import {
   useTheme,
   darkenForContrast,
   AA_LARGE,
+  OnCard,
 } from "../../../../../../../design-system";
 import { useAppBackgrounded } from "../../../../../../../hooks/useAppBackgrounded";
 import ModernWaveform from "../../../../../Library/TechniquePage/components/ModernWaveform";
@@ -236,6 +237,7 @@ const SmartRecorder: React.FC<Props> = ({
             </Text>
           </View>
           <View style={styles.interruptActions}>
+            <OnCard>
             <Button
               variant="secondary"
               label="Start over"
@@ -252,6 +254,7 @@ const SmartRecorder: React.FC<Props> = ({
               onAccentColor={onAccent}
               style={styles.interruptButton}
             />
+            </OnCard>
           </View>
         </View>
       </View>
@@ -325,7 +328,7 @@ const SmartRecorder: React.FC<Props> = ({
             <PressableScale
               style={[
                 styles.playButton,
-                { backgroundColor: scheme === "dark" ? colors.surface.control : colors.surface.inverse },
+                { backgroundColor: scheme === "dark" ? colors.surface.controlOnCard : colors.surface.inverse },
                 scheme !== "dark" && elevation.e2,
               ]}
               onPress={handlePlay}
@@ -366,7 +369,7 @@ const SmartRecorder: React.FC<Props> = ({
             <PressableScale
               style={[
                 styles.stopButton,
-                { backgroundColor: scheme === "dark" ? colors.surface.control : colors.surface.inverse },
+                { backgroundColor: scheme === "dark" ? colors.surface.controlOnCard : colors.surface.inverse },
                 scheme !== "dark" && elevation.e2
               ]}
               onPress={handleStopPlay}
@@ -495,7 +498,7 @@ const useStyles = makeStyles((c, t) => ({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnCard,
   },
   stopButtonRecording: {
     width: 48,
@@ -623,7 +626,7 @@ const useStyles = makeStyles((c, t) => ({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnCard,
   },
 }));
 

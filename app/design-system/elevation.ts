@@ -46,15 +46,10 @@ const androidLegacyShadow =
   Platform.OS === "android" && Number(Platform.Version) < 28;
 
 /**
- * Light shadows are a warm brown (`palette.shadowWarm`), not cold #000 — a shadow must share
- * the warm paper's temperature, or cards read flat/cheap.
- *
- * TWO LAYERS, NOT ONE. A real object casts a tight CONTACT shadow ("this is
- * touching the page") and a broad AMBIENT one ("this is above it"). A single
- * mid-radius blur has neither shape and reads as a smudge — which mattered here
- * because on paper the shadow is not a garnish: the fill step is ΔE 4.1 and the
- * hairline ΔE 9.4, so the shadow is the third of three separators and the only
- * one that says "above" rather than "next to".
+ * Only something that FLOATS casts a shadow on the light scheme: a dialog or a
+ * floating button (e3, `castShadow`). A card is drawn by its fill. The shadow has
+ * two layers, a tight contact one and a broad ambient one; a single blur reads as
+ * a smudge.
  *
  * BOTH PLATFORMS TAKE `boxShadow` (RN 0.76+, New Architecture, which this app
  * runs). Android used to keep `elevation` + `shadowColor` here, on the reasoning
@@ -78,29 +73,9 @@ const androidLegacyShadow =
  */
 export const elevationLight = {
   e0: {} as ViewStyle,
-  /**
-   * A RESTING CARD ON PAPER NEEDS A SHADOW. On the ink scheme it does not — the
-   * card fill (#24211B) sits a clear step above the canvas (#141311) and the
-   * edge reads on its own, which is why `elevationDark.e1` is empty and should
-   * stay empty. Paper is the opposite problem: `surface.default` (#FFFDF8) and
-   * `surface.elevated` (#FFFEFB) are both near-white on a cream canvas
-   * (#F7F2EA), roughly 1.02:1, so a neutral card has almost nothing but its
-   * hairline to separate it from the page and reads as a flat patch.
-   *
-   * Deliberately much softer than `e2`. This is "a card is sitting here", not
-   * "this floats above the page" — at e2's weight every list row on paper would
-   * look like a dialog.
-   */
-  e1: (androidLegacyShadow
-    ? { elevation: 1 }
-    : {
-        boxShadow: `0px 1px 2px ${p.inkA(0.06)}, 0px 4px 12px ${p.inkA(0.06)}`,
-      }) as ViewStyle,
-  e2: (androidLegacyShadow
-    ? { elevation: 4 }
-    : {
-        boxShadow: `0px 1px 2px ${p.inkA(0.07)}, 0px 8px 20px ${p.inkA(0.09)}`,
-      }) as ViewStyle,
+  // Cards are drawn by their fill, as on ink. No shadow (founder, 24 Dec 2026).
+  e1: {} as ViewStyle,
+  e2: {} as ViewStyle,
   e3: (androidLegacyShadow
     ? { elevation: 12 }
     : {

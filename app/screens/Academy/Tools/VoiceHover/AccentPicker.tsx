@@ -179,7 +179,7 @@ function IosVoiceGuideSheet({
       <View style={[styles.stepsBox, { backgroundColor: colors.surface.elevated }]}>
         {IOS_VOICE_DOWNLOAD_STEPS.map((step, i) => (
           <View key={i} style={styles.stepRow}>
-            <View style={[styles.stepNum, { backgroundColor: colors.surface.control }]}>
+            <View style={[styles.stepNum, { backgroundColor: colors.surface.controlOnCard }]}>
               <Text variant="caption" color={colors.text.primary}>
                 {i + 1}
               </Text>

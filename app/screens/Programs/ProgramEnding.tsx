@@ -27,6 +27,7 @@ import {
   space,
   spacing,
   useTheme,
+  OnCard,
 } from "../../design-system";
 import type { ExploreStackRouteProp } from "../../navigators/stacks/ExploreStack/types";
 import { goHome } from "../../util/functions/navigation";
@@ -156,15 +157,15 @@ export const ProgramEnding: React.FC<Props> = ({ packId, goals, questionOnly = f
                 <View
                   style={[
                     styles.goals,
-                    { backgroundColor: colors.surface.default, borderColor: colors.border.default },
+                    { backgroundColor: colors.surface.nestedCard, borderColor: colors.border.default },
                   ]}
                 >
-                  {goals.map((goal, i) => (
+                  <OnCard value={false}>{goals.map((goal, i) => (
                     <React.Fragment key={goal.id}>
                       {i > 0 ? <Divider /> : null}
                       {goal.answerType === "prediction" ? <FearLine goal={goal} /> : <GoalLine goal={goal} />}
                     </React.Fragment>
-                  ))}
+                  ))}</OnCard>
                 </View>
               ) : null}
               <Button
@@ -198,7 +199,7 @@ export const ProgramEnding: React.FC<Props> = ({ packId, goals, questionOnly = f
                       accessibilityLabel={`${program.title}. ${meta}. ${program.reason}`}
                       style={[
                         styles.program,
-                        { backgroundColor: colors.surface.control, borderColor: colors.border.default },
+                        { backgroundColor: colors.surface.controlOnCard, borderColor: colors.border.default },
                       ]}
                     >
                       {cover ? <CoverBook cover={cover} width={COVER_W} radius={radius.sm} /> : null}

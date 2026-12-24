@@ -18,6 +18,7 @@ import {
   icons,
   IconName,
   SectionHeader,
+  OnCard,
 } from "../../../design-system";
 import { AvatarButton } from "../../../components/AvatarButton";
 
@@ -148,8 +149,8 @@ const FullProfile = ({ levelStage, onEditAvatar }: FullProfileProps) => {
 
       <View style={styles.infoContainer}>
         {/* Personal Info */}
-        <View style={[styles.cardContainer, { backgroundColor: colors.surface.default }]}>
-          <SectionHeader icon="user" title="Personal Information" />
+        <View style={[styles.cardContainer, { backgroundColor: colors.surface.nestedCard }]}>
+          <OnCard value={false}><SectionHeader icon="user" title="Personal Information" /></OnCard>
           <View style={styles.fieldGroup}>
             {/* Copy is offered only when there is something to copy: a "-"
                 placeholder with a tap target on it is a promise the row
@@ -178,31 +179,31 @@ const FullProfile = ({ levelStage, onEditAvatar }: FullProfileProps) => {
         </View>
 
         {/* About Me */}
-        <View style={[styles.cardContainer, { backgroundColor: colors.surface.default }]}>
-          <SectionHeader icon="info" title="About Me" />
+        <View style={[styles.cardContainer, { backgroundColor: colors.surface.nestedCard }]}>
+          <OnCard value={false}><SectionHeader icon="info" title="About Me" /></OnCard>
           <Text variant="body" color="secondary">
             {user?.bio || "No bio added yet."}
           </Text>
         </View>
 
         {/* Social Links */}
-        <View style={[styles.cardContainer, { backgroundColor: colors.surface.default }]}>
-          <SectionHeader icon="share-2" title="Social Links" />
+        <View style={[styles.cardContainer, { backgroundColor: colors.surface.nestedCard }]}>
+          <OnCard value={false}><SectionHeader icon="share-2" title="Social Links" /></OnCard>
           <View style={styles.socialGrid}>
             <TouchableOpacity style={styles.socialItem} onPress={() => openSocial(user?.links?.social.facebook, "Facebook")}>
-              <View style={[styles.socialIcon, { backgroundColor: colors.surface.control }]}>
+              <View style={[styles.socialIcon, { backgroundColor: colors.surface.controlOnPage }]}>
                 <Icon name={icons.socialFacebook} size={size.icon} color={colors.text.primary} />
               </View>
               <Text variant="caption" color="secondary">Facebook</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.socialItem} onPress={() => openSocial(user?.links?.social.instagram, "Instagram")}>
-              <View style={[styles.socialIcon, { backgroundColor: colors.surface.control }]}>
+              <View style={[styles.socialIcon, { backgroundColor: colors.surface.controlOnPage }]}>
                 <Icon name={icons.socialInstagram} size={size.icon} color={colors.text.primary} />
               </View>
               <Text variant="caption" color="secondary">Instagram</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.socialItem} onPress={() => openSocial(user?.links?.social.whatsapp, "Whatsapp")}>
-              <View style={[styles.socialIcon, { backgroundColor: colors.surface.control }]}>
+              <View style={[styles.socialIcon, { backgroundColor: colors.surface.controlOnPage }]}>
                 <Icon name={icons.socialWhatsapp} size={size.icon} color={colors.text.primary} />
               </View>
               <Text variant="caption" color="secondary">Whatsapp</Text>

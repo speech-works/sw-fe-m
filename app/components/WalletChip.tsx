@@ -47,7 +47,7 @@ const WalletChip: React.FC<WalletChipProps> = ({ refreshKey, withWeeklyCall = fa
     <View
       style={[
         styles.chip,
-        { backgroundColor: colors.surface.control },
+        { backgroundColor: colors.surface.controlOnPage },
       ]}
     >
       <Icon name={icons.call} size={size.iconXs} color={colors.text.primary} />

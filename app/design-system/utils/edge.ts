@@ -2,13 +2,11 @@ import { StyleSheet, ViewStyle } from "react-native";
 import { SemanticColors } from "../semantic/roles";
 
 /**
- * The boundary a FILLED object needs on paper, as a style fragment.
+ * The boundary of a FILLED object, as a style fragment.
  *
- * Every `*Edge` role resolves to `"transparent"` on the ink scheme, because a
- * bright fill there is already 5–15:1 above the canvas and draws its own shape.
- * On paper the same fill is 1.1–3.0:1 — the hue reads, the SHAPE does not — so
- * a full-bleed accent card, a category tile or a solid chip bleeds into the
- * page and the composition loses its architecture.
+ * Both schemes are flat now (founder, 24 Dec 2026): a bright fill draws its own
+ * shape, so every `*Edge` role is `"transparent"`, except `discEdge`, the thin rim
+ * of a white disc on the white page.
  *
  * These helpers return `{}` rather than a transparent 1px border on dark, so no
  * layout changes and nothing pays for a border it does not draw.
@@ -48,9 +46,7 @@ export const discEdge = (colors: SemanticColors, hairline = true): ViewStyle =>
 
 /**
  * Edge for an arbitrary, computed fill (a threaded accent hex with no token
- * behind it). Returns `{}` on ink. On paper it borrows the neutral warm edge
- * rather than guessing a cut of a hue it does not know — a defined boundary is
- * the goal, not a colour match.
+ * behind it). Returns `{}` on ink. On paper it borrows the neutral hairline.
  */
 export const computedFillEdge = (colors: SemanticColors, hairline?: boolean): ViewStyle =>
   colors.surface.discEdge === "transparent" ? {} : edgeOf(colors.border.strong, hairline);

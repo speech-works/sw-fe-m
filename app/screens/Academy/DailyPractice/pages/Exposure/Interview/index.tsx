@@ -101,7 +101,7 @@ const Interview = () => {
                 <View
                   style={[
                     styles.startChip,
-                    { backgroundColor: colors.surface.default },
+                    { backgroundColor: colors.surface.nestedCard },
                   ]}
                 >
                   <Icon name={icons.play} size={size.iconXs} color={colors.text.primary} />

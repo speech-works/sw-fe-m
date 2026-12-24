@@ -724,7 +724,7 @@ const PhoneCall = () => {
                       {
                         backgroundColor: isSelected
                           ? colors.accentTint.purple
-                          : colors.surface.default,
+                          : colors.surface.nestedCard,
                         borderColor: isSelected
                           ? accentColor
                           : colors.border.hairline,
@@ -738,7 +738,7 @@ const PhoneCall = () => {
                     <View
                       style={[
                         styles.scenarioIconContainer,
-                        { backgroundColor: colors.surface.control },
+                        { backgroundColor: colors.surface.controlOnPage },
                       ]}
                     >
                       <FA5Icon

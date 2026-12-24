@@ -61,7 +61,7 @@ const BreathingCard = ({ onPress, technique }: BreathingCardProps) => {
             <View
               style={[
                 styles.changeButton,
-                { backgroundColor: colors.surface.control },
+                { backgroundColor: colors.surface.controlOnCard },
               ]}
             >
               <Text variant="bodySm" color="link">

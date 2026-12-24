@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { radius, space } from "../primitives/scale";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
@@ -15,6 +16,7 @@ export interface SectionHeaderProps {
  * head the cards/groups inside a form or detail screen. */
 export const SectionHeader: React.FC<SectionHeaderProps> = ({ icon, title }) => {
   const { colors } = useTheme();
+  const controlFill = useControlFill();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.iconText }}>
       {icon ? (
@@ -25,7 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({ icon, title }) => 
             borderRadius: radius.md,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: colors.surface.control,
+            backgroundColor: controlFill,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.border.default,
           }}

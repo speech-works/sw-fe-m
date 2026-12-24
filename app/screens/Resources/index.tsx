@@ -14,6 +14,7 @@ import {
   radius,
   Page,
   ListItem,
+  ListItemProps,
   Text,
   Icon,
   IconName,
@@ -23,6 +24,8 @@ interface ResourceItem {
   label: string;
   desc: string;
   icon: IconName;
+  /** Set only where the row above has the same icon. */
+  tile?: ListItemProps["tile"];
   /** Web link (opened via handleLinkPress) … */
   url?: string;
   /** … or a tel:/sms: action (opened via Linking). */
@@ -54,6 +57,7 @@ const SUPPORT: ResourceItem[] = [
     label: "National Stuttering Association",
     desc: "US chapters, events and an annual conference for people who stutter.",
     icon: "users",
+    tile: "blue",
     url: "https://westutter.org",
   },
   {
@@ -147,6 +151,7 @@ const Resources = () => {
       <ListItem
         key={item.label}
         leftIcon={item.icon}
+        tile={item.tile}
         label={item.label}
         sublabel={item.desc}
         right={

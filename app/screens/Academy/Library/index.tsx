@@ -3,7 +3,6 @@ import {
   LayoutAnimation,
   Platform,
   ScrollView,
-  StatusBar,
   StyleSheet,
   TextInput,
   UIManager,
@@ -43,6 +42,7 @@ import {
   Sheet,
   FloatingControls,
   useNavBarInset,
+  SchemeStatusBar,
 } from "../../../design-system";
 import { isMember } from "../../../util/functions/membership";
 import { PipWaiting } from "../../../components/Pip/PipWaiting";
@@ -340,7 +340,7 @@ const Library = () => {
 
   return (
     <ScreenView style={[styles.screenView, { backgroundColor: colors.background.canvas }]}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <SchemeStatusBar translucent backgroundColor="transparent" />
       {/* Dark canvas. */}
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.background.canvas }]} />
 

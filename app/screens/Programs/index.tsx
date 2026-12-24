@@ -1006,7 +1006,7 @@ const ProgramsScreen = () => {
             style={[
               styles.yoursArrow,
               {
-                backgroundColor: inProgress ? colors.action.primary : colors.surface.control,
+                backgroundColor: inProgress ? colors.action.primary : colors.surface.controlOnCard,
               },
             ]}
           >
@@ -1170,7 +1170,7 @@ const ProgramsScreen = () => {
                   key={fact}
                   style={[
                     styles.fact,
-                    { backgroundColor: colors.surface.control },
+                    { backgroundColor: colors.surface.controlOnCard },
                   ]}
                 >
                   <Text variant="caption" color="secondary">

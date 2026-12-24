@@ -342,13 +342,12 @@ export const TurnRing: React.FC<{
   const dark = scheme !== "light";
   return (
     <View style={styles.box} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[styles.glow, glowStyle]}>
-        <SoftGlow
-          size={GLOW}
-          color={dark ? CALLER_BACKDROP.dark : colors.accent.purple}
-          strength={dark ? 0.34 : 0.28}
-        />
-      </Animated.View>
+      {/* Only on ink. The light scheme is flat: the two rings carry the caller. */}
+      {dark ? (
+        <Animated.View style={[styles.glow, glowStyle]}>
+          <SoftGlow size={GLOW} color={CALLER_BACKDROP.dark} strength={0.34} />
+        </Animated.View>
+      ) : null}
       {phase === "dial" && !reduced ? (
         <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)}>
           <Svg width={RING_BOX} height={RING_BOX}>

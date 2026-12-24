@@ -117,7 +117,7 @@ export const ReportSheet: React.FC<ReportSheetProps> = ({
             key={reason.id}
             style={[
               styles.reasonCard,
-              { backgroundColor: colors.surface.control, borderColor: "transparent" },
+              { backgroundColor: colors.surface.controlOnCard, borderColor: "transparent" },
               submitting && styles.dimmed,
             ]}
             scaleTo={0.98}

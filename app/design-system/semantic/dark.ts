@@ -10,12 +10,15 @@ export const darkColors: SemanticColors = {
     row: p.ink.row,
     rowSelected: p.orange[400],
     inset: p.ink.inset,
+    nestedCard: p.ink.card,
     skeleton: p.ink.skeleton,
     control: p.ink.control,
+    controlOnPage: p.ink.control,
+    controlOnCard: p.ink.control,
     track: p.ink.track,
     inverse: p.white,
     // Light card on ink — the same idea, flipped.
-    contrast: p.paper.panel,
+    contrast: p.ink.contrast,
     material: "rgba(42,38,31,0.82)",
     // The white disc is already 18.57:1 on the ink canvas; an edge would just be
     // chrome. This role only earns its keep on paper.
@@ -25,6 +28,7 @@ export const darkColors: SemanticColors = {
     hairline: p.whiteA(0.06),
     default: p.whiteA(0.08),
     strong: p.whiteA(0.12),
+    mark: p.whiteA(0.12),
     selected: p.orange[400],
     focus: p.orange[400],
   },
@@ -35,8 +39,8 @@ export const darkColors: SemanticColors = {
     disabled: p.ink.textDisabled,
     inverse: p.orange.on,
     onInverse: p.ink.canvas,
-    onContrast: p.paper.textPrimary,
-    onContrastMuted: p.paper.textSecondary,
+    onContrast: p.ink.onContrast,
+    onContrastMuted: p.ink.onContrastMuted,
     link: p.orange[300],
     accent: p.orange[300], // bright orange foreground reads on the dark canvas
   },
@@ -112,11 +116,21 @@ export const darkColors: SemanticColors = {
     error: p.danger.base,
   },
   nav: {
-    capsule: "rgba(42,38,31,0.74)",
+    capsule: p.ink.row,
     activePill: p.orange[400],
     onActive: p.orange.on,
     inactive: p.ink.textTertiary,
+    inactiveInline: p.ink.textTertiary,
     badge: p.danger.base,
+  },
+  accentGraphic: p.orange[300],
+  // One neutral tile for every row on ink.
+  iconTile: {
+    blue: { bg: p.ink.control, on: p.ink.textPrimary },
+    green: { bg: p.ink.control, on: p.ink.textPrimary },
+    yellow: { bg: p.ink.control, on: p.ink.textPrimary },
+    purple: { bg: p.ink.control, on: p.ink.textPrimary },
+    coral: { bg: p.ink.control, on: p.ink.textPrimary },
   },
   category: {
     reading: p.category.reading.base,

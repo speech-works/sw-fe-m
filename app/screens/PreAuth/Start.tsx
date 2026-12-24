@@ -131,7 +131,7 @@ const Start = () => {
   const cover = program ? programCoverFor(program.catalogKey) : null;
   const row = [
     styles.item,
-    { backgroundColor: colors.surface.control, borderColor: colors.border.default },
+    { backgroundColor: colors.surface.controlOnCard, borderColor: colors.border.default },
   ];
 
   return (

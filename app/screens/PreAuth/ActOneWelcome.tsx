@@ -292,7 +292,7 @@ const ActOneWelcome: React.FC = () => {
             style={[
               styles.sheetRow,
               {
-                backgroundColor: colors.surface.default,
+                backgroundColor: colors.surface.nestedCard,
                 borderColor: colors.border.default,
               },
             ]}

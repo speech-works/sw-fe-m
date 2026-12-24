@@ -145,7 +145,7 @@ const PracticeGrid = () => {
                       {p.subtitle}
                     </Text>
                     {/* Count chip — a small dark surface chip (the in-app card-chip pattern). */}
-                    <View style={[styles.countBadge, { backgroundColor: colors.surface.default }]}>
+                    <View style={[styles.countBadge, { backgroundColor: colors.surface.nestedCard }]}>
                       <Text variant="caption" color="primary">{p.weeklyCount}</Text>
                     </View>
                   </View>

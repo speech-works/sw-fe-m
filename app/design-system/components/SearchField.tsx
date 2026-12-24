@@ -62,7 +62,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({
             width: 20,
             height: 20,
             borderRadius: 10,
-            backgroundColor: colors.surface.control,
+            backgroundColor: colors.surface.controlOnPage,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.border.strong,
             alignItems: "center",

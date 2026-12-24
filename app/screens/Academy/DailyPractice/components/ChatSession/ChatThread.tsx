@@ -144,7 +144,7 @@ const useStyles = makeStyles((c) => ({
     borderBottomRightRadius: radius.xs,
     // "You" bubble: neutral-dark surface + an orange ring for identity — NOT an
     // orange fill, so the warm highlight chips never disappear into it.
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnPage,
     borderWidth: 1,
     borderColor: c.action.primary,
     maxWidth: "85%",

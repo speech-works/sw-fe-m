@@ -372,13 +372,13 @@ const QuizRunner = forwardRef<QuizRunnerHandle, QuizRunnerProps>(function QuizRu
             ? // your own pick keeps its orange tick on a plain row (mock 12)
               colors.surface.elevated
             : explanationSheet
-            ? colors.surface.control
+            ? colors.surface.controlOnCard
             : colors.accentTint.warning
           : isSelected
             ? colors.action.primaryTint
             : plain
               ? colors.surface.elevated
-              : colors.surface.control;
+              : colors.surface.controlOnCard;
       const border = showAsCorrect
         ? plain && scheme !== "dark"
           ? colors.accentEdge.success
@@ -427,7 +427,7 @@ const QuizRunner = forwardRef<QuizRunnerHandle, QuizRunnerProps>(function QuizRu
                         ? colors.action.primary
                         : plain
                           ? colors.text.tertiary
-                          : colors.border.strong,
+                          : colors.border.mark,
                   backgroundColor:
                     tickGreen
                       ? colors.accent.success

@@ -146,8 +146,8 @@ const BuddySupportSheet = ({ visible, signal, onClose, onSupported }: BuddySuppo
               key={n.id}
               style={[
                 styles.noteCard,
-                { backgroundColor: colors.surface.control, borderColor: "transparent" },
-                isSent && { backgroundColor: colors.surface.default, borderColor: colors.accent.success },
+                { backgroundColor: colors.surface.controlOnCard, borderColor: "transparent" },
+                isSent && { backgroundColor: colors.surface.nestedCard, borderColor: colors.accent.success },
               ]}
               scaleTo={0.98}
               disabled={isSent || busy}
@@ -171,8 +171,8 @@ const BuddySupportSheet = ({ visible, signal, onClose, onSupported }: BuddySuppo
         <PressableScale
           style={[
             styles.lifelineBtn,
-            { backgroundColor: colors.surface.control, borderColor: colors.border.default },
-            lifelineSent && { backgroundColor: colors.surface.default, borderColor: colors.accent.success },
+            { backgroundColor: colors.surface.controlOnCard, borderColor: colors.border.default },
+            lifelineSent && { backgroundColor: colors.surface.nestedCard, borderColor: colors.accent.success },
           ]}
           scaleTo={0.98}
           disabled={lifelineSent || busy}
@@ -208,7 +208,7 @@ const BuddySupportSheet = ({ visible, signal, onClose, onSupported }: BuddySuppo
             <GuideLine icon={icons.heart} text="Take it seriously. Don't minimise or rush to reassure." />
             <GuideLine icon={icons.professionalHelp} text="Gently encourage talking to a professional, together if it helps." />
             <GuideLine icon={icons.danger} text={`If ${name} may be in immediate danger, call your local emergency number.`} />
-            <PressableScale style={[styles.selfHelpRow, { backgroundColor: colors.surface.control }]} haptic={false} scaleTo={0.98} onPress={selfHelpline}>
+            <PressableScale style={[styles.selfHelpRow, { backgroundColor: colors.surface.controlOnCard }]} haptic={false} scaleTo={0.98} onPress={selfHelpline}>
               <Icon name={icons.call} size={size.iconInline} color={colors.text.accent} />
               <Text variant="caption" color="accent" style={[styles.flex1, styles.bold]}>{`This is heavy for you too. ${crisisActionLabel(crisisResource)} to talk to someone yourself.`}</Text>
             </PressableScale>

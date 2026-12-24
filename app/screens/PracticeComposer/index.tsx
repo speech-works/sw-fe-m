@@ -327,7 +327,7 @@ const PracticeComposer = () => {
                     style={[
                       styles.toggleChip,
                       {
-                        backgroundColor: on ? accentColor : colors.surface.control,
+                        backgroundColor: on ? accentColor : colors.surface.controlOnCard,
                         borderColor: on ? accentColor : colors.border.default,
                       },
                     ]}
@@ -350,7 +350,7 @@ const PracticeComposer = () => {
           style={[
             styles.captionInput,
             {
-              backgroundColor: colors.surface.control,
+              backgroundColor: colors.surface.controlOnCard,
               borderColor: captionFocused ? accentColor : colors.border.default,
               color: colors.text.primary,
             },

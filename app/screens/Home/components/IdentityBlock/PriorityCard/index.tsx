@@ -136,21 +136,18 @@ const PriorityCard: React.FC<PriorityCardProps> = ({
    *
    * So the back panel is mixed twice, and the order is the point.
    *
-   * FIRST toward `surface.contrast`, which is the near-white panel on ink and
-   * the near-black one on paper. That is a pure DEPTH step and it is correctly
-   * signed in both schemes on its own: it lifts the back panel on ink, where
-   * further back means lighter, and recesses it on paper, where it means darker.
+   * FIRST toward `surface.contrast`, the near-white panel on ink. That is a pure
+   * DEPTH step: it lifts the back panel, because on ink further back is lighter.
    *
    * THEN a small wash of the primary, for WARMTH. A single heavy wash of the
    * primary was tried first and read as chocolate rather than as manila: at the
    * amount needed to separate, the chroma arrives long before the lightness
    * does. Lightness does the separating; the warmth only says "folder".
    */
-  const backPanel = mix(
-    mix(colors.surface.control, colors.surface.contrast, isDark ? 0.17 : 0.06),
-    colors.action.primary,
-    0.06,
-  );
+  // The light scheme takes the plain grey step: the same wash turns to tan there.
+  const backPanel = isDark
+    ? mix(mix(colors.surface.control, colors.surface.contrast, 0.17), colors.action.primary, 0.06)
+    : colors.surface.control;
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);

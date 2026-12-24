@@ -124,7 +124,7 @@ const LikertField: React.FC<FieldProps & { count: number }> = ({
               style={[
                 fieldStyles.likertTarget,
                 {
-                  backgroundColor: isSelected ? accent : colors.surface.control,
+                  backgroundColor: isSelected ? accent : colors.surface.controlOnPage,
                   borderColor: isSelected ? "transparent" : colors.border.strong,
                 },
               ]}
@@ -230,7 +230,7 @@ const BooleanToggleField: React.FC<FieldProps> = ({
             style={[
               fieldStyles.toggleOption,
               {
-                backgroundColor: isSelected ? accent : colors.surface.control,
+                backgroundColor: isSelected ? accent : colors.surface.controlOnPage,
                 borderColor: isSelected ? "transparent" : colors.border.strong,
               },
             ]}
@@ -381,7 +381,7 @@ const MultipleChoiceField: React.FC<FieldProps> = ({
             style={[
               fieldStyles.mcOption,
               {
-                backgroundColor: colors.surface.control,
+                backgroundColor: colors.surface.controlOnPage,
                 borderColor: isSelected ? accent : colors.border.default,
               },
             ]}
@@ -396,7 +396,7 @@ const MultipleChoiceField: React.FC<FieldProps> = ({
                 fieldStyles.mcRadio,
                 many && fieldStyles.mcTick,
                 {
-                  borderColor: isSelected ? accent : colors.border.strong,
+                  borderColor: isSelected ? accent : colors.border.mark,
                 },
                 many && isSelected && { backgroundColor: accent },
               ]}

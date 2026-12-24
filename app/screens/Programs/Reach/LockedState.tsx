@@ -54,7 +54,7 @@ export function LockedState({ onBrowse }: { onBrowse: () => void }) {
         style={[
           styles.preview,
           {
-            backgroundColor: colors.surface.control,
+            backgroundColor: colors.surface.controlOnPage,
             borderColor: colors.border.default,
           },
         ]}

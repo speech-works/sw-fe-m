@@ -139,7 +139,7 @@ const Feedback = () => {
               <Toggle value={submitEmail} onChange={(v) => setSubmitEmail(v)} />
             </View>
             {submitEmail ? (
-              <View style={[styles.emailChip, { backgroundColor: colors.surface.control }]}>
+              <View style={[styles.emailChip, { backgroundColor: colors.surface.controlOnCard }]}>
                 <Icon name="mail" size={size.iconInline} color={colors.text.secondary} />
                 {/* Same shape of bug as the profile row: a content-sized chip
                     holding one unbreakable token grows past the card. Shrink

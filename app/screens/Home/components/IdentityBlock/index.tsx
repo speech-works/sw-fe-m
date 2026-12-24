@@ -269,6 +269,7 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
   // is also what the level ring immediately above already uses, so the two rings
   // now agree instead of differing by a token nobody could see the reason for.
   const energyHue = isLow ? colors.accentText.warning : colors.text.accent;
+  const ringHue = isLow ? energyHue : colors.accentGraphic;
 
   const hasAvatar = !!user?.avatarManifest;
 
@@ -344,7 +345,7 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
                 progress={levelPct / 100}
                 size={LEVEL_RING.size}
                 strokeWidth={LEVEL_RING.stroke}
-                color={colors.text.accent}
+                color={colors.accentGraphic}
                 trackColor={colors.surface.control}
               >
                 <Icon name={icons.levelUp} size={size.iconInline} color={colors.text.accent} />
@@ -424,7 +425,7 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
                   progress={staminaPercentage / 100}
                   size={SOLO_RING.size}
                   strokeWidth={SOLO_RING.stroke}
-                  color={energyHue}
+                  color={ringHue}
                   trackColor={colors.surface.track}
                 >
                   {/* The ring's inside IS the avatar's frame (founder 2026-11-27): no blob; the circle cuts
@@ -558,6 +559,7 @@ export const IdentityBlock: React.FC<{ refreshKey?: number }> = ({ refreshKey })
           practicesLeft={practicesLeft}
           rechargeTimeLeft={rechargeTimeLeft}
           energyHue={energyHue}
+          ringHue={ringHue}
           energyLabel={energyLabel}
         />
     </View>

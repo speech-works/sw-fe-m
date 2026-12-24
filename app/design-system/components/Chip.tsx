@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, View, ViewStyle } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { radius } from "../primitives/scale";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
@@ -19,8 +20,9 @@ export interface ChipProps {
 /** Compact pill chip. Selected = orange/dark; category sets the icon tint only. */
 export const Chip: React.FC<ChipProps> = ({ label, selected, onPress, category, icon }) => {
   const { colors } = useTheme();
+  const controlFill = useControlFill();
   const catColor = category ? colors.category[category] : undefined;
-  const bg = selected ? colors.action.primary : colors.surface.control;
+  const bg = selected ? colors.action.primary : controlFill;
   const fg = selected ? colors.action.onPrimary : colors.text.secondary;
   const iconColor = selected ? colors.action.onPrimary : catColor ?? colors.text.secondary;
 

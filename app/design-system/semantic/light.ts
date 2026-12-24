@@ -2,55 +2,44 @@ import { palette as p } from "../primitives/palette";
 import { SemanticColors } from "./roles";
 
 /**
- * Light "Vivid" scheme — warm paper mirror of the dark scheme. The invariants:
- * bright fills (orange, accents, category hues) keep their dark "on" inks in
- * both schemes, so anything built dark-on-bright flips for free. What swaps is
- * the neutral ground (ink → paper), the border/scrim alphas (white → black),
- * and every "colored text on the ground" variant (feedback.*Text, text.link,
- * input.error → the darker textOnLight cuts; the textOnDark cuts all fail AA
- * on paper). All pairings are verified by utils/schemeAudit in __DEV__.
+ * Light "Vivid" scheme: the dark scheme's rules, mirrored. A plain page, flat
+ * filled cards, controls one step off whatever they sit on, a black tab bar.
+ * Bright fills (orange, accents, category hues) keep their dark "on" inks in
+ * both schemes, so anything built dark-on-bright flips for free. Colored text on
+ * the ground uses the darker textOnLight cuts. `utils/schemeAudit` checks every
+ * pairing.
  *
- * THE THING THIS SCHEME KEEPS GETTING WRONG, stated once. Dark encodes hierarchy
- * in LIGHTNESS, and there is no lightness left here: canvas → pure white is
- * 1.16:1 in total. Porting the ink ladder one-for-one is what made this scheme
- * read flat. Paper's three instruments are RECESS (`surface.inset`), EDGE
- * (`border.*`, `accentEdge`, `action.primaryEdge`, `surface.discEdge`) and
- * SHADOW (`elevationLight`, two-layer). Reach for those, not for a lighter fill.
+ * No shadow, outline or gradient draws a card here; the fill does. The `*Edge`
+ * roles are therefore off, as they are on ink.
  */
 export const lightColors: SemanticColors = {
-  background: { canvas: p.paper.canvas, raised: p.paper.panel, sunken: p.paper.sunken },
+  background: { canvas: p.paper.canvas, raised: p.paper.card, sunken: p.paper.canvas },
   surface: {
     default: p.paper.card,
-    elevated: p.paper.row,
-    row: p.paper.row,
+    elevated: p.paper.card,
+    row: p.paper.card,
     rowSelected: p.orange[400],
-    // `default` and `elevated` are both near-white here and that is fine —
-    // "raised above the canvas" is expressed by the two-layer shadow, not by a
-    // fill step there is no room for. `inset` is the one that HAD to move.
     inset: p.paper.inset,
+    nestedCard: p.white,
     skeleton: p.paper.skeleton,
     control: p.paper.control,
+    controlOnPage: p.paper.card,
+    controlOnCard: p.white,
     track: p.paper.track,
     inverse: p.white,
-    // Dark card on paper — 14.19:1 against the canvas.
+    // Black card on the white page.
     contrast: p.ink.panel,
     material: p.paperA(0.85),
-    // A white disc on cream is 1.11:1. Same warm ink as `border.strong` so the
-    // disc's edge and the app's edges are one material.
+    // A white disc still needs an edge where it stands on the white page.
     discEdge: p.inkA(0.16),
   },
   border: {
-    // Warm-ink alphas (not neutral black) so hairlines share the paper's
-    // temperature; same luminance weight as blackA, so contrast is unchanged.
-    //
-    // DELIBERATELY HEAVIER THAN THE INK SCHEME'S, which is the opposite of the
-    // instinct that matched them. On ink a hairline is the SECOND separator,
-    // behind a ΔE 7.7 fill step. On paper the fill step is 4.1, so the hairline
-    // is most of what draws a card, and matching the two under-draws the one
-    // doing the work. These land at ΔE 9.4 / 12.0 / 18.0 on a card.
-    hairline: p.inkA(0.12),
-    default: p.inkA(0.16),
-    strong: p.inkA(0.26),
+    // Faint on purpose, the same weight as on ink: the fill draws the card, so
+    // these only divide rows and give a small control a crisp rim.
+    hairline: p.inkA(0.06),
+    default: p.inkA(0.06),
+    strong: p.inkA(0.1),
+    mark: p.paper.track,
     // orange[400/500] miss the 3:1 non-text bar on paper; 600 clears it.
     selected: p.orange[600],
     focus: p.orange[600],
@@ -65,15 +54,15 @@ export const lightColors: SemanticColors = {
     onContrast: p.ink.textPrimary,
     onContrastMuted: p.ink.textSecondary,
     link: p.orange.textOnLight,
-    accent: p.orange.textOnLight, // #A84600 amber — AA on paper, keeps warm brand
+    accent: p.orange.textOnLight,
   },
   action: {
     primary: p.orange[400],
     primaryPressed: p.orange[500],
     primaryTint: p.orangeA(0.12),
-    primaryEdge: p.orange.edgeLight, // 3.13:1 on the canvas — the CTA gets a boundary
+    primaryEdge: "transparent",
     onPrimary: p.orange.on,
-    secondary: p.paper.control,
+    secondary: p.white,
     onSecondary: p.paper.textPrimary,
     disabledBg: p.paper.sunken,
     disabledText: p.paper.textDisabled,
@@ -114,12 +103,12 @@ export const lightColors: SemanticColors = {
     info: p.info.textOnLight,
   },
   accentEdge: {
-    lime: p.lime.edgeLight,
-    purple: p.purple.edgeLight,
-    success: p.success.edgeLight,
-    warning: p.warning.edgeLight,
-    danger: p.danger.edgeLight,
-    info: p.info.edgeLight,
+    lime: "transparent",
+    purple: "transparent",
+    success: "transparent",
+    warning: "transparent",
+    danger: "transparent",
+    info: "transparent",
   },
   feedback: {
     success: p.success.base,
@@ -131,12 +120,7 @@ export const lightColors: SemanticColors = {
     dangerText: p.danger.textOnLight,
     infoText: p.info.textOnLight,
   },
-  // Warm scrim, not cold black — and LIGHTER than the ink scheme's 0.62. On ink
-  // the scrim disappears into the ground and only the sheet reads; on paper a
-  // 45% warm-black over cream turned the whole page into a bruise, with an
-  // enormous jump to the near-white sheet on top of it. Dimming should read as
-  // the lights going down. `pressed` goes the other way for the same reason: a
-  // 16% orange wash is ΔE 12 on a dark card but only ΔE 8 on a white one.
+  // Lighter than the ink scheme's 0.62: on a white page that weight would be a jolt.
   overlay: { scrim: p.inkA(0.32), pressed: p.orangeA(0.2) },
   input: {
     bg: p.inputBgLight,
@@ -146,12 +130,16 @@ export const lightColors: SemanticColors = {
     error: p.danger.textOnLight,
   },
   nav: {
-    capsule: p.paperA(0.78),
+    // The black bar is this scheme's one strong anchor, the same bar as on ink.
+    capsule: p.ink.panel,
     activePill: p.orange[400],
     onActive: p.orange.on,
-    inactive: p.paper.textTertiary,
+    inactive: p.ink.textSecondary,
+    inactiveInline: p.paper.textTertiary,
     badge: p.danger.base,
   },
+  accentGraphic: p.orange[400],
+  iconTile: p.tile,
   category: {
     reading: p.category.reading.base,
     breathing: p.category.breathing.base,
@@ -169,12 +157,12 @@ export const lightColors: SemanticColors = {
     realLife: p.category.realLife.on,
   },
   categoryEdge: {
-    reading: p.category.reading.edgeLight,
-    breathing: p.category.breathing.edgeLight,
-    mirror: p.category.mirror.edgeLight,
-    exposure: p.category.exposure.edgeLight,
-    fun: p.category.fun.edgeLight,
-    realLife: p.category.realLife.edgeLight,
+    reading: "transparent",
+    breathing: "transparent",
+    mirror: "transparent",
+    exposure: "transparent",
+    fun: "transparent",
+    realLife: "transparent",
   },
   // See the note in dark.ts — `stamina` tracks the hue Energy actually renders
   // (brand orange), not the blue it used to claim. Kept in sync across schemes.

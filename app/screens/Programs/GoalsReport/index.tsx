@@ -237,7 +237,7 @@ const GoalsReportScreen = () => {
       ))}
 
       <View
-        style={[styles.note, { backgroundColor: colors.surface.control }]}
+        style={[styles.note, { backgroundColor: colors.surface.controlOnPage }]}
       >
         <Icon name={icons.info} size={16} color={colors.text.secondary} />
         <Text variant="bodySm" color="secondary" style={styles.flex}>

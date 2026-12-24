@@ -188,7 +188,7 @@ export const RequestSheet: React.FC<RequestSheetProps> = ({
             show nothing at all, never a softer line. */}
         {req.matchReason ? (
           <View style={styles.mutual}>
-            <View style={[styles.mutualDot, { backgroundColor: colors.text.accent }]} />
+            <View style={[styles.mutualDot, { backgroundColor: colors.accentGraphic }]} />
             <Text variant="bodySm" color="accent" style={styles.mutualText}>
               {req.matchReason}
             </Text>

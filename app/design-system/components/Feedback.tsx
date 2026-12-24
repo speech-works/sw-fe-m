@@ -66,7 +66,7 @@ export const Snackbar: React.FC<SnackbarProps> = ({ message, actionLabel, onActi
           paddingLeft: 18,
           paddingRight: 8,
           borderRadius: radius.chip,
-          backgroundColor: colors.surface.control,
+          backgroundColor: colors.surface.controlOnPage,
           borderWidth: 1,
           borderColor: colors.border.default,
         },

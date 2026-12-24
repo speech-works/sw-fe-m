@@ -350,7 +350,7 @@ const PracticePage = ({
               style={[
                 styles.reflectionCard,
                 {
-                  backgroundColor: colors.surface.control,
+                  backgroundColor: colors.surface.controlOnPage,
                   borderColor: colors.border.default,
                 },
               ]}

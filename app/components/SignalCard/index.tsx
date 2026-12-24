@@ -18,7 +18,7 @@ import {
 import { getMoment } from "../../constants/momentMessages";
 import { getPostTemplate } from "../../constants/postTemplates";
 import { getReaction } from "../../constants/reactions";
-import { size, useTheme, primaryEdge, spacing, radius, fonts, borderWidth, Text, Icon, icons, type IconName } from "../../design-system";
+import { size, useTheme, primaryEdge, spacing, radius, fonts, borderWidth, Text, Icon, icons, type IconName, useOnCard } from "../../design-system";
 import { useUserStore } from "../../stores/user";
 import { UserAvatar } from "../UserAvatar";
 import { normalizeManifest } from "../../types/avatar";
@@ -152,7 +152,10 @@ const SignalCard = ({
   isFirst = false,
   isLast = false,
 }: SignalCardProps) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  // A plain card shown inside a sheet (the composer preview) has the sheet's own
+  // fill in the light scheme, so it goes white there.
+  const nested = useOnCard() && scheme === "light";
   const currentUser = useUserStore((s) => s.user);
   const authorName = signal.authorIsMe ? "You" : signal.author?.name ?? "Your buddy";
   const initials = (signal.author?.name ?? "?").substring(0, 1).toUpperCase();
@@ -172,13 +175,13 @@ const SignalCard = ({
   };
 
   const tone = signalTone(colors, signal);
-  const cardBg = tone.vibrant ? tone.accent : colors.surface.elevated;
+  const cardBg = tone.vibrant ? tone.accent : nested ? colors.surface.nestedCard : colors.surface.elevated;
   // Text colours: dark on-accent for vibrant fills, standard roles otherwise.
   const onPrimary = tone.vibrant ? tone.on : colors.text.primary;
   const onSecondary = tone.vibrant ? tone.on : colors.text.secondary;
   const onTertiary = tone.vibrant ? tone.on : colors.text.tertiary;
   // Inset chips/badges: dark chips on vibrant cards, control surface on plain.
-  const insetBg = tone.vibrant ? colors.surface.default : colors.surface.control;
+  const insetBg = tone.vibrant ? colors.surface.default : nested ? colors.surface.controlOnPage : colors.surface.controlOnCard;
   const insetText = tone.vibrant ? colors.text.primary : colors.text.secondary;
 
   let statusText = "Update";
@@ -372,7 +375,7 @@ const SignalCard = ({
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => onUnreact?.()}
-          style={[styles.reactionBadgeFloating, { backgroundColor: colors.surface.elevated, borderColor: colors.border.default, shadowColor: colors.shadow }]}
+          style={[styles.reactionBadgeFloating, { backgroundColor: scheme === "dark" ? colors.surface.elevated : colors.surface.controlOnCard, borderColor: colors.border.default, shadowColor: colors.shadow }]}
         >
           <AnimatedReaction type={selectedReaction.type} selected={true} size={28} />
           <Text variant="caption" color="secondary" style={[styles.bold, styles.reactionBadgeName]}>You</Text>
@@ -383,7 +386,7 @@ const SignalCard = ({
     if (!interactive && buddyReactionTypes.length > 0) {
       const bName = buddyName ? buddyName.split(" ")[0] : "Buddy";
       return (
-        <View style={[styles.reactionBadgeFloating, { backgroundColor: colors.surface.elevated, borderColor: colors.border.default, shadowColor: colors.shadow }]}>
+        <View style={[styles.reactionBadgeFloating, { backgroundColor: scheme === "dark" ? colors.surface.elevated : colors.surface.controlOnCard, borderColor: colors.border.default, shadowColor: colors.shadow }]}>
           <View style={styles.reactionRow}>
             {buddyReactionTypes.map((type) => (
               <AnimatedReaction key={type} type={type} selected={true} size={28} />
@@ -401,7 +404,7 @@ const SignalCard = ({
           onPress={openPicker}
           accessibilityRole="button"
           accessibilityLabel="React to this"
-          style={[styles.reactionCueFloating, { backgroundColor: colors.surface.control, borderColor: colors.border.default }]}
+          style={[styles.reactionCueFloating, { backgroundColor: colors.surface.controlOnCard, borderColor: colors.border.default }]}
         >
           <Icon name={icons.heart} size={size.iconInline} color={colors.text.tertiary} />
         </TouchableOpacity>

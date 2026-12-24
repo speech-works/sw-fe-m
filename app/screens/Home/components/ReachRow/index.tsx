@@ -105,8 +105,7 @@ const ReachRow: React.FC<{
    * On ink the lit card sits a hair above the canvas and lets the halo do the
    * separating. On paper there is no darkness for light to sit in: the whole
    * scheme has about 1.16:1 of headroom, so a near-canvas card is simply an
-   * invisible one. There the card takes a normal surface and the halo becomes a
-   * tint over it rather than a glow behind it. Same idea, different physics.
+   * invisible one. There the card takes a normal surface and there is no halo.
    */
   const cardBg =
     lit && dark
@@ -233,7 +232,7 @@ const ReachRow: React.FC<{
           <View
             style={[
               styles.cta,
-              { backgroundColor: withAlpha(colors.text.primary, 0.09) },
+              { backgroundColor: dark ? withAlpha(colors.text.primary, 0.09) : colors.surface.controlOnCard },
             ]}
           >
             <Text variant="label" color={colors.text.primary}>
@@ -559,20 +558,10 @@ export const Halo: React.FC<{
   const strong = glow === "strong";
   const color = glow === "warm" ? colors.action.primary : colors.accent.success;
 
-  // Paper carries less of it. On ink the halo is light in a dark room; on paper
-  // it is pigment on white, where the same alpha reads as a stain and, worse,
-  // eats the contrast headroom the text above it is standing on.
-  const peak = dark
-    ? strong
-      ? 0.46
-      : glow === "warm"
-        ? 0.2
-        : 0.3
-    : strong
-      ? 0.2
-      : glow === "warm"
-        ? 0.1
-        : 0.14;
+  // Light in a dark room. The light scheme is flat (founder, 24 Dec 2026), so
+  // there the card and its path do the work and nothing glows.
+  if (!dark) return null;
+  const peak = strong ? 0.46 : glow === "warm" ? 0.2 : 0.3;
 
   const w = strong ? 260 : 230;
   const h = strong ? 215 : 190;
