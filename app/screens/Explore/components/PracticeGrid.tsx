@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useMemo } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { usePracticeCategorySummaryStore } from "../../../stores/practiceCategorySummary";
 import { useUserStore } from "../../../stores/user";
 import {
@@ -11,8 +11,10 @@ import {
   space,
   radius,
   Text,
+  useOnScreen,
 } from "../../../design-system";
 import PressableScale from "../../../components/PressableScale";
+import PracticeTileArt, { type PracticeTile } from "./PracticeTileArt";
 
 // We need to navigate deep into DailyPracticeStack
 type RootStackParamList = {
@@ -30,34 +32,21 @@ type Practice = {
   subtitle: string;
   weeklyCount: number;
   badge?: string;
-  /** Which tile art (app/assets/practice-tiles: Pip dressed for the practice). */
-  iconKey: "reading" | "fun" | "cognitive" | "exposure";
+  /** Which tile art (PracticeTileArt). */
+  iconKey: PracticeTile;
   route: string;
   /** Vivid energy accent — keys of `colors.accent`/`colors.accentOn` (Community-card pattern).
    *  Chosen distinct + to contrast each card's avatar plate. */
   accent: "info" | "warning" | "danger" | "purple";
 };
 
-/* Pip on each tile (founder, 2026-11-28): reading glasses and a hand on his cheek (Reading), paper 3D glasses (Fun),
- * hypnotic eyes and open palms (Cognitive), hero mask and cape, waving (Exposure). Still pictures, drawn by Pip's own
- * engine from design/practice-tiles (render.mjs), so the grid has no scroll-dependent work. Each picture's blob is the
- * tile's halo colour (haloAccentFor), the same in light and dark. */
-const TILE_ART = {
-  reading: require("../../../assets/practice-tiles/reading.png"),
-  fun: require("../../../assets/practice-tiles/fun.png"),
-  cognitive: require("../../../assets/practice-tiles/cognitive.png"),
-  exposure: require("../../../assets/practice-tiles/exposure.png"),
-} as const;
-/** The picture's size (Pip's picture is 372 x 322) and how far it runs past the tile's right and bottom edges. */
-const ART_W = 150;
-const ART_H = (ART_W * 322) / 372;
-const ART_BLEED_RIGHT = -18;
-const ART_BLEED_BOTTOM = -4;
 const PracticeGrid = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, elevation } = useTheme();
   const { user } = useUserStore();
+  const moving = useOnScreen();   // the backgrounds move only while Explore is the screen in front
+  const [tileWidth, setTileWidth] = useState(0);
   const { categories, fetchSummary } = usePracticeCategorySummaryStore();
 
   useFocusEffect(
@@ -144,7 +133,12 @@ const PracticeGrid = () => {
               {/* The tile is a filled accent object on the neutral ground: no-op on ink,
                   a boundary on paper, where `fun` sand is 1.42:1 and the tile's
                   top edge dissolves into the canvas. */}
-              <View style={[styles.cardFill, { backgroundColor: colors.accent[p.accent] }, accentEdge(colors, p.accent)]}>
+              <View style={[styles.cardFill, { backgroundColor: colors.accent[p.accent] }, accentEdge(colors, p.accent)]}
+                onLayout={i === 0 ? (e) => setTileWidth(e.nativeEvent.layout.width) : undefined}
+              >
+                {tileWidth > 0 ? (
+                  <PracticeTileArt tile={p.iconKey} base={colors.accent[p.accent]} width={tileWidth} active={moving} />
+                ) : null}
                 <View style={styles.cardHeader}>
                   <View style={styles.headerRow}>
                     <Text variant="eyebrow" color={on}>
@@ -157,7 +151,6 @@ const PracticeGrid = () => {
                   </View>
                   <Text variant="h3" color={on}>{p.name}</Text>
                 </View>
-                <Image source={TILE_ART[p.iconKey]} style={styles.art} accessible={false} />
               </View>
 
               {p.badge ? (
@@ -207,13 +200,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-  },
-  art: {
-    position: "absolute",
-    right: ART_BLEED_RIGHT,
-    bottom: ART_BLEED_BOTTOM,
-    width: ART_W,
-    height: ART_H,
   },
   countBadge: {
     minWidth: spacing["2xl"],
