@@ -57,12 +57,11 @@ import {
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
-import { navigate } from "../../../../../../util/functions/navigation";
+import { goHome } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
 
-const goHome = () => navigate("Root", { screen: "HOME" });
 const goHomeSoon = () => void setTimeout(goHome, 0);
 
 const PhoneCall = () => {
@@ -216,6 +215,9 @@ const PhoneCall = () => {
   /** The save after a finished call failed. Shows a message with a retry. */
   const [saveFailed, setSaveFailed] = useState(false);
   const [isRetryingSave, setIsRetryingSave] = useState(false);
+  const savingRef = useRef(false);
+  /** They pressed Start while the last call was still being saved. */
+  const [savingShown, setSavingShown] = useState(false);
   const isDoneRef = useRef(false);
   /** This call had a safety talk: nothing celebrates, asks or reports after it. */
   const quietRef = useRef(false);
@@ -247,7 +249,7 @@ const PhoneCall = () => {
       return;
     }
     if (from === "MOOD_CHECK") {
-      navigation.navigate("Root" as any, { screen: "HOME" });
+      goHome();
     } else {
       navigation.goBack();
     }
@@ -341,6 +343,11 @@ const PhoneCall = () => {
    * the 402 NO_CREDITS is still the source of truth.
    */
   const handleBeforeCallGate = async (): Promise<boolean> => {
+    // The last call is still being saved. The done page would replace a new call, so none starts until then.
+    if (savingRef.current) {
+      setSavingShown(true);
+      return true;
+    }
     const wallet = await walletWithin(getWallet);
     const verdict = precheckCallAllowance({
       wallet,
@@ -445,10 +452,6 @@ const PhoneCall = () => {
       return;
     }
 
-    if (reason === "limit_reached") {
-      return;
-    }
-
     // Program drop: the activity stays as it is until the user picks
     // "Try again" or "Finish" (handleDroppedChoice).
     if (reason === "dropped") {
@@ -484,25 +487,13 @@ const PhoneCall = () => {
     setPackActivitySpent(true);
   };
 
-  const handleCallEndAcknowledged = async ({
-    reason,
-  }: {
-    reason: string | null;
-  }) => {
-    if (reason !== "limit_reached") {
-      return;
-    }
-
-    const didComplete = await markActivityComplete();
-    if (!didComplete) {
-      throw new Error("Failed to complete phone call activity");
-    }
-  };
-
   // Never leave the user on an idle screen when the save fails: the
   // message below the call offers the retry.
   const finishActivity = async () => {
+    savingRef.current = true;
     const didComplete = await markActivityComplete();
+    savingRef.current = false;
+    setSavingShown(false);
     if (!didComplete) setSaveFailed(true);
   };
 
@@ -672,10 +663,10 @@ const PhoneCall = () => {
             onBack={handleHeaderBack}
             topRight={<WalletChip refreshKey={walletRefreshKey} withWeeklyCall={!inProgram} />}
             notice={
-              saveFailed
+              saveFailed || savingShown
                 ? {
-                    text: isRetryingSave ? "Saving..." : "We could not save this call.",
-                    action: isRetryingSave
+                    text: isRetryingSave || savingShown ? "Saving..." : "We could not save this call.",
+                    action: isRetryingSave || savingShown
                       ? undefined
                       : { label: "Try again", onPress: () => void retrySave() },
                   }
@@ -685,7 +676,6 @@ const PhoneCall = () => {
             onCallStart={handleCallStart}
             onBeforeCallGate={handleBeforeCallGate}
             onCallEnd={handleCallEnd}
-            onCallEndAcknowledged={handleCallEndAcknowledged}
             inProgram={inProgram}
             onCallConnected={() => {
               hasConnectedRef.current = true;

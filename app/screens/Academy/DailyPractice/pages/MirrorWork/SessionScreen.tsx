@@ -7,10 +7,10 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 // hues below are still raw: their values are tied to the clinical weight
 // table and are not mine to reassign.
 import { darkColors as c } from "../../../../../design-system/semantic/dark";
-import { spacing, size, withAlpha, radius } from "../../../../../design-system";
+import { Button, Text as DSText, spacing, size, withAlpha, radius } from "../../../../../design-system";
 import {
   View, Text, TouchableOpacity, StyleSheet, SafeAreaView,
-  Platform, StatusBar,
+  Platform, StatusBar, Linking,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
@@ -35,6 +35,22 @@ import PromptBottomSheet from '../../../../../components/PromptBottomSheet';
 
 const CALIBRATION_DURATION_S = 15;
 
+/** The mirror cannot start: why, and a way out. */
+const NoCamera: React.FC<{ message: string; onBack: () => void; onSettings?: () => void }> = ({
+  message,
+  onBack,
+  onSettings,
+}) => (
+  <View style={styles.noCamera}>
+    <Icon name="camera-outline" size={48} color={c.text.accent} />
+    <DSText variant="h2" color={c.text.primary} center style={styles.noCameraText}>
+      {message}
+    </DSText>
+    {onSettings ? <Button label="Open settings" onPress={onSettings} /> : null}
+    <Button label="Go back" variant={onSettings ? "secondary" : "primary"} onPress={onBack} />
+  </View>
+);
+
 export const SessionScreen: React.FC = () => {
   useKeepAwake();
   const navigation = useNavigation<any>();
@@ -50,6 +66,7 @@ export const SessionScreen: React.FC = () => {
 
   const device = useCameraDevice('front');
   const { hasPermission, requestPermission } = useCameraPermission();
+  const [permissionAsked, setPermissionAsked] = useState(false);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [viewSize, setViewSize] = useState<{ width: number; height: number } | null>(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -126,7 +143,11 @@ export const SessionScreen: React.FC = () => {
   // (read live via the getter — the module flag does not re-render this screen).
   const { exitSheet } = useConfirmOnExit({
     navigation,
-    activityId: practiceActivityId,
+    // Without a camera nothing has started, so there is nothing to save.
+    activityId:
+      hasPermission && device && !detectionState.detectionUnavailable
+        ? practiceActivityId
+        : null,
     isCompleted: () => wasMirrorWorkCompleted(practiceActivityId),
     onSave: goToReflection,
     family: 'Cognitive',
@@ -135,7 +156,8 @@ export const SessionScreen: React.FC = () => {
 
   // ── Permissions ──
   useEffect(() => {
-    if (!hasPermission) requestPermission();
+    // The message waits until the phone's own question has been answered.
+    if (!hasPermission) void requestPermission().finally(() => setPermissionAsked(true));
   }, [hasPermission, requestPermission]);
 
   // ── Start session when camera + permissions ready ──
@@ -207,8 +229,13 @@ export const SessionScreen: React.FC = () => {
   if (!hasPermission) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.permissionText}>Camera permission is required.</Text>
-        {exitSheet}
+        {permissionAsked ? (
+          <NoCamera
+            message="Mirror Work needs your camera."
+            onSettings={() => void Linking.openSettings()}
+            onBack={() => navigation.goBack()}
+          />
+        ) : null}
       </View>
     );
   }
@@ -216,8 +243,7 @@ export const SessionScreen: React.FC = () => {
   if (!device) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.permissionText}>No front camera found.</Text>
-        {exitSheet}
+        <NoCamera message="No front camera found." onBack={() => navigation.goBack()} />
       </View>
     );
   }
@@ -240,12 +266,10 @@ export const SessionScreen: React.FC = () => {
     }
     return (
       <View style={styles.centerContainer}>
-        <Icon name="alert-circle-outline" size={48} color="#F59E0B" />
-        <Text style={[styles.permissionText, { marginTop: 16, textAlign: 'center', paddingHorizontal: 32 }]}>
-          Mirror Work isn&apos;t available on this device right now.{'\n'}
-          Everything else in your practice still works.
-        </Text>
-        {exitSheet}
+        <NoCamera
+          message={"Mirror Work isn't available on this device right now.\nEverything else in your practice still works."}
+          onBack={() => navigation.goBack()}
+        />
       </View>
     );
   }
@@ -526,9 +550,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: c.shadow,
   },
-  permissionText: {
-    color: c.text.primary,
-    fontSize: 16,
+  noCamera: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+  },
+  noCameraText: {
+    marginBottom: spacing.md,
   },
   dimmingOverlay: {
     ...StyleSheet.absoluteFillObject,

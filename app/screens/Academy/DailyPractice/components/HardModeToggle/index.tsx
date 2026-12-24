@@ -1,6 +1,6 @@
+import { useRoute } from "@react-navigation/native";
 import React from "react";
 import { StyleSheet, View, ViewStyle } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
 import PressableScale from "../../../../../components/PressableScale";
 import {
   size,
@@ -15,6 +15,7 @@ import {
   Toggle,
   Dialog,
 } from "../../../../../design-system";
+import { openTab } from "../../../../../util/functions/navigation";
 
 interface HardModeToggleProps {
   value: boolean;
@@ -33,7 +34,6 @@ const HardModeToggle: React.FC<HardModeToggleProps> = ({
 }) => {
   const { colors } = useTheme();
   const [showGate, setShowGate] = React.useState(false);
-  const navigation = useNavigation<any>();
   // In a program the gate explains and stays put: "Go to Settings" would
   // take the person out of the program mid-step.
   const inProgram = !!(useRoute().params as any)?.packContext?.packId;
@@ -98,10 +98,7 @@ const HardModeToggle: React.FC<HardModeToggleProps> = ({
         onConfirm={() => {
           setShowGate(false);
           if (inProgram) return;
-          navigation.navigate("Root", {
-            screen: "SETTINGS",
-            params: { screen: "FearedSounds" },
-          });
+          openTab("SETTINGS", { screen: "FearedSounds" });
         }}
       />
     </>

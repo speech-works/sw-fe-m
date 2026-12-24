@@ -4,7 +4,7 @@
  * (so its particles and sounds are ready before the moment), then call fire().
  * Reduced motion: no particles; the sound still plays (it is not motion) and Pip's own faces still change.
  */
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import Animated, { useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
@@ -90,6 +90,9 @@ export const PipStage = forwardRef<PipStageHandle, PipStageProps>(function PipSt
   // start the effect again (that left every particle frozen near its start point)
   const run = useSharedValue(0), hold = useSharedValue(holdLast ? 1 : 0);
   useEffect(() => { hold.value = holdLast ? 1 : 0; }, [holdLast, hold]);
+  // A held last frame belongs to the effect that made it: the next one starts from its own first frame.
+  const heldId = given?.id;
+  useLayoutEffect(() => { if (clock.value > 0 && run.value === 0) clock.value = 0; }, [heldId, clock, run]);
   const frame = useFrameCallback(info => {
     if (run.value !== 1) return;
     if (t0.value < 0) t0.value = info.timestamp;

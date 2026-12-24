@@ -50,6 +50,7 @@ import { PracticeSuggestion } from "../../../../../api/recommendations/types";
 import SyncLoader from "../../../../../components/SyncLoader";
 
 import { MoodAvatarLive } from "../MoodAvatar";
+import { goHome } from "../../../../../util/functions/navigation";
 
 type AccentKey = keyof SemanticColors["accent"];
 
@@ -201,14 +202,17 @@ const FollowUp = () => {
   // (the host sits below native modals, so not while the sheet is up) (founder 2026-11-26).
   const moodPipFired = useRef(false);
   const closeSuccessSheet = () => {
-    setShowSuccessSheet(false);
-    if (moodPipFired.current) return;
+    if (moodPipFired.current) {
+      setShowSuccessSheet(false);
+      return;
+    }
     moodPipFired.current = true;
-    // A beat after the sheet is gone, so Pip never plays under its closing animation.
     // The sticker matches the mood: happy gets the laughing one and a hop; sad or angry get the soft, silent one (Pip never
     // cheers at someone who feels low); calm gets the plain one.
     const variant = mood === MoodType.HAPPY ? "high" : mood === MoodType.SAD || mood === MoodType.ANGRY ? "low" : "neutral";
-    setTimeout(() => { void showPipMoment("mood-checkin", { variant }); }, 350);
+    // Starts before the sheet goes, so its own dark takes over from the sheet's and the list never flashes bright in between.
+    void showPipMoment("mood-checkin", { variant });
+    setShowSuccessSheet(false);
   };
   const [showExitPromptSheet, setShowExitPromptSheet] = useState(false);
   const [recoverySheet, setRecoverySheet] = useState<RecoverySheetState>({
@@ -242,19 +246,9 @@ const FollowUp = () => {
   ];
 
   const navigateToHome = () => {
-    // Unwind the mood-check flow so this screen UNMOUNTS on exit. Otherwise it
-    // lingers in the Explore tab's stack and its window-level exit prompt (a
-    // Sheet) can paint over whatever screen is focused in any tab.
-    // Pop the MoodCheckStack off the parent (Explore) stack, then go Home.
-    // Degrades safely: if the parent can't go back, we just navigate Home and
-    // the focus-gate on the prompt still prevents any leak.
-    const exploreNav = navigation.getParent()?.getParent() as
-      | { canGoBack?: () => boolean; goBack?: () => void }
-      | undefined;
-    if (exploreNav?.canGoBack?.()) {
-      exploreNav.goBack?.();
-    }
-    navigation.navigate("Root" as any);
+    // Closes the mood check too. If it stayed open, its exit prompt (a Sheet,
+    // drawn at the window level) could paint over the screen in front.
+    goHome();
   };
 
   const requestNavigateHome = () => {
@@ -974,12 +968,8 @@ const FollowUp = () => {
             </Gradient>
           </View>
 
-          <Text variant="h2" color="primary" center style={styles.sheetTitle}>
+          <Text variant="h2" color="primary" center style={styles.sheetTitleAlone}>
             Mood recorded
-          </Text>
-          <Text variant="body" color="secondary" center style={styles.sheetDesc}>
-            Your check-in has been saved successfully. We&apos;ve refreshed your
-            progress and prepared a few helpful next steps for you.
           </Text>
 
           <TouchableOpacity
@@ -1138,6 +1128,9 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     marginBottom: spacing.sm,
+  },
+  sheetTitleAlone: {
+    marginBottom: spacing["2xl"],
   },
   sheetDesc: {
     lineHeight: 22,

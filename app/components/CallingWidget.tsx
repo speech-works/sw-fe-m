@@ -89,10 +89,6 @@ type CallExitPayload = {
 // when a crisis phrase is detected mid-call. `phone` may be empty and `url`
 // is optional: the DEFAULT (unknown-country) resource has no phone, only a url.
 
-type CallEndAcknowledgementPayload = {
-  reason: string | null;
-};
-
 type CallPlaybackState =
   | "connecting"
   | "user_listening"
@@ -116,9 +112,6 @@ type Props = {
    */
   onBeforeCallGate?: () => Promise<boolean>;
   onCallEnd?: (payload: CallExitPayload) => void | Promise<void>;
-  onCallEndAcknowledged?: (
-    payload: CallEndAcknowledgementPayload,
-  ) => void | Promise<void>;
   ringtoneAsset?: number;
   ringtoneUri?: string;
   scenarioId?: string;
@@ -520,7 +513,6 @@ const CallingWidget: React.FC<Props> = ({
   onCallStart,
   onBeforeCallGate,
   onCallEnd,
-  onCallEndAcknowledged,
   ringtoneAsset,
   ringtoneUri,
   agentName,
@@ -3022,7 +3014,8 @@ const CallingWidget: React.FC<Props> = ({
         }
         // Store reason in both state and ref so endCall (triggered by onclose)
         // can access it even if state hasn't flushed yet.
-        setCallEndReason(data.reason);
+        // A full call shows no message: it goes to the done page, like a hang up.
+        setCallEndReason(data.reason === "limit_reached" ? null : data.reason);
         callEndReasonRef.current = data.reason;
         setIsAgentAudioPlaying(false);
         if (data.reason === "technical_difficulty") {
@@ -3463,9 +3456,7 @@ const CallingWidget: React.FC<Props> = ({
           <View style={styles.promptGlassBox}>
             <FAIcon
               name={
-                shownEndReason === "limit_reached"
-                  ? "trophy"
-                    : shownEndReason === "technical_difficulty"
+                shownEndReason === "technical_difficulty"
                     ? "exclamation-triangle"
                     : shownEndReason === "user_ended"
                       ? "check-circle"
@@ -3478,8 +3469,6 @@ const CallingWidget: React.FC<Props> = ({
             <Text style={styles.promptTitle}>
               {shownEndReason === "dropped"
                 ? "The call dropped."
-                : shownEndReason === "limit_reached"
-                ? "You practiced today"
                 : shownEndReason === "technical_difficulty"
                   ? "Call unavailable"
                 : shownEndReason === "user_ended"
@@ -3489,12 +3478,6 @@ const CallingWidget: React.FC<Props> = ({
             <Text style={styles.promptText}>
               {shownEndReason === "dropped"
                 ? "The connection stopped. You can call again, or finish this practice now."
-                : shownEndReason === "limit_reached"
-                ? inProgram
-                  // A program day goes on after its call; "come back
-                  // tomorrow" sent people away with the day half done.
-                  ? "That is the time for this call. Your day continues after it."
-                  : "You've completed this practice session. Rest your vocal cords and come back tomorrow!"
                 : shownEndReason === "technical_difficulty"
                   ? "We hit a technical problem and ended the call. This attempt will not count as completed."
                 : shownEndReason === "user_ended"
@@ -3538,40 +3521,13 @@ const CallingWidget: React.FC<Props> = ({
             ) : (
             <View style={styles.promptButtonRow}>
               <TouchableOpacity
-                style={[
-                  styles.promptButtonPrimary,
-                  isCallEndAckInProgress && styles.promptButtonDisabled,
-                ]}
-                disabled={isCallEndAckInProgress}
-                onPress={async () => {
-                  const reason = callEndReason;
-                  setIsCallEndAckInProgress(true);
-                  setCallEndAckFailed(false);
-                  try {
-                    await onCallEndAcknowledged?.({ reason });
-                    if (componentMountedRef.current) {
-                      setCallEndReason(null);
-                      callEndReasonRef.current = null;
-                    }
-                  } catch (error) {
-                    console.warn("Error acknowledging call end:", error);
-                    if (componentMountedRef.current) setCallEndAckFailed(true);
-                  } finally {
-                    if (componentMountedRef.current) {
-                      setIsCallEndAckInProgress(false);
-                    }
-                  }
+                style={styles.promptButtonPrimary}
+                onPress={() => {
+                  setCallEndReason(null);
+                  callEndReasonRef.current = null;
                 }}
               >
-                <Text style={styles.promptButtonTextPri}>
-                  {isCallEndAckInProgress
-                    ? "Completing..."
-                    : callEndAckFailed
-                      ? "Try again"
-                      : shownEndReason === "limit_reached"
-                        ? "Done"
-                        : "Got it"}
-                </Text>
+                <Text style={styles.promptButtonTextPri}>Got it</Text>
               </TouchableOpacity>
             </View>
             )}

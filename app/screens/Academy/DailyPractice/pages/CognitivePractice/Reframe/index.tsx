@@ -62,6 +62,7 @@ import { dispatchCustomEvent } from "../../../../../../util/functions/events";
 import SyncLoader from "../../../../../../components/SyncLoader";
 import ReframeWeather, { reframeSkyTop } from "./components/ReframeWeather";
 import ReframeCard from "./components/ReframeCard";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 /**
  * Opens a cited source in the in-app browser.
@@ -131,7 +132,7 @@ const Reframe = () => {
 
   const onBackPress = () => {
     if (from === "MOOD_CHECK") {
-      navigation.navigate("Root" as any, { screen: "HOME" });
+      goHome();
     } else {
       navigation.goBack();
     }

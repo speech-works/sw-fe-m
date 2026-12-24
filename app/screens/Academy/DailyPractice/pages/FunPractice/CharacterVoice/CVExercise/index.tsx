@@ -31,6 +31,7 @@ import DonePractice from "../../../../components/DonePractice";
 
 import SmartRecorder from "../../../ReadingPractice/StoryPractice/components/SmartRecorder";
 import { ReadingStage } from "../../../ReadingPractice/shared/ReadingStage";
+import { goHome } from "../../../../../../../util/functions/navigation";
 
 const CVExercise = () => {
   const navigation =
@@ -239,7 +240,7 @@ const CVExercise = () => {
         description="Express yourself by adopting fun personas and practicing different vocal styles."
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         footer={
@@ -299,7 +300,7 @@ const CVExercise = () => {
         title="Voice Practice"
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         category="VOICE"

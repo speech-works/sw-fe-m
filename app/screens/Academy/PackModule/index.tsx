@@ -101,6 +101,7 @@ import {
 } from "../../../util/packs/dayRefresh";
 import { dayStepKey, resumeStepIndex } from "../../../util/packs/dayStep";
 import { recordDayFinished } from "../../../util/packs/furthestDay";
+import { goHome, openTab } from "../../../util/functions/navigation";
 
 type PackModuleScreenRouteProp = RouteProp<
   {
@@ -408,17 +409,8 @@ const PackModuleScreen = () => {
   );
 
   const navigateToHomeFallback = useCallback(() => {
-    const appNavigation = navigation.getParent();
-
-    if (appNavigation) {
-      (appNavigation.navigate as any)("Root", {
-        screen: ROUTE_NAMES.HOME,
-      });
-      return;
-    }
-
-    navigation.navigate("Explore" as never);
-  }, [navigation]);
+    goHome();
+  }, []);
 
   /**
    * ── THE GOAL GATE ─────────────────────────────────────────────────────────
@@ -684,15 +676,7 @@ const PackModuleScreen = () => {
             track(ANALYTICS_EVENTS.PROGRAMS_LIST_OPENED, {
               source: "pack_not_owned",
             });
-            const appNavigation = navigation.getParent();
-            if (appNavigation) {
-              (appNavigation.navigate as any)("Root", {
-                screen: ROUTE_NAMES.EXPLORE,
-                params: { screen: "Programs" },
-              });
-            } else {
-              navigation.navigate("Explore" as never);
-            }
+            openTab(ROUTE_NAMES.EXPLORE, { screen: "Programs" });
             return;
           }
 

@@ -105,6 +105,7 @@ import { resetBuddyLocalState } from "../../util/functions/buddyReset";
 import { showErrorBottomSheet, showSuccessBottomSheet } from "../../util/functions/bottomSheet";
 import { PipWaiting, PipWaitingVisible } from "../../components/Pip/PipWaiting";
 import { PeoplePager } from "./PeoplePager";
+import { openTab } from "../../util/functions/navigation";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -593,7 +594,7 @@ const Community = () => {
   }, [isPaired, setDockEnabled]);
 
   const handleStartPractice = () => {
-    navigation.navigate("Root", { screen: ROUTE_NAMES.EXPLORE });
+    openTab(ROUTE_NAMES.EXPLORE);
   };
 
   const handleOpenMoment = () => {

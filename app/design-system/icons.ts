@@ -157,6 +157,7 @@ export const icons = {
   // ── Settings · profile · premium ──
   email: "mail",
   phone: "smartphone",
+  vibration: "phone-vibrate", // a mobile phone that shakes (Settings)
   appearance: "contrast", // the Appearance preference (theme) — half-circle auto glyph
   appearanceLight: "brightness", // Light option card
   appearanceDark: "moon", // Dark option card

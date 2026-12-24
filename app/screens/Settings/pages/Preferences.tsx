@@ -65,7 +65,7 @@ const Preferences = () => {
           onPress={() => navigation.navigate("Appearance")}
         />
         <ListItem
-          leftIcon="smartphone"
+          leftIcon={icons.vibration}
           label="Vibration"
           sublabel="A short buzz on recording and on errors"
           right={<Toggle value={hapticsOn} onChange={setHaptics} />}

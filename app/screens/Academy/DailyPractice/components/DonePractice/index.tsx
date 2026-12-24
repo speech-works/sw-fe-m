@@ -34,6 +34,7 @@ import { useCelebrationStore } from "../../../../../stores/celebration";
 import { getWeeklyCall } from "../../../../../api/weeklyCall";
 import { runIntent } from "../../../../Home/components/IdentityBlock/PriorityCard/intents";
 import MembershipDock from "../../../../../components/MembershipDock";
+import { goHome, openTab } from "../../../../../util/functions/navigation";
 
 interface DonePracticeProps {
   practiceName?: string;
@@ -200,12 +201,9 @@ const DonePractice = ({
 
   const goExplore = () =>
     leaveScreen(() =>
-      navigation.navigate("Root", {
-        screen: ROUTE_NAMES.EXPLORE,
-        params: { screen: "Explore", params: { scrollToJumpIn: true } },
-      }),
+      openTab(ROUTE_NAMES.EXPLORE, { screen: "Explore", params: { scrollToJumpIn: true } }),
     );
-  const goHome = () => leaveScreen(() => navigation.navigate("Root", { screen: ROUTE_NAMES.HOME }));
+  const leaveForHome = () => leaveScreen(goHome);
   const mainButton: Record<string, { label: string; icon?: IconName; go: () => void }> = {
     call: {
       label: "Take your free call",
@@ -217,7 +215,7 @@ const DonePractice = ({
     home: {
       label: "Back to home",
       icon: icons.home,
-      go: goHome,
+      go: leaveForHome,
     },
     done: { label: "Done", icon: icons.success, go: () => leaveScreen(() => onDone?.()) },
     // A caller that forgot onDone still lands on the day.
@@ -275,7 +273,7 @@ const DonePractice = ({
               if (action === "explore")
                 return <Button key={action} variant="secondary" label="Explore more" leftIcon={icons.explore} onPress={goExplore} />;
               if (action === "home")
-                return <Button key={action} variant="secondary" label="Back to home" leftIcon={icons.home} onPress={goHome} />;
+                return <Button key={action} variant="secondary" label="Back to home" leftIcon={icons.home} onPress={leaveForHome} />;
               if (action === "invite")
                 return (
                   <Button
@@ -283,7 +281,7 @@ const DonePractice = ({
                     variant="secondary"
                     label="Invite a practice buddy"
                     leftIcon={icons.addPerson}
-                    onPress={() => navigation.navigate("Root", { screen: ROUTE_NAMES.COMMUNITY })}
+                    onPress={() => openTab(ROUTE_NAMES.COMMUNITY)}
                   />
                 );
               if (action === "share")

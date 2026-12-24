@@ -524,8 +524,10 @@ const waiting: FxEffect[] = [
 // ═════════════════════ Notification permission (once, small): the ask ═════════════════════
 // A. The bell.
 const BELL: P = [195, 600], BLS = 0.38, RING = [500, 900];
+// The bell stays: its last key is the end, so a stage that holds its last frame keeps it (founder 2026-12-24).
+const BELL_MS = 2100;
 const bellKeys: K[] = [...popIn(0, 300), ...RING.flatMap((t, i): K[] => [{ t, r: 0 }, { t: t + 80, r: 15 - i * 4, e: "out" }, { t: t + 190, r: -11 + i * 3 }, { t: t + 290, r: 5 }, { t: t + 370, r: 0 }]),
-  { t: 1350, r: 0 }, { t: 1500, r: 7, e: "out" }, { t: 2050, r: 7 }, ...popOut(2100)];
+  { t: 1350, r: 0 }, { t: 1500, r: 7, e: "out" }, { t: BELL_MS, r: 7 }];
 const arcs = (o: P, size: number, t: number, c: string): E => tr("b2-arcs", o, size, [{ t: 0, s: 0 }, { t, s: 0.75, o: 1, e: "hold" }, { t: t + 260, s: 1.12, o: 0, e: "out" }], { colors: [c] });
 // B. The letterbox.
 const MB: P = [195, 600], MBS = 0.4, PEEK = 600, FLAG = 1040;
@@ -536,7 +538,7 @@ const phoneKeys: K[] = [...popIn(0, 300), ...BUZZ.flatMap(([a, b]) => shake(a, b
 
 const permission: FxEffect[] = [
   // SYNC: the bell swings on the two rings of lab-b2-hand-bell-1 (500 and 900 ms; the second is softer), sound arcs on each.
-  { id: "pa-polite-bell", name: "The polite bell", ms: 2400,
+  { id: "pa-polite-bell", name: "The polite bell", ms: BELL_MS,
     feel: "Ask: a small gold bell with a face pops up under Pip, gives two gentle rings (the second softer), then tips its head and looks up at him: may I? Pip sways, easy either way. Not now: the bell does not ring again; it yawns one z, settles down to sleep with a smile, and Pip nods. No is a fine answer.",
     emitters: [
       ground(BELL, GY + 2, 0.28, bellKeys.map(k => ({ ...k, r: 0 }))),
@@ -578,12 +580,13 @@ const permission: FxEffect[] = [
  *  its head, its eyes close, one z floats up, it settles a little lower with a sleepy smile, and Pip nods. No sound but one
  *  soft pop as the z appears: no is a fine answer. */
 const DOZE = 820;
-const dozeKeys: K[] = [{ t: 0, s: 0, r: 7 }, { t: 300, s: 1, e: "back" }, { t: 560, r: -4 }, { t: DOZE, r: 0, y: px(6), e: "out" }, { t: 1500, y: px(9) }, { t: 2100, y: px(6) }, { t: 2500, y: px(9) }, ...popOut(2700)];
-export const PERMISSION_DOZE: FxEffect = { id: "pa-polite-bell-doze", name: "The bell dozes", ms: 3000,
+const DOZE_MS = 3000;
+const dozeKeys: K[] = [{ t: 0, s: 1, r: 7 }, { t: 560, r: -4 }, { t: DOZE, r: 0, y: px(6), e: "out" }, { t: 1500, y: px(9) }, { t: 2100, y: px(6) }, { t: 2500, y: px(9) }, { t: DOZE_MS, y: px(6) }];
+export const PERMISSION_DOZE: FxEffect = { id: "pa-polite-bell-doze", name: "The bell dozes", ms: DOZE_MS,
   feel: "After Not now: the bell tips its head, its eyes close, one z floats up and it settles with a sleepy smile. Pip nods, warm.",
   emitters: [
     ground(BELL, GY + 2, 0.28, dozeKeys.map(k => ({ ...k, r: 0 }))),
-    tr("b2-bell", BELL, BLS, [...dozeKeys.slice(0, 3), { t: DOZE - 10, o: 1 }, { t: DOZE, o: 0, e: "hold" }]),
+    tr("b2-bell", BELL, BLS, [...dozeKeys.slice(0, 2), { t: DOZE - 10, o: 1 }, { t: DOZE, o: 0, e: "hold" }]),
     tr("b2-bell-asleep", BELL, BLS, [...norm(dozeKeys).map(k => ({ ...k, o: k.t < DOZE ? 0 : 1, e: k.t === DOZE ? ("hold" as const) : k.e }))]),
     tr("b2-zed", [BELL[0] + 44, BELL[1] - 60], 0.09, [{ t: 0, s: 0, o: 0 }, { t: DOZE + 200, s: 0.4, o: 0, e: "hold" }, { t: DOZE + 420, s: 1, o: 1, y: px(-14), r: -8, e: "back" }, { t: 2200, y: px(-70), x: px(18), r: 10, o: 0.9 }, { t: 2550, y: px(-86), o: 0, e: "in" }], { colors: [SKY] }),
   ],

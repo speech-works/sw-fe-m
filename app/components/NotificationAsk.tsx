@@ -52,7 +52,7 @@ const NotificationAsk: React.FC = () => {
         <View style={styles.body}>
           {/* the polite bell alone, no Pip (founder 2026-11-28) */}
           <View style={{ alignItems: "center" }}>
-            <PropsOnly spotRef={spot} moment="permission-ask" variant="ask" size={pipSize} delay={250} />
+            <PropsOnly spotRef={spot} moment="permission-ask" variant="ask" size={pipSize} delay={250} hold />
           </View>
           {declined ? (
             <Text variant="h3" center>No problem. You can turn reminders on in Settings.</Text>

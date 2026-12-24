@@ -60,14 +60,15 @@ export const PipMoment = forwardRef<PipMomentHandle, PipMomentProps>(function Pi
     // a final moment: which of its finals plays now (level-up takes turns)
     const fxNow = def.fx ? await momentFx(def.fx, def.variant) : null;
     setM({ ...def, fxNow });
-    await wait(50);                                                    // the stage mounts with this moment's effect
     if ((backdrop ?? def.backdrop) === "dim") scrim.value = withTiming(1, { duration: 260, easing: ease });
+    await wait(50);                                                    // the stage mounts with this moment's effect
     await stage.current?.pip?.body(PIP_IN);
     const fx = fxNow ?? (def.effect ? FX_EFFECTS.find(e => e.id === def.effect) : null);
     const len = fx ? fx.ms : Math.max(0, ...(def.beats ?? []).map(b => b.at)) + 1200;
     const hold = (def.title || def.body) ? Math.max(len, 2600) : len;  // text stays long enough to read
-    if (def.title || def.body) setTimeout(() => { txt.value = withTiming(1, { duration: 280, easing: ease }); }, 160);
-    if (fx) stage.current?.fire(); else if (def.beats) stage.current?.pip?.perform(def.beats);
+    if ((def.title || def.body) && !skip.current) setTimeout(() => { if (!skip.current) txt.value = withTiming(1, { duration: 280, easing: ease }); }, 160);
+    // Closed while he was still coming in: nothing plays.
+    if (skip.current) { /* straight to the exit */ } else if (fx) stage.current?.fire(); else if (def.beats) stage.current?.pip?.perform(def.beats);
     const t0 = Date.now(); while (Date.now() - t0 < hold && !skip.current) await wait(60);
     txt.value = withTiming(0, { duration: 200 });
     await stage.current?.pip?.body(PIP_OUT);

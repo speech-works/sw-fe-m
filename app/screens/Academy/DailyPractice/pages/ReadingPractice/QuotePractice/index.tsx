@@ -50,6 +50,7 @@ import {
 } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ReadingPracticeStack/types";
 import { useAppBackgrounded } from "../../../../../../hooks/useAppBackgrounded";
 import { usePracticeToolShutdown } from "../../../../../../hooks/usePracticeToolShutdown";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 const QuotePractice = () => {
   const { state, actions } = useQuotePractice();
@@ -351,7 +352,7 @@ const QuotePractice = () => {
         background={<FocusLamp focus={hardMode} />}
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : actions.onBackPress()
         }
         footer={
@@ -411,7 +412,7 @@ const QuotePractice = () => {
         title="Quote Practice"
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : actions.onBackPress()
         }
         category="QUOTE"

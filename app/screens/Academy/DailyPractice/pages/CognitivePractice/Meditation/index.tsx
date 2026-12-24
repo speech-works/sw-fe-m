@@ -52,6 +52,7 @@ import { ANALYTICS_EVENTS } from "../../../../../../util/analytics/analyticsEven
 import { ExploreStackNavigationProp } from "../../../../../../navigators/stacks/ExploreStack/types";
 
 import { CDPStackRouteProp } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/CognitivePracticeStack/types";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 const Meditation = () => {
   const navigation = useNavigation<ExploreStackNavigationProp<"Meditation">>();
@@ -646,7 +647,7 @@ const Meditation = () => {
         title="Guided Meditation"
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         footer={

@@ -43,6 +43,7 @@ import { useIsScrubbing } from "../../../../stores/scrubLock";
 import { useEventStore } from "../../../../stores/events";
 import { EVENT_NAMES } from "../../../../stores/events/constants";
 import { isMember } from "../../../../util/functions/membership";
+import { goHome } from "../../../../util/functions/navigation";
 
 const STAGE_BY_INDEX: TechniqueStage[] = ["learn", "practice", "test"];
 
@@ -207,7 +208,7 @@ const TechniquePage = () => {
           title={techniqueName}
           onBack={() =>
             from === "MOOD_CHECK"
-              ? navigation.navigate("Root" as any, { screen: "HOME" })
+              ? goHome()
               : navigation.navigate("Library", { from })
           }
         />
