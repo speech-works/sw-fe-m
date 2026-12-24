@@ -1,6 +1,6 @@
 import { returnToProgramDay } from "../../../../../util/packs/returnToProgramDay";
 import { useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { StatusBar, StyleSheet, View } from "react-native";
 
 import type { MomentFxId } from "../../../../../components/Pip/fx/momentFx";
@@ -12,12 +12,19 @@ import {
   spacing,
   Text,
   Button,
+  ChoiceList,
+  TextLink,
   icons,
   size,
   type IconName,
   SchemeStatusBar,
 } from "../../../../../design-system";
 import Reminder from "../Reminder";
+import { submitOnboardingAnswers } from "../../../../../api/onboarding";
+import { MOMENTS, START_KEYS, type Moment } from "../../../../../constants/startQuestions";
+import { useStartAskedStore } from "../../../../../stores/startAsked";
+import { StepBox } from "./StepBox";
+import { phoneTime, setDailyReminder } from "./setDailyReminder";
 import { mapPracticeToCategory } from "../../../../../constants/reminderTemplates";
 import { getMyBuddy } from "../../../../../api/buddies";
 import { useInboxStore } from "../../../../../stores/inbox";
@@ -57,6 +64,8 @@ interface DonePracticeProps {
 }
 
 const LEVEL_CARD_LATEST_MS = 9000;
+/** The picked row is seen before the sheet goes on. */
+const ANSWER_SHOWN_MS = 280;
 
 const DonePractice = ({
   practiceName = "practice",
@@ -199,6 +208,41 @@ const DonePractice = ({
     openedCall,
   });
 
+  /**
+   * WHEN WILL YOU PRACTISE? Asked once, after the first practice they finish on
+   * their own, and the answer sets the daily reminder. Decided as the screen
+   * opens, so the sheet never changes under someone's finger.
+   */
+  const [asking, setAsking] = useState(
+    () =>
+      !isAborted &&
+      !inProgram &&
+      from !== "MOOD_CHECK" &&
+      !hasReminder &&
+      !openedCall &&
+      useStartAskedStore.persist.hasHydrated() &&
+      !useStartAskedStore.getState().moment,
+  );
+  const askedHere = useRef(asking).current;
+  const [practiceMoment, setPracticeMoment] = useState<Moment | null>(null);
+  const answerMoment = (key: Moment | null) => {
+    if (practiceMoment) return;
+    useStartAskedStore.getState().markAsked("moment");
+    if (!key) return setAsking(false);
+    setPracticeMoment(key);
+    void stage.current?.react();
+    void submitOnboardingAnswers({ answers: { [START_KEYS.MOMENT]: key } }).catch(() => undefined);
+    setTimeout(() => live.current.here && setAsking(false), ANSWER_SHOWN_MS);
+  };
+  // The phone's permission question waits until the new level has had its card.
+  const reminderAsked = useRef(false);
+  useEffect(() => {
+    if (!practiceMoment || asking || reminderAsked.current) return;
+    if (leveledUp && levelCard !== "closed" && levelCard !== "left") return;
+    reminderAsked.current = true;
+    void setDailyReminder(practiceMoment);
+  }, [practiceMoment, asking, leveledUp, levelCard]);
+
   const goExplore = () =>
     leaveScreen(() =>
       openTab(ROUTE_NAMES.EXPLORE, { screen: "Explore", params: { scrollToJumpIn: true } }),
@@ -225,6 +269,9 @@ const DonePractice = ({
     },
   };
   const first = mainButton[main];
+  // Only the sheet that asked has steps; every other ending stays as it was.
+  const Steps = askedHere ? StepBox : Fragment;
+  const steps = askedHere ? { step: asking ? "ask" : "done" } : {};
 
   return (
     <FxFront>
@@ -244,15 +291,16 @@ const DonePractice = ({
           /* The membership offer, after something went well. It decides for
              itself whether to appear (member, payments off, asked this week).
              It stays away after a session that ended early, inside a program,
-             and until a new level has had its moment and its card. */
+             beside the reminder question, and until a new level has had its moment and its card. */
           top={
-            !isAborted && !inProgram && (!leveledUp || levelCard === "closed") ? (
+            !isAborted && !inProgram && !askedHere && (!leveledUp || levelCard === "closed") ? (
               <View style={styles.offer}>
                 <MembershipDock />
               </View>
             ) : null
           }
         >
+          <Steps {...(steps as { step: string })}>
           <View style={styles.words}>
             <Text variant="h1" color="primary" center accessibilityRole="header">
               {headline.title}
@@ -266,6 +314,19 @@ const DonePractice = ({
             ) : null}
           </View>
 
+          {asking ? (
+            <View style={styles.actions}>
+              <Text variant="h3" color="primary" center>
+                After which moment will you practice?
+              </Text>
+              <ChoiceList
+                options={MOMENTS.map((m) => ({ key: m.key, label: m.label, hint: phoneTime(m.time) }))}
+                selected={practiceMoment ? [practiceMoment] : []}
+                onToggle={(key) => answerMoment(key as Moment)}
+              />
+              <TextLink label="Not now" onPress={() => answerMoment(null)} />
+            </View>
+          ) : (
           <View style={styles.actions}>
             <Button label={first.label} leftIcon={first.icon} onPress={first.go} />
             {extras.map((action) => {
@@ -318,6 +379,8 @@ const DonePractice = ({
               />
             ) : null}
           </View>
+          )}
+          </Steps>
         </DoneStage>
 
         {/* Level-up celebration: exclusive AnimatedModal, defers while any other

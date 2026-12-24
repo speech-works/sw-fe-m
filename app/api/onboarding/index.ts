@@ -1,32 +1,11 @@
 // onboarding/index.ts
 
 import axiosClient from "../axiosClient";
-import { normalizeOnboardingFlow } from "./helper";
 import {
-    OnboardingFlow,
     SubmitAnswersPayload,
     SubmitAnswersResponsePayload,
     UserOnboardingAnswer
 } from "./types";
-
-// -----------------------------------------------------
-// FLOW FETCHING
-// -----------------------------------------------------
-
-/**
- * Fetch the currently active onboarding flow.
- */
-export async function getActiveOnboardingFlow(): Promise<OnboardingFlow> {
-  try {
-    const response = await axiosClient.get(`/onboarding/flows/active`);
-    const flow = response.data;
-
-    return normalizeOnboardingFlow(flow);
-  } catch (error) {
-    console.error("Error fetching active onboarding flow:", error);
-    throw error;
-  }
-}
 
 // -----------------------------------------------------
 // USER ANSWERS
@@ -61,15 +40,4 @@ export async function getUserOnboardingAnswers(
     console.error("Error fetching onboarding answers:", error);
     throw error;
   }
-}
-
-// -----------------------------------------------------
-// ONBOARDING STATUS
-// -----------------------------------------------------
-
-export interface OnboardingStatus {
-  hasCompleted: boolean;
-  completedFlowVersion?: string;
-  latestFlowVersion: string;
-  answers?: Record<string, any>;
 }

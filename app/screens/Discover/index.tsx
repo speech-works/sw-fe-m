@@ -470,7 +470,7 @@ const Discover: React.FC<DiscoverProps> = ({ embedded = false, header, onScrollY
       if (blocked) {
         if (fix === "onboarding") {
           // Onboarding is not a route: it swaps the whole navigator.
-          void openOnboarding("discover");
+          openOnboarding("discover");
           return;
         }
         // The name lives in the profile editor on the Settings root, which

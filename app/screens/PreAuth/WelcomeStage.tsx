@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { UserAvatar } from "../../components/UserAvatar";
 import { StageBlobs } from "../../components/stage/StageBlobs";
 import { Text, mix, radius, spacing, useTheme } from "../../design-system";
-import { SITUATION_PHRASE } from "../../constants/onboardingActOne";
+import { START_QUESTIONS } from "../../constants/startQuestions";
 import { DEFAULT_MANIFEST } from "../../types/avatar";
 
 /**
@@ -12,7 +12,7 @@ import { DEFAULT_MANIFEST } from "../../types/avatar";
  *
  * WHY BUBBLES AND NOT DECORATION. The bubbles are the one ornament here that
  * also does a job: they are literal answer options from question 1
- * (`SITUATION_PHRASE`), so before anyone taps Start they can already see what
+ * (`START_QUESTIONS`), so before anyone taps Start they can already see what
  * kind of thing we are going to ask about. That is the difference between a
  * screen that looks friendly and a screen that IS friendly — a stranger learns
  * what they are agreeing to from the picture.
@@ -102,19 +102,9 @@ const SLOT = {
 };
 
 /**
- * The three situations shown. Deliberately the SHORTEST phrases in the bank —
- * long ones wrap and the bubbles stop reading as bubbles. Keyed off
- * SITUATION_PHRASE rather than retyped so that rewording a question option can
- * never leave this screen advertising an answer we no longer offer.
- */
-/**
- * Position and hue are fixed; the WORDS are derived. The previous version
- * hardcoded three keys while its own comment claimed they were "keyed off
- * SITUATION_PHRASE ... so that rewording a question option can never leave this
- * screen advertising an answer we no longer offer". They were not, and the
- * moment the options were rebuilt around acts every lookup returned undefined —
- * three coloured blobs with no words on the first screen anybody sees. The map
- * is `Record<string, string>`, so nothing failed to compile.
+ * Position and hue are fixed; the words are the SHORTEST answers to question 1,
+ * read from the question itself, so a reworded answer can never leave this
+ * screen showing one we no longer offer.
  *
  * Each gets its own hue: three chips in one colour reads as a tag list, and the
  * whole point is that these are unrelated corners of a life.
@@ -132,17 +122,10 @@ const BUBBLE_SLOTS = [
   { tone: "lime" as const, anchor: { topPct: SLOT.lower, left: 12 } },
 ];
 
-/**
- * The SHORTEST phrases we actually offer, chosen by length rather than listed.
- * Long ones wrap and the bubbles stop reading as bubbles, and picking them
- * dynamically means a reworded option can never leave a bubble empty.
- */
-const BUBBLES = BUBBLE_SLOTS.map((slot, i) => ({
-  ...slot,
-  key: Object.keys(SITUATION_PHRASE).sort(
-    (a, b) => SITUATION_PHRASE[a].length - SITUATION_PHRASE[b].length,
-  )[i],
-}));
+const SHORTEST = START_QUESTIONS[0].options
+  .map((o) => o.label)
+  .sort((a, b) => a.length - b.length);
+const BUBBLES = BUBBLE_SLOTS.map((slot, i) => ({ ...slot, label: SHORTEST[i] }));
 
 /**
  * Organic, hand-drawn-feeling backdrop — the "color field" the character stands
@@ -200,33 +183,13 @@ const Bubble: React.FC<{
 
 const WelcomeStage: React.FC<{
   available: number;
-  /**
-   * What the bubbles say. THREE STATES, and the difference matters:
-   *
-   *   undefined — the three sample situations. The welcome screen, where the
-   *               bubbles are examples off somebody else's list.
-   *   [...]     — the reader's own answers, echoed back. The teaser.
-   *   []        — no bubbles at all. Someone who picked "None of these" has
-   *               given us nothing to echo, and falling back to the samples
-   *               there would show them a list they explicitly did not choose.
-   */
-  labels?: string[];
-  /** Optional kit face id (e.g., 'face.smile') to override the default avatar face. */
-  face?: string;
   /** DEV LAB ONLY (FxLab AvatarLab, founder option mocks F6): "A" = the avatar on its blob, no stage wash; "B" = the stage
    *  wash only: the avatar's blob takes the wash's tint, so the body ends on a wash-coloured curve. No screen sets it. */
   labOption?: "A" | "B";
-}> = ({ available, labels, face, labOption }) => {
+}> = ({ available, labOption }) => {
   const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const s = sizes(width, available);
-
-  // Anchors and hues stay put; only the words change. The teaser is meant to
-  // read as the same picture the welcome screen showed, now filled in with the
-  // reader's own answers — so the composition must not move between them.
-  const shown = (labels ?? BUBBLES.map((b) => SITUATION_PHRASE[b.key]))
-    .slice(0, BUBBLES.length)
-    .map((label, i) => ({ b: BUBBLES[i], label }));
 
   const tone = {
     primary: { bg: colors.action.primary, fg: colors.action.onPrimary },
@@ -242,20 +205,17 @@ const WelcomeStage: React.FC<{
     >
       {labOption === "A" ? null : <StageBlobs size={s.blob} />}
 
-      {/* When a specific face is requested (the smile for the teaser), we
-          override the default calm face in the manifest. Otherwise, we rely
-          on UserAvatar's default normalization. */}
       <UserAvatar
         size={s.avatar}
         manifest={labOption === "B"
-          ? { ...DEFAULT_MANIFEST, parts: { ...DEFAULT_MANIFEST.parts, ...(face ? { face } : {}) }, colors: { ...DEFAULT_MANIFEST.colors, bg: mix(colors.background.canvas, colors.action.primary, scheme === "dark" ? 0.16 : 0.26) } }
-          : face ? { ...DEFAULT_MANIFEST, parts: { ...DEFAULT_MANIFEST.parts, face } } : undefined}
+          ? { ...DEFAULT_MANIFEST, colors: { ...DEFAULT_MANIFEST.colors, bg: mix(colors.background.canvas, colors.action.primary, scheme === "dark" ? 0.16 : 0.26) } }
+          : undefined}
       />
 
-      {shown.map(({ b, label }) => (
+      {BUBBLES.map((b) => (
         <Bubble
-          key={b.key}
-          label={label}
+          key={b.label}
+          label={b.label}
           bg={tone[b.tone].bg}
           fg={tone[b.tone].fg}
           place={{

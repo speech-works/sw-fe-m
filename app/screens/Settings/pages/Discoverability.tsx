@@ -189,7 +189,7 @@ const Discoverability = () => {
             <Button
               variant="secondary"
               label={listingFixLabel("onboarding") ?? "Finish setting up"}
-              onPress={() => void openOnboarding("discoverability")}
+              onPress={() => openOnboarding("discoverability")}
             />
           ) : null}
         </View>

@@ -37,8 +37,6 @@ const ALLOWED: Record<string, string> = {
   // limit of a grep-based guard, not a new one.
   "app/screens/Academy/DailyPractice/pages/CognitivePractice/Breathing/components/BreathingHalo.tsx":
     "animated breathing halo; an outline would read as a ring the exercise does not have",
-  "app/screens/Onboarding/OnboardingCelebration.tsx":
-    "confetti/celebration bubbles over a celebration ground, not objects on the page",
 
   // Already bounded by something else.
   //

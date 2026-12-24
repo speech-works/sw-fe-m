@@ -58,7 +58,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       { useMoodCheckStore },
       { useActivityStore },
       { useReminderStore },
-      { useOnboardingStore },
+      { useStartAskedStore },
       { useOnboardingDraftStore },
       { useOnboardingNudgeStore },
       { useDiscoveryPromptStore },
@@ -74,7 +74,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       import("../../stores/mood"),
       import("../../stores/activity"),
       import("../../stores/reminders"),
-      import("../../stores/onboarding"),
+      import("../../stores/startAsked"),
       import("../../stores/onboardingDraft"),
       import("../../stores/onboardingNudge"),
       import("../../stores/discoveryPrompt"),
@@ -93,7 +93,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       // removeAll also cancels the OS-scheduled notifications so a logged-out
       // user's reminders can't fire for the next account on a shared device.
       ["reminders", () => useReminderStore.getState().removeAll()],
-      ["onboarding", () => useOnboardingStore.getState().resetOnboarding()],
+      ["startAsked", () => useStartAskedStore.getState().reset()],
       // Act-1 answers are health-adjacent and live on-device before signup;
       // they must not survive a logout on a shared phone.
       ["onboardingDraft", () => useOnboardingDraftStore.getState().clear()],

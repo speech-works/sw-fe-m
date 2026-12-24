@@ -16,7 +16,7 @@ describe("pickAuthEntryRoute", () => {
     ).toBe("ActOneWelcome");
   });
 
-  it("gives someone who finished Act 1 their result, not the login wall", () => {
+  it("gives someone who saved their start that start, not the login wall", () => {
     // THE REGRESSION. `completedAt` is set at the last question and cleared
     // only after a successful post-signup replay, so this is exactly the person
     // who answered everything and closed the app before making an account.
@@ -27,7 +27,7 @@ describe("pickAuthEntryRoute", () => {
         preAuthEnabled: true,
         draftCompleted: "2026-08-02T09:00:00.000Z",
       }),
-    ).toBe("ActOneTeaser");
+    ).toBe("Start");
   });
 
   it("falls all the way back to login when the flag is off", () => {

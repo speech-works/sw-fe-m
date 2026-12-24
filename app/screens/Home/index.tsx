@@ -2,18 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { InteractionManager, RefreshControl, View } from "react-native";
 import { FxFront, FxFrontHost } from "../../components/Pip/fx/FxPortal";
-import { getActiveOnboardingFlow } from "../../api/onboarding";
 import { getMyUser } from "../../api/users";
 import { showSuccessBottomSheet } from "../../util/functions/bottomSheet";
-import { loadServerOnboardingAnswers } from "../../util/functions/loadServerOnboardingAnswers";
 import OnboardingReminderCard from "../../components/OnboardingReminderCard";
-import {
-  answeredRequiredCount,
-  nextUnansweredQuestion,
-} from "../../util/onboarding/progress";
-import { openOnboarding as openOnboardingFlow } from "../../util/functions/openOnboarding";
+import { START_QUESTIONS, answeredCount, nextQuestion } from "../../constants/startQuestions";
+import { openOnboarding } from "../../util/functions/openOnboarding";
 import { useMoodCheckStore } from "../../stores/mood";
-import { useOnboardingStore } from "../../stores/onboarding";
+import { useOnboardingDraftStore } from "../../stores/onboardingDraft";
 import { useUserStore } from "../../stores/user";
 import MoodCheckPopup from "../Academy/components/MoodCheck/MoodCheckPopup";
 import NotificationPermissionPrompt from "../../components/NotificationPermissionPrompt";
@@ -52,34 +47,15 @@ const Home = () => {
     if (_hasHydrated) void syncFromServer();
   }, [_hasHydrated, syncFromServer]);
 
-  const onboardingFlow = useOnboardingStore((s) => s.flow);
-  const onboardingAnswers = useOnboardingStore((s) => s.answers);
-
-  // COUNTED FROM ANSWERS, NOT FROM A SCREEN NUMBER.
-  //
-  // This was `currentScreen` against `getTotalScreens()`, with a `: 1` fallback
-  // when the flow had not been fetched — so the card could read "Step 13 of 13"
-  // with everything unanswered, or "Step 1 of 1" with a full bar. Both promised
-  // one tap and delivered thirteen questions, to the people who had already
-  // walked away once.
-  const { answered: onboardingAnswered, total: onboardingTotal } =
-    answeredRequiredCount(onboardingFlow, onboardingAnswers);
-  const nextOnboardingQuestion = nextUnansweredQuestion(
-    onboardingFlow,
-    onboardingAnswers,
-  );
-
+  const startAnswers = useOnboardingDraftStore((s) => s.answers);
+  const startSaved = useOnboardingDraftStore((s) => s.completedAt !== null);
 
   const [interactionsDone, setInteractionsDone] = useState(false);
 
   // Pagination & Visibility Logic (Derived State)
   //
-  // `onboardingTotal > 0` is a correctness guard, not a nicety: the count comes
-  // from the cached flow, and someone who left before it was ever fetched has
-  // none — which would render "0 of 0 answered" with an empty bar. Better to
-  // show nothing for the moment it takes the effect below to fetch it.
-  const showOnboarding =
-    user && !user.hasCompletedOnboarding && onboardingTotal > 0;
+  // Not while finished answers are on their way to the server.
+  const showOnboarding = user && !user.hasCompletedOnboarding && !startSaved;
   const showMoodCheck = !hasRecordedToday;
 
   /**
@@ -145,63 +121,12 @@ const Home = () => {
 
   if (showMoodCheck) cards.push("mood");
 
-  // THE RESUME/START-OVER MODAL IS GONE, deliberately.
-  //
-  // It asked a question the app can no longer answer. "Start Over" called
-  // `startFresh`, which clears LOCAL state only — and now that the resume point
-  // is derived from the account's answers, the very next step re-reads them and
-  // puts the person back exactly where they were. Keeping a button that looks
-  // like it does something and provably does not is worse than not offering it.
-  // A genuine restart would mean deleting the account's answers server-side
-  // (the endpoint exists) behind a confirm, which is a product decision, not a
-  // repair. Resuming is now the only behaviour, and it is the right default.
-
   useEffect(() => {
     const task = InteractionManager.runAfterInteractions(() => {
       setInteractionsDone(true);
     });
     return () => task.cancel();
   }, []);
-
-  /**
-   * MAKE THE CARD'S NUMBER TRUE, including after a reinstall.
-   *
-   * The count is derived from the flow and the answers, and Home held neither
-   * for anybody whose local stores were empty — a fresh install, a second
-   * phone, or someone who exited before the flow was ever cached. Without this
-   * the card either could not render at all (the guard above) or would
-   * under-report what the account has already answered.
-   *
-   * Ref-guarded and only while the card is warranted, so this is at most one
-   * pair of requests per mount and none at all for a finished user.
-   */
-  const hydratedOnboarding = useRef(false);
-  useEffect(() => {
-    if (!user || user.hasCompletedOnboarding) return;
-    if (hydratedOnboarding.current) return;
-    hydratedOnboarding.current = true;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const flow = await getActiveOnboardingFlow();
-        const serverAnswers = await loadServerOnboardingAnswers(user.id, flow);
-        if (!cancelled) {
-          useOnboardingStore
-            .getState()
-            .hydrateFromServer(flow, serverAnswers ?? undefined);
-        }
-      } catch (err) {
-        // Silent by design. The card simply stays hidden this session; nothing
-        // is broken and nothing is claimed. Surfacing an error for a card the
-        // person did not ask for would be noise.
-        console.warn("[home] could not load onboarding progress:", err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -249,10 +174,10 @@ const Home = () => {
     if (cardType === "onboarding") {
       return (
         <OnboardingReminderCard
-          answered={onboardingAnswered}
-          total={onboardingTotal}
-          nextQuestionText={nextOnboardingQuestion?.questionText}
-          onPress={() => void openOnboardingFlow("home_card")}
+          answered={answeredCount(startAnswers)}
+          total={START_QUESTIONS.length}
+          nextQuestionText={nextQuestion(startAnswers)?.heading ?? "Your start is ready"}
+          onPress={() => openOnboarding("home_card")}
         />
       );
     }

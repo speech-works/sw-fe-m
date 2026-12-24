@@ -3,16 +3,14 @@ import React, { useEffect, useState } from "react";
 import { Linking } from "react-native";
 import Auth from "../screens/Auth";
 import ActOneWelcome from "../screens/PreAuth/ActOneWelcome";
-import ActOneTeaser from "../screens/PreAuth/ActOneTeaser";
-import OnboardingQuestionScreen from "../screens/Onboarding/OnboardingQuestionScreen";
+import Start from "../screens/PreAuth/Start";
 import { useOnboardingDraftStore } from "../stores/onboardingDraft";
 import { PRE_AUTH_ONBOARDING_ENABLED } from "../constants/features";
 import { pickAuthEntryRoute } from "./authEntryRoute";
 
 export type AuthStackParamList = {
   ActOneWelcome: undefined;
-  ActOneQuestion: { screenNumber: number; preAuth: true };
-  ActOneTeaser: undefined;
+  Start: undefined;
   Auth: undefined;
 };
 
@@ -21,8 +19,8 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 /**
  * The logged-out half of the app.
  *
- * It used to be one screen: log in. Act 1 — five questions asked before any
- * account exists — now sits in FRONT of it, in this same stack.
+ * It used to be one screen: log in. Three questions asked before any
+ * account exists now sits in FRONT of it, in this same stack.
  *
  * Deliberately here rather than as a new branch in MainNavigator. That file
  * holds the single line deciding what EVERY user sees on open; a mistake there
@@ -79,29 +77,8 @@ export default function AuthNavigator() {
 
   if (!hydrated || !startUrlChecked) return null;
 
-  // WHERE A RETURNING STRANGER LANDS — three states, not two.
-  //
-  //   · flag off                    → the old login-first app
-  //   · nothing answered yet        → the welcome screen
-  //   · Act 1 finished, no account  → their own result
-  //
-  // That last case used to open on `Auth`. The justification on record was a
-  // returning user who reinstalls — but reinstalling wipes AsyncStorage, so
-  // `completedAt` is null for precisely that person and the branch never fired
-  // for them. Who it actually caught was someone who answered all five
-  // questions, reached the payoff, and closed the app: handed a login wall on
-  // their next open, with no route back to the result their answers earned.
-  // That wall is the thing Act 1 exists to remove, so this is the one place it
-  // must not be the default.
-  //
-  // The teaser is safe as a stack root: it takes no route params and reads the
-  // draft store directly (cleared only after a successful post-signup replay),
-  // then hands off to the call offer and signup exactly as on the forward path.
-  // It carries its own way out to login when it is the root — see the note on
-  // the sign-in row there.
-  //
-  // The choice itself lives in `authEntryRoute` so it can be asserted without
-  // mounting this navigator.
+  // Someone who saved their start but made no account opens on it again, never
+  // on a login wall. See `authEntryRoute`.
   const initialRouteName = openedBySignIn
     ? "Auth"
     : pickAuthEntryRoute({
@@ -115,22 +92,13 @@ export default function AuthNavigator() {
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",
-        // Off by default so the flow reads as forward motion; re-enabled on the
-        // question screen below, where back-swipe is the only way to revise an
-        // answer (same rule as the post-signup stack).
+        // Off, so a swipe cannot leave all the questions at once: their back
+        // button goes one question back.
         gestureEnabled: false,
       }}
     >
       <Stack.Screen name="ActOneWelcome" component={ActOneWelcome} />
-      <Stack.Screen
-        name="ActOneQuestion"
-        component={OnboardingQuestionScreen}
-        options={{ gestureEnabled: true }}
-        initialParams={{ screenNumber: 1, preAuth: true }}
-      />
-      <Stack.Screen name="ActOneTeaser" component={ActOneTeaser} />
-      {/* The offer sits between the payoff and the account: the teaser is what
-          we heard, this is what we're giving them for it. */}
+      <Stack.Screen name="Start" component={Start} />
       <Stack.Screen
         name="Auth"
         component={Auth}

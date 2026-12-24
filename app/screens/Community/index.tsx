@@ -105,6 +105,7 @@ import { resetBuddyLocalState } from "../../util/functions/buddyReset";
 import { showErrorBottomSheet, showSuccessBottomSheet } from "../../util/functions/bottomSheet";
 import { PipWaiting, PipWaitingVisible } from "../../components/Pip/PipWaiting";
 import { PeoplePager } from "./PeoplePager";
+import { VoiceQuestion } from "./VoiceQuestion";
 import { openTab } from "../../util/functions/navigation";
 
 const screenWidth = Dimensions.get("window").width;
@@ -1844,6 +1845,11 @@ const Community = () => {
     );
   };
 
+  // Never while another sheet is up: two native modals freeze touch.
+  const voiceQuestion = (
+    <VoiceQuestion ready={!loading && !error && !showWelcome && !codeSheet && !supportSignal} />
+  );
+
   /**
    * REQUESTS MODE COMES FIRST, before the paired/unpaired split.
    *
@@ -1907,6 +1913,7 @@ const Community = () => {
         </ScreenView>
 
         {renderCodeSheet()}
+        {voiceQuestion}
         {/* ── Buddy Welcome Modal ── */}
         <WatermarkModal
           visible={showWelcome}
@@ -2040,6 +2047,8 @@ const Community = () => {
           pointerEvents="none"
         />
       ) : null}
+
+      {voiceQuestion}
 
       {/* ── Buddy Welcome Modal ── */}
       <WatermarkModal

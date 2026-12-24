@@ -2,7 +2,6 @@
  * DEV ONLY, WEB ONLY: the real moment pieces that the program lab cannot open, with sample data, for the review shots
  * (FxWeb: #mspot=<which>,<W>x<H>,dark|light).
  *   done | early | level         the practice done page (DonePractice) with Pip's moment
- *   welcome                      the onboarding welcome screen (Pip is its hero)
  *   error                        the error sheet with "your work is safe" (OutcomeSheet, pip "work-safe")
  *   loading | goldfish | snail   PipWaiting: loading, and the two empty lists
  *   notify | notify-no           the notification ask, and its "Not now" (tapped after 3 s)
@@ -17,7 +16,6 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { Text, ThemeProvider } from "../../design-system";
 import DonePractice from "../Academy/DailyPractice/components/DonePractice";
-import OnboardingWelcome from "../Onboarding/OnboardingWelcome";
 import { OutcomeSheet } from "../../components/OutcomeModal";
 import { PipWaiting } from "../../components/Pip/PipWaiting";
 import { PipMomentSpot } from "../../components/Pip/PipMomentSpot";
@@ -51,7 +49,6 @@ function Body({ which }: { which: string }) {
   }, [which]);
   void askNotificationsNicely;
   if (which === "done" || which === "early" || which === "level") return <DonePractice practiceName="Reading practice" isAborted={which === "early"} />;
-  if (which === "welcome") return <OnboardingWelcome />;
   if (which === "away" || which === "home") return (
     <FxFront>
     <View style={{ flex: 1, paddingTop: 70, paddingHorizontal: 16 }}>
