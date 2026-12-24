@@ -3,45 +3,32 @@ import { StyleSheet, View } from "react-native";
 import { getWallet } from "../api";
 import { PAYMENTS_ENABLED } from "../constants/features";
 import { size, Text, Icon, icons, useTheme, spacing, radius } from "../design-system";
+import { callsLeft } from "../util/functions/callAllowance";
 
 interface WalletChipProps {
   /** Bump this (e.g. a counter) to force a re-fetch — same pattern as Home's `refreshKey`. */
   refreshKey?: number | string;
-  /** Count an open Weekly Call too. Not in a program: it never runs those. */
-  withWeeklyCall?: boolean;
+  /** Inside a program: its own calls count, and the Weekly Call does not. */
+  packId?: string;
 }
 
-/**
- * Small pill showing the user's remaining call-credit balance
- * (SPEECHWORKS-STRATEGY.md §6.2). Renders nothing while payments are off or
- * before the first fetch resolves — this is a "nice to know", never a
- * loading spinner blocking the screen.
- */
-const WalletChip: React.FC<WalletChipProps> = ({ refreshKey, withWeeklyCall = false }) => {
+/** Small pill with the calls that can start here. Nothing until the first answer. */
+const WalletChip: React.FC<WalletChipProps> = ({ refreshKey, packId }) => {
   const { colors } = useTheme();
-  const [balance, setBalance] = useState<number | null>(null);
+  const [calls, setCalls] = useState<number | null>(null);
 
-  // Deliberately gated on PAYMENTS_ENABLED and NOT on purchasesAvailable():
-  // this displays credits the user already OWNS, and the backend grants those
-  // independently of the store (signup bonus, membership refresh). On a build
-  // with no RevenueCat key for this platform we still can't sell — but hiding
-  // a real balance the user holds would be lying to them in the other
-  // direction. The question here is "is the credits economy on?", not "can we
-  // charge?".
-  const fetchBalance = useCallback(() => {
+  const fetchCalls = useCallback(() => {
     if (!PAYMENTS_ENABLED) return;
     getWallet()
-      .then((wallet) =>
-        setBalance(wallet.balance + (withWeeklyCall && wallet.freeCallAvailable ? 1 : 0)),
-      )
+      .then((wallet) => setCalls(callsLeft(wallet, packId)))
       .catch((error) => console.error("[WalletChip] Failed to fetch wallet:", error));
-  }, [withWeeklyCall]);
+  }, [packId]);
 
   useEffect(() => {
-    fetchBalance();
-  }, [fetchBalance, refreshKey]);
+    fetchCalls();
+  }, [fetchCalls, refreshKey]);
 
-  if (!PAYMENTS_ENABLED || balance === null) return null;
+  if (!PAYMENTS_ENABLED || calls === null) return null;
 
   return (
     <View
@@ -52,7 +39,7 @@ const WalletChip: React.FC<WalletChipProps> = ({ refreshKey, withWeeklyCall = fa
     >
       <Icon name={icons.call} size={size.iconXs} color={colors.text.primary} />
       <Text variant="caption" maxFontSizeMultiplier={1.3}>
-        {balance === 1 ? "1 call" : `${balance} calls`}
+        {calls === 1 ? "1 call" : `${calls} calls`}
       </Text>
     </View>
   );

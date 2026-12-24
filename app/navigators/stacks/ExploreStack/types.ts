@@ -18,7 +18,6 @@ export type ExploreStackParamList = {
   // by Home's GrowthSummary, which Reach replaced; the axes card it points at
   // still exists on the report, so the param stays valid.
   ProgressDetail: { scrollTo?: "achievements" | "growth" } | undefined;
-  PaymentStack: undefined;
   Programs: undefined;
   ProgramDetail: { catalogKey: string; packId: string | null };
   /**

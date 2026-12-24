@@ -3,7 +3,6 @@ import React from "react";
 import Library from "../../../../screens/Academy/Library";
 import TechniquePage from "../../../../screens/Academy/Library/TechniquePage";
 import SummaryPage from "../../../../screens/Academy/Library/TechniquePage/SummaryPage";
-import PaymentStackNavigator from "../../PaymentStack";
 import { LibStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<LibStackParamList>();
@@ -14,7 +13,6 @@ export default function LibStackNavigator() {
       <Stack.Screen name="Library" component={Library} />
       <Stack.Screen name="TechniquePage" component={TechniquePage} />
       <Stack.Screen name="SummaryPage" component={SummaryPage} />
-      <Stack.Screen name="PaymentStack" component={PaymentStackNavigator} />
     </Stack.Navigator>
   );
 }

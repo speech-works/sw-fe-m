@@ -40,7 +40,6 @@ import { LevelUpTakeover } from "./LevelUpTakeover";
 import { useCelebrationStore } from "../../../../../stores/celebration";
 import { getWeeklyCall } from "../../../../../api/weeklyCall";
 import { runIntent } from "../../../../Home/components/IdentityBlock/PriorityCard/intents";
-import MembershipDock from "../../../../../components/MembershipDock";
 import { goHome, openTab } from "../../../../../util/functions/navigation";
 
 interface DonePracticeProps {
@@ -57,8 +56,7 @@ interface DonePracticeProps {
   onAccentColor?: string;
   /**
    * Finished inside a program day. The day is not over, so nothing here may
-   * lead out of it: no buddy invite (it opens Community) and no membership
-   * offer. "Done" still returns to the day through `onDone`.
+   * lead out of it: no buddy invite (it opens Community). "Done" still returns to the day through `onDone`.
    */
   inProgram?: boolean;
 }
@@ -289,17 +287,6 @@ const DonePractice = ({
           ref={stage}
           pageColor={pageColor}
           onReady={onStageReady}
-          /* The membership offer, after something went well. It decides for
-             itself whether to appear (member, payments off, asked this week).
-             It stays away after a session that ended early, inside a program,
-             beside the reminder question, and until a new level has had its moment and its card. */
-          top={
-            !isAborted && !inProgram && !askedHere && (!leveledUp || levelCard === "closed") ? (
-              <View style={styles.offer}>
-                <MembershipDock />
-              </View>
-            ) : null
-          }
         >
           <Steps {...(steps as { step: string })}>
           <View style={styles.words}>

@@ -2187,7 +2187,7 @@ const CallingWidget: React.FC<Props> = ({
 
     if (!startedId) {
       console.error(
-        "[startCall] Failed to start activity (Stamina?). Aborting.",
+        "[startCall] Failed to start activity. Aborting.",
       );
       setStatus("Failed to start activity");
       audioState.current = "IDLE";

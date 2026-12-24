@@ -15,7 +15,6 @@ import ReadingVoice from "../../../screens/Settings/pages/ReadingVoice";
 import Appearance from "../../../screens/Settings/pages/Appearance";
 import BlockedPeople from "../../../screens/Settings/pages/BlockedPeople";
 import Discoverability from "../../../screens/Settings/pages/Discoverability";
-import PaymentStackNavigator from "../PaymentStack";
 import { SettingsStackParamList } from "./types";
 import { STACK_ROOT_ROUTE_NAMES } from "../../../constants/routes";
 
@@ -29,7 +28,6 @@ export default function SettingsStackNavigator() {
       <Stack.Screen name="Preferences" component={Preferences} />
       <Stack.Screen name="Privacy" component={Privacy} />
       <Stack.Screen name="HelpSupport" component={Support} />
-      <Stack.Screen name="PaymentStack" component={PaymentStackNavigator} />
       <Stack.Screen name="Reminders" component={Reminders} />
       <Stack.Screen name="ConfigureReminder" component={ConfigureReminder} />
       <Stack.Screen name="ReportProblem" component={ReportProblem} />

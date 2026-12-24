@@ -139,7 +139,6 @@ export const PRIORITY_CARD_INTENTS: Record<
     nav.navigate("ProgressDetail", { scrollTo: params?.scrollTo ?? "growth" }),
 
   /** Root-level siblings of the tab navigator. */
-  PAYWALL: (nav) => nav.navigate("PremiumModal"),
   AVATAR_STUDIO: (nav) => nav.navigate("AvatarStudio"),
 
   /** The call screen, with this week's situation chosen. */

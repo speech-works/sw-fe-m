@@ -45,78 +45,18 @@ export interface User {
   totalXp?: number;
   xpLogs?: XPLog[];
   /**
-   * Membership, as the server decided it.
-   *
-   * Replaces the old `isPaid` boolean, which the server kept as a cached flag
-   * that nothing cleared when a membership expired. It is an OBJECT rather than
-   * a date on purpose, and the split is the important part:
-   *
-   *   active  the ONLY thing to gate on. Computed on the server.
-   *   until   DISPLAY ONLY. Never compare it against the device clock.
-   *
-   * A phone with the wrong date, or one the user set forward deliberately,
-   * would grant itself membership if the app decided this locally. The server
-   * has the only clock that counts.
+   * A store plan somebody bought before memberships were taken out of the app.
+   * Read in one place: deleting the account does not stop the store billing it.
    */
   membership?: {
     active: boolean;
-    /** ISO instant, or null when they are not a member or have no end date. */
-    until: string | null;
-    /** Whole days left in the USER'S OWN calendar, computed server-side. */
-    daysRemaining: number | null;
-    /**
-     * Will it renew on its own?
-     *
-     * True for a store subscription, which Apple or Google renew without
-     * anyone doing anything. False for a membership we granted, above all the
-     * thirty free days a first-time pack buyer gets: that one simply stops,
-     * unannounced, and is the only case worth saying anything about.
-     */
     willRenew?: boolean;
-    /**
-     * Active plan tier ("annual" | "monthly") for store subscriptions, or null
-     * for complimentary/promo access or non-members.
-     */
-    plan?: "annual" | "monthly" | null;
-    /*
-     * The fields below are newer than the rest. An older server sends none of
-     * them, so every reader treats a missing field as "not known" and falls
-     * back to what the app did before. See util/functions/paywallView.ts.
-     */
-    /** Where the access comes from. Only "purchase" is a store subscription. */
+    /** Only "purchase" is a store subscription. */
     source?: "purchase" | "pack_bonus" | "grant" | "unlimited" | null;
-    /** Which store bills the plan, when there is one. */
+    /** Which store bills it. */
     store?: "app_store" | "play_store" | "stripe" | "unknown" | null;
-    /** ISO instant the free days end, when they have free days. */
-    freeUntil?: string | null;
-    /**
-     * NOT SENT YET (proposed, 9 Nov 2026). The end of the live STORE plan's
-     * own period (the primary purchase row's expiresAt), without free-month
-     * or gift days. `until` is the furthest end of every live row, so for a
-     * member who also has free days it is not the renewal date. Read only
-     * through planPeriodEnd.
-     */
-    planUntil?: string | null;
-    /** The store could not take the last renewal payment. */
-    billingIssue?: boolean;
-    /** What the paywall may offer, decided by the server. */
-    actions?: {
-      /** The plan cards that can be picked. */
-      pick: ("monthly" | "annual")[];
-      /** What the main button does. */
-      primary: "buy" | "upgrade" | "manage" | "none";
-    };
   };
   level?: number;
-  currentStamina?: number;
-  /**
-   * What one practice costs, from the server. Lets the app say "5 practices
-   * left" rather than "35%". See `practicesLeftFor`.
-   */
-  practiceStaminaCost?: number;
-  maxStaminaCap?: number;
-  staminaRegenRateMs?: number;
-  lastStaminaUpdate?: Date;
 
   createdAt?: Date;
   updatedAt?: Date;
@@ -278,19 +218,29 @@ export async function getLevelStage(): Promise<LevelStage> {
 // manually. Pack keys are `pack:<slug>` (any pack in the server catalog).
 export type EntitlementKey = `pack:${string}` | "membership" | "founderCohort";
 
+/** The calls one owned program comes with. They can only be used in that program. */
+export interface ProgramCalls {
+  key: string;
+  packId: string;
+  /** Calls that can start in this program now. */
+  left: number;
+  /** Calls each round of the program comes with. */
+  perRound: number;
+  /** ISO time when a round started early gets its calls. Null: nothing waits. */
+  nextAt: string | null;
+}
+
 export interface Wallet {
+  /** Every call together, whatever it is for. Older servers send only this. */
   balance: number;
+  /** Calls that can be used anywhere. */
+  openCalls?: number;
+  programCalls?: ProgramCalls[];
   entitlements: EntitlementKey[];
   founderCohort: boolean;
   /**
-   * The free weekly call — one every seven days for a user with no credits.
-   *
-   * Both fields are computed by the server from the SAME code the start-gate
-   * runs, so a card that says "Free call ready" cannot sit over a screen that
-   * refuses to dial. Do NOT re-derive either of these from a timestamp in the
-   * app: the window is a rolling seven days from the last call (nothing resets
-   * on a Monday), and the gate decides under a row lock that no client-side
-   * arithmetic can reproduce.
+   * The Weekly Call is open. The server answers from the same code that starts
+   * a call, so do not work this out in the app.
    */
   freeCallAvailable?: boolean;
   /** Always null since the Weekly Call. Kept in the answer for older apps. */
@@ -362,13 +312,6 @@ export interface OfferItem {
   /** AI practice calls bundled with the pack. 0 for most; 8–10 on premium. */
   creditGrantAmount: number;
   /**
-   * Days of membership gifted on purchase. ONLY show this alongside
-   * `Offers.bonusMembershipEligible` — the backend grants it to first-time
-   * pack buyers only, so advertising it unconditionally promises a gift a
-   * repeat buyer will never receive.
-   */
-  bonusMembershipDays: number;
-  /**
    * Why this pack was matched to this user, or null when we have no signal
    * that justifies a claim. Render a "matched to you" badge ONLY when present
    * — the backend refuses to fabricate one.
@@ -376,32 +319,8 @@ export interface OfferItem {
   match: { level: "top" | "strong"; reason?: string } | null;
 }
 
-/**
- * The two FIXED store products (no purchase intent — they're unambiguous).
- * Ids and prices are served by the backend so the app never hardcodes either.
- */
-export interface TopupOffer {
-  productId: string;
-  credits: number;
-  priceInr: number;
-  priceUsd: number;
-}
-
-export interface MembershipOffer {
-  productId: string;
-  priceInr: number;
-  priceUsd: number;
-  annualProductId: string;
-  annualPriceInr: number;
-  annualPriceUsd: number;
-  /** Annual's honest anchor = 12 × the monthly price. Struck through to show "2 months free". */
-  annualAnchorInr: number;
-  annualAnchorUsd: number;
-}
-
 export interface Offers {
   isFounderCohort: boolean;
-  showMembershipOffer: boolean;
   /**
    * How much the backend actually knows about this user.
    * `"none"` = no onboarding signal at all: show NO match badges anywhere and
@@ -415,16 +334,8 @@ export interface Offers {
    * helpline where a recommendation would have gone.
    */
   crisisSupport?: CrisisResource | null;
-  /**
-   * Whether the first-purchase bonus membership month would really be granted.
-   * False for a repeat buyer, or anyone who has ever held a membership. Gate
-   * every "free month included" line on this.
-   */
-  bonusMembershipEligible: boolean;
   /** Ranked best-first by the backend. Render in the order given. */
   items: OfferItem[];
-  topup: TopupOffer;
-  membership: MembershipOffer;
   /**
    * The server's emergency stop on selling. While true, no surface may open a
    * store sheet. Owned content and Restore keep working. Absent on an older
@@ -503,8 +414,7 @@ export async function reconcileWallet(): Promise<ReconciledWallet> {
   }
 }
 
-// GET /users/me/offers — the available packs with resolved tier/price, plus
-// whether the membership offer should be surfaced.
+// GET /users/me/offers — the available packs with resolved tier/price.
 export async function getOffers(): Promise<Offers> {
   try {
     const response = await axiosClient.get("/users/me/offers");

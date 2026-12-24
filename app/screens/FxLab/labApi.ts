@@ -77,19 +77,17 @@ const brochure = () => ({
 
 const offerItem = (key: string, title: string, shelf: string, price: number, blurb: string, owned: boolean, packId: string | null, arc: number | null, match: any = null) => ({
   key, title, shelf, tierProductId: "tier_" + key, priceInr: price, priceUsd: Math.round(price / 8) / 10 * 10, anchorPriceInr: price, anchorPriceUsd: price / 80,
-  anchorTierProductId: null, owned, packId, arcDays: arc, blurb, coverImage: null, isNew: false, creditGrantAmount: 0, bonusMembershipDays: 0, match,
+  anchorTierProductId: null, owned, packId, arcDays: arc, blurb, coverImage: null, isNew: false, creditGrantAmount: 0, match,
 });
 
 const offers = () => ({
-  isFounderCohort: false, showMembershipOffer: false, signalLevel: "full", crisisSupport: null, bonusMembershipEligible: false, purchasesPaused: false,
+  isFounderCohort: false, signalLevel: "full", crisisSupport: null, purchasesPaused: false,
   items: [
     offerItem(CATALOG_KEY, DATING_RAW.pack.title, "regular", 499, DATING_RAW.pack.description, scenario.owned, PACK_ID, 7, { level: "top", reason: "You said you want to handle situations like dates." }),
     offerItem("interview_ready", "Interview Ready", "regular", 499, "Seven short days to walk into an interview ready for the first question.", false, "pack-interview", 7),
     offerItem("hard_conversations", "Hard Conversations", "deep", 799, "Practice the conversations you keep putting off.", false, "pack-hard", 10),
     offerItem("bouncing_back", "Bouncing Back", "small", 299, "What to do in the hours after a hard moment.", false, "pack-bb", 7),
   ],
-  topup: { productId: "topup", credits: 10, priceInr: 99, priceUsd: 1.99 },
-  membership: { productId: "m", priceInr: 199, priceUsd: 3.99, annualProductId: "ma", annualPriceInr: 1999, annualPriceUsd: 39.99, annualAnchorInr: 2388, annualAnchorUsd: 47.88 },
 });
 
 const goalsState = () => ({

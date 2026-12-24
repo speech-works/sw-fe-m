@@ -99,8 +99,8 @@ export async function startPracticeActivity({
   userId,
   /**
    * The caller has its own answer for a refused start, so the generic dialog
-   * must stay out of the way. Set by the phone-call screen, which opens the
-   * top-up sheet for NO_CREDITS — two native modals at once freeze touches
+   * must stay out of the way. Set by the phone-call screen, which opens its
+   * own sheet for NO_CREDITS — two native modals at once freeze touches
    * app-wide on iOS, so this is a correctness flag, not a cosmetic one.
    */
   suppressErrorModal,
@@ -120,15 +120,11 @@ export async function startPracticeActivity({
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
-      const { errorCode, error: backendError } = error.response.data;
+      const { errorCode } = error.response.data;
 
-      if (errorCode === "INSUFFICIENT_STAMINA") {
-        dispatchCustomEvent(EVENT_NAMES.SHOW_STAMINA_UPSELL, {
-          errorMessage: backendError,
-        });
-      } else if (suppressErrorModal) {
+      if (suppressErrorModal) {
         /* The caller has a better answer than a generic dialog — the phone-call
-           screen opens the top-up sheet for NO_CREDITS. Showing both meant two
+           screen opens its own sheet for NO_CREDITS. Showing both meant two
            native modals presented at once, which is not merely ugly: it freezes
            touches app-wide on iOS. The error still throws, so nothing is
            swallowed; only the duplicate UI is. */
@@ -158,7 +154,7 @@ export async function startPracticeActivity({
 function startErrorMessage(code?: string): string {
   switch (code) {
     case "NO_CREDITS":
-      return "You're out of calls right now. Practise on 5 days in a week and a free call opens.";
+      return "No calls left right now. Practise this week to open your next one.";
     case "PACK_NOT_OWNED":
       return "This one's part of a program you haven't started yet.";
     case "PACK_DAY_LOCKED":

@@ -18,8 +18,8 @@ export type PackErrorKind =
   | "NOT_OWNED"
   /** 403 PACK_DAY_LOCKED — they HAVE paid; this day just hasn't opened. */
   | "DAY_LOCKED"
-  /** 402 NO_CREDITS / INSUFFICIENT_STAMINA — handled by GlobalModal. */
-  | "RESOURCE_EXHAUSTED"
+  /** 402 NO_CREDITS: no call left. The screen opens its own sheet. */
+  | "NO_CALLS"
   /**
    * 409 PACK_COMPLETED — the program is finished and this module never was, so
    * only a restart can open it. Retrying cannot succeed, which is what made the
@@ -64,9 +64,7 @@ export function classifyPackError(error: unknown): PackErrorKind {
   if (code === "PACK_NOT_OWNED") return "NOT_OWNED";
   if (code === "PACK_DAY_LOCKED") return "DAY_LOCKED";
   if (code === "PACK_COMPLETED") return "PACK_COMPLETED";
-  if (code === "INSUFFICIENT_STAMINA" || code === "NO_CREDITS") {
-    return "RESOURCE_EXHAUSTED";
-  }
+  if (code === "NO_CREDITS") return "NO_CALLS";
 
   // The same refusal for a pack with NO arc is a plain Error server-side, so it
   // arrives with no errorCode and no reliable status. Its text is the only
@@ -94,15 +92,15 @@ export interface PackErrorMessage {
 
 /**
  * The user-facing message for a refusal, or null when the screen must stay
- * silent (RESOURCE_EXHAUSTED is owned by GlobalModal — a second sheet on top
- * of it would stack two modals, which freezes touch handling on iOS).
+ * silent (NO_CALLS has its own sheet, and two native modals at once freeze
+ * touch handling on iOS).
  *
  * Never says "please try again" for a paywall: retrying cannot succeed, and
  * telling someone to retry is worse than telling them nothing.
  */
 export function packErrorMessage(kind: PackErrorKind): PackErrorMessage | null {
   switch (kind) {
-    case "RESOURCE_EXHAUSTED":
+    case "NO_CALLS":
       return null;
     case "NOT_OWNED":
       return {

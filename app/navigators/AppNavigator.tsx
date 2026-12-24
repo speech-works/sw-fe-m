@@ -1,7 +1,6 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useEffect } from "react";
 import { DevSettings } from "react-native";
-import SubscribeScreen from "../screens/Payments";
 import BottomTabNavigator from "./BottomTabNavigator";
 
 import ExploreStackNavigator from "./stacks/ExploreStack";
@@ -47,14 +46,6 @@ export default function AppNavigator() {
       {PIP_LAB ? <Stack.Screen name="FxLab" component={FxLab} /> : null}
       {PIP_LAB ? <Stack.Screen name="MomentsLab" component={MomentsLab} /> : null}
       <Stack.Screen name="ExploreStack" component={ExploreStackNavigator} />
-      <Stack.Screen
-        name="PremiumModal"
-        component={SubscribeScreen}
-        options={{
-          presentation: "transparentModal",
-          animation: "none",
-        }}
-      />
       <Stack.Screen
         name="PracticeComposer"
         component={PracticeComposer}

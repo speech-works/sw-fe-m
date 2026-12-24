@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import ScreenView from "../../../components/ScreenView";
+import { TopFade } from "../../../components/TopFade";
 
 import { useNavigation } from "@react-navigation/native";
 
@@ -24,7 +25,6 @@ import { ExploreStackParamList } from "../../../navigators/stacks/ExploreStack/t
 import { useRoute } from "@react-navigation/native";
 
 // New Components
-import { useUserStore } from "../../../stores/user";
 import LibraryFilterBar, { FilterType } from "./components/LibraryFilterBar";
 import LibrarySection from "./components/LibrarySection";
 import { track } from "../../../util/analytics/postHog";
@@ -44,7 +44,6 @@ import {
   useNavBarInset,
   SchemeStatusBar,
 } from "../../../design-system";
-import { isMember } from "../../../util/functions/membership";
 import { PipWaiting } from "../../../components/Pip/PipWaiting";
 
 // --- Data Definitions ---
@@ -173,7 +172,6 @@ const Library = () => {
     }
   };
 
-  const { user } = useUserStore();
 
   const [isSearching, setIsSearching] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -294,7 +292,6 @@ const Library = () => {
         )
         .filter((t) => {
           if (activeFilter === "ALL") return true;
-          if (activeFilter === "Free") return t.hasFree;
           const displayLevel = LEVEL_MAPPING[t.level] || t.level;
           return displayLevel === activeFilter;
         }); // Removed remapping, handled in UI
@@ -333,7 +330,6 @@ const Library = () => {
         techniqueLevel: selectedTechnique.level,
         stage: type,
         from: from,
-        hasFree: selectedTechnique.hasFree,
       });
     }, 300);
   };
@@ -404,7 +400,6 @@ const Library = () => {
               subtitle={group.subtitle}
               aboutText={group.about}
               techniques={group.items}
-              isPaidUser={isMember(user)}
               onTechniqueSelect={onTechniqueStart}
             />
           ))
@@ -421,6 +416,7 @@ const Library = () => {
 
         <View style={{ height: spacing["4xl"] }} />
       </ScrollView>
+      <TopFade />
 
       <FloatingControls
         items={[

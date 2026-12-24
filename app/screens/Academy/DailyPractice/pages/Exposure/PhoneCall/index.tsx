@@ -19,7 +19,7 @@ import {
 } from "../../../../../../api/dailyPractice/types";
 import CallingWidget from "../../../../../../components/CallingWidget";
 import WalletChip from "../../../../../../components/WalletChip";
-import ExhaustionSheet from "../../../../../../components/ExhaustionSheet";
+import NoCallsSheet from "../../../../../../components/NoCallsSheet";
 import {
   PhoneCallEDPStackNavigationProp,
   PhoneCallEDPStackParamList,
@@ -32,7 +32,7 @@ import { postAiCallConsent } from "../../../../../../api/users";
 import { getWallet } from "../../../../../../api";
 import {
   precheckCallAllowance,
-  walletWithin,
+  within,
 } from "../../../../../../util/functions/callAllowance";
 import {
   Text,
@@ -42,10 +42,7 @@ import {
   radius,
   useNavBarInset,
 } from "../../../../../../design-system";
-import {
-  showErrorBottomSheet,
-  showSuccessBottomSheet,
-} from "../../../../../../util/functions/bottomSheet";
+import { showErrorBottomSheet } from "../../../../../../util/functions/bottomSheet";
 import { useMarkActivityStart } from "../../../../../../hooks/useMarkActivityStart";
 import { notifyPackBlockActivityReplaced } from "../../../../../../utils/packActivityNavigation";
 const RINGING_SOUND_FILE = require("../../../../../../assets/sounds/dial-tone_us.wav");
@@ -142,8 +139,6 @@ const PhoneCall = () => {
   const currentActivityIdRef = useRef<string | null>(
     practiceActivity?.id || null,
   );
-  /** A purchase landed — show the confirmation once the sheet has gone. */
-  const purchaseLandedRef = useRef(false);
 
   const setTrackedActivityId = (activityId: string | null) => {
     currentActivityIdRef.current = activityId;
@@ -158,7 +153,7 @@ const PhoneCall = () => {
   const [reflectionDone, setReflectionDone] = useState(false);
   const finishReflection = useCallback(() => setReflectionDone(true), []);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [showExhaustionSheet, setShowExhaustionSheet] = useState(false);
+  const [noCalls, setNoCalls] = useState(false);
   /** Declined the AI-call disclosure — leave, but only once the sheet is gone. */
   const [consentDeclined, setConsentDeclined] = useState(false);
   const [walletRefreshKey, setWalletRefreshKey] = useState(0);
@@ -244,8 +239,8 @@ const PhoneCall = () => {
    * contract: the first back press dismisses what is open, the second leaves.
    */
   const handleHeaderBack = () => {
-    if (showExhaustionSheet) {
-      setShowExhaustionSheet(false);
+    if (noCalls) {
+      setNoCalls(false);
       return;
     }
     if (isModalVisible) {
@@ -276,15 +271,12 @@ const PhoneCall = () => {
     // Rethrow so handleCallStart below can tell a 402 NO_CREDITS apart from
     // any other start failure and show the right UI for each.
     rethrowErrors: true,
-    // This screen answers a refused start itself (the top-up sheet), so the
+    // This screen answers a refused start itself (NoCallsSheet), so the
     // generic dialog must not also fire — see the flag's note.
     suppressErrorModal: true,
   });
 
-  // Calls are the one activity type gated on call credits (SPEECHWORKS-STRATEGY.md
-  // §6.2, PAYMENTS-PLAN.md). A 402 here means the wallet's out of credits and
-  // the weekly free taster is on cooldown — show the top-up sheet instead of
-  // the generic error toast.
+  // A 402 means no call is left. The sheet says when the next one opens.
   const handleCallStart = async (): Promise<string | null> => {
     try {
       const startedId = await markActivityStart();
@@ -315,7 +307,7 @@ const PhoneCall = () => {
         error.response?.status === 402 &&
         error.response?.data?.errorCode === "NO_CREDITS"
       ) {
-        setShowExhaustionSheet(true);
+        setNoCalls(true);
         return null;
       }
       // The server refused this activity (it is no longer ONGOING, say).
@@ -339,10 +331,10 @@ const PhoneCall = () => {
   };
 
   /**
-   * "OUT OF CALLS" BEFORE "CONNECT HEADPHONES" (H1). Runs on the call button,
+   * "NO CALLS" BEFORE "CONNECT HEADPHONES" (H1). Runs on the call button,
    * before the headphones gate: a fresh wallet read (3 s limit) and, only when
-   * it is certain no call can start (precheckCallAllowance), the same "Out of
-   * calls" sheet the 402 opens. Starts nothing and spends nothing. Any error,
+   * it is certain no call can start (precheckCallAllowance), the same
+   * sheet the 402 opens. Starts nothing and spends nothing. Any error,
    * timeout or unknown answers false, and the call goes on as before, where
    * the 402 NO_CREDITS is still the source of truth.
    */
@@ -352,14 +344,14 @@ const PhoneCall = () => {
       setSavingShown(true);
       return true;
     }
-    const wallet = await walletWithin(getWallet);
+    const wallet = await within(getWallet);
     const verdict = precheckCallAllowance({
       wallet,
-      inProgram,
+      packId: packContext?.packId,
       role: useUserStore.getState().user?.role,
     });
     if (verdict !== "no_calls") return false;
-    setShowExhaustionSheet(true);
+    setNoCalls(true);
     return true;
   };
 
@@ -676,7 +668,7 @@ const PhoneCall = () => {
             situation={selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
             onPickSituation={inProgram ? undefined : openScenarioPicker}
             onBack={handleHeaderBack}
-            topRight={<WalletChip refreshKey={walletRefreshKey} withWeeklyCall={!inProgram} />}
+            topRight={<WalletChip refreshKey={walletRefreshKey} packId={packContext?.packId} />}
             notice={
               saveFailed || savingShown
                 ? {
@@ -780,27 +772,7 @@ const PhoneCall = () => {
         }}
       />
 
-      <ExhaustionSheet
-        inProgram={inProgram}
-        visible={showExhaustionSheet}
-        onClose={() => setShowExhaustionSheet(false)}
-        onResolved={() => {
-          // Close ONLY. The confirmation is a native modal of its own, and
-          // firing it here would stack it on a sheet still animating out —
-          // the same freeze the back button used to cause.
-          purchaseLandedRef.current = true;
-          setShowExhaustionSheet(false);
-          setWalletRefreshKey((k) => k + 1);
-        }}
-        onDismissed={() => {
-          if (!purchaseLandedRef.current) return;
-          purchaseLandedRef.current = false;
-          showSuccessBottomSheet(
-            "You're all set",
-            "Tap the call button again to start.",
-          );
-        }}
-      />
+      <NoCallsSheet visible={noCalls} onClose={() => setNoCalls(false)} packId={packContext?.packId} />
 
       {exitSheet}
     </>

@@ -103,17 +103,13 @@ export const ANALYTICS_EVENTS = {
     // fallback were one untracked function until now); `_viewed` fires only from
     // the branch that renders the list, never from loading/failed/empty.
     PROGRAMS_LIST_OPENED: 'programs_list_opened',   // props: { source: 'home_for_you_header' | 'home_for_you_end_tile' | 'home_browse_fallback' | 'home_owner_pick' | 'home_all_complete' | 'explore_entry' | 'pack_not_owned' }
-    PROGRAMS_LIST_VIEWED: 'programs_list_viewed',   // props: { count, hasSignal, signalLevel, heroCatalogKey, bonusEligible }
+    PROGRAMS_LIST_VIEWED: 'programs_list_viewed',   // props: { count, hasSignal, signalLevel, heroCatalogKey }
 
     // ── Paywall & Payments ────────────────────────────────────────────
     PAYWALL_VIEWED: 'paywall_viewed',             // props: none
     PAYMENT_STARTED: 'payment_started',            // props: { planId, catalogKey, amountInr }
     PAYMENT_COMPLETED: 'payment_completed',          // props: { planId, catalogKey, amountInr }
     PAYMENT_FAILED: 'payment_failed',             // props: { planId, catalogKey, amountInr, reason }
-
-    // ── Stamina System ────────────────────────────────────────────────
-    STAMINA_LOW_ALERT_SHOWN: 'stamina_low_alert_shown',   // props: { staminaPct }
-    STAMINA_DEPLETED: 'stamina_depleted',
 
     // ── Community ─────────────────────────────────────────────────────
     COMMUNITY_POST_VIEWED: 'community_post_viewed',

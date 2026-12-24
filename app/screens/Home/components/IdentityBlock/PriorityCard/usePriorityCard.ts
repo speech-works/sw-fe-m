@@ -53,7 +53,7 @@ export interface PriorityCardHook {
  * every request. A cache turns that promise into a lie.
  *
  * The reported symptom: tap "No rush, start again", go and do the exercise, come
- * back to Home, and the card is still there telling you to start. Energy and the
+ * back to Home, and the card is still there telling you to start. The
  * Today ring had already updated, because `fetchUser` and `fetchDailyPlan` in
  * IdentityBlock refetch on every focus. Only this one was cached, so the row
  * looked half broken.

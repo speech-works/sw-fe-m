@@ -93,8 +93,6 @@ const PracticeGrid = () => {
         name: "Cognitive",
         subtitle: "Focus",
         weeklyCount: getCount("COGNITIVE_PRACTICE"),
-        // No category-level FREE badge: only Breathing + Meditation are free;
-        // Reframe and Mirror Work cost stamina. Item-level badges stay accurate.
         iconKey: "cognitive",
         route: "CognitivePracticeStack",
         accent: "danger",

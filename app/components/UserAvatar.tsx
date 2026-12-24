@@ -30,7 +30,7 @@ export interface UserAvatarProps {
    * frame is the old tile's size and corner, so those layouts are unchanged.
    *
    * "ring": no blob; the figure fills a circle that cuts it, the body running
-   * on past the circle's lower arc (Home's energy ring and its info sheet).
+   * on past the circle's lower arc (Home's level ring).
    */
   shape?: "circle" | "square" | "ring";
   accessibilityLabel?: string;

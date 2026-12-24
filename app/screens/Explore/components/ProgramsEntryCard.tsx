@@ -134,11 +134,7 @@ const ProgramsEntryCard = () => {
             },
           ]}
         >
-          {/* `action.primaryTint` + `action.primary`, NOT the premium gold this
-              card used to wear. `palette.ts` scopes that gold to the BuyPro
-              upsell, so wearing it here quietly claimed a tier this card does
-              not sell — the same species of small dishonesty as the hardcoded
-              pack name above. `journey` is the registry's word for a pack, and
+          {/* `journey` is the registry's word for a pack, and
               the glyph the pack CTA already uses. */}
           <View
             style={[

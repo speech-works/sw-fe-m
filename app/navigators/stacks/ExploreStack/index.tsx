@@ -29,7 +29,6 @@ import GoalsAskScreen from "../../../screens/Programs/GoalsAsk";
 import ReachScreen from "../../../screens/Programs/Reach";
 import GoalsReportScreen from "../../../screens/Programs/GoalsReport";
 import ProgramEndingScreen from "../../../screens/Programs/ProgramEnding";
-import PaymentStackNavigator from "../PaymentStack";
 import DPStackNavigator from "./DailyPracticeStack";
 import LibStackNavigator from "./LibraryStack";
 import MoodCheckStackNavigator from "./MoodCheckStack";
@@ -148,7 +147,6 @@ export default function ExploreStackNavigator() {
         component={QuotePractice}
         options={{ gestureEnabled: false }}
       />
-      <Stack.Screen name="PaymentStack" component={PaymentStackNavigator} />
     </Stack.Navigator>
   );
 }

@@ -315,8 +315,7 @@ const ProgramsScreen = () => {
 
   /**
    * WHAT YOU ALSO GET, with no leading verb — callers add the framing that suits
-   * them. Server data only, and the free month is gated on real eligibility, so
-   * a repeat buyer never sees a gift we withhold.
+   * them. Server data only.
    *
    * The prefix moved out to the call sites because the hero now shows this
    * inside a gift-glyph callout, where "Includes" is a wasted word: the glyph and
@@ -327,9 +326,6 @@ const ProgramsScreen = () => {
     const parts: string[] = [];
     if (item.creditGrantAmount > 0) {
       parts.push(`${item.creditGrantAmount} AI practice calls`);
-    }
-    if (item.bonusMembershipDays > 0 && offers?.bonusMembershipEligible) {
-      parts.push("first month of membership free");
     }
     return parts.length ? parts.join(" · ") : null;
   };
@@ -347,9 +343,7 @@ const ProgramsScreen = () => {
    * That function joins its parts with "·" for the hero's single line, so it
    * cannot be split back apart safely. What must not diverge is the CONDITIONS,
    * so they are written identically here: AI calls only when the pack actually
-   * grants them, and the free month only when `bonusMembershipEligible` says
-   * this buyer would really get one. That flag is first-purchase-only, and a
-   * chip promising a free month to a repeat buyer is a lie in three words.
+   * grants them.
    *
    * The shelf word is derived from `programShelfLabel` rather than a local
    * table, for the reason its own header gives: two places naming a shelf is
@@ -361,9 +355,8 @@ const ProgramsScreen = () => {
    * EVERY LINE IS DERIVED FROM A FIELD, none is written here. The repo's rule is
    * that product copy never lives in the app, and a hardcoded list of benefits
    * per pack would both break that and go stale the first time a pack changed.
-   * So this renders only what the payload can prove: the arc length, the calls
-   * the pack actually grants, and the bonus month — the last gated on
-   * `bonusMembershipEligible`, which is first-purchase-only.
+   * So this renders only what the payload can prove: the arc length and the
+   * calls the pack actually grants.
    *
    * THE LINE THIS CANNOT YET SHOW is what the arc actually covers ("mock panels,
    * phone screens, salary talk"). That is the most persuasive line on the card
@@ -379,14 +372,6 @@ const ProgramsScreen = () => {
     if (item.creditGrantAmount > 0) {
       lines.push(`${item.creditGrantAmount} AI practice calls`);
     }
-    // Same rule as the chips: not on a card for something already bought.
-    if (
-      !item.owned &&
-      item.bonusMembershipDays > 0 &&
-      offers?.bonusMembershipEligible
-    ) {
-      lines.push("First month of membership free");
-    }
     return lines;
   };
 
@@ -396,19 +381,6 @@ const ProgramsScreen = () => {
     chips.push(capitalise(programShelfLabel(item).toLowerCase()));
     if (item.creditGrantAmount > 0) {
       chips.push(`${item.creditGrantAmount} AI calls`);
-    }
-    /*
-     * NOT ON SOMETHING THEY ALREADY BOUGHT. "1 month free" is a reason to
-     * purchase, and on an owned card it is either an offer they cannot take or
-     * one they already took. Either way it is the shop talking on the shelf
-     * that exists to get them back INTO the program.
-     */
-    if (
-      !item.owned &&
-      item.bonusMembershipDays > 0 &&
-      offers?.bonusMembershipEligible
-    ) {
-      chips.push("1 month free");
     }
     return chips;
   };
@@ -820,19 +792,11 @@ const ProgramsScreen = () => {
 
   /**
    * What a shelf row's heading says about every program on it, or nothing.
-   * Only a fact that holds for the whole row, with the same gate the fact
-   * chips use for the free month, so it never promises a program something it
-   * does not include.
+   * Only a fact that holds for the whole row.
    */
   const shelfRowNote = (list: OfferItem[]): string | null => {
     if (list.every((i) => i.creditGrantAmount > 0)) {
       return "With AI practice calls";
-    }
-    if (
-      offers?.bonusMembershipEligible &&
-      list.every((i) => i.bonusMembershipDays > 0)
-    ) {
-      return "First month of membership free";
     }
     return null;
   };
@@ -1304,14 +1268,12 @@ const ProgramsScreen = () => {
       hasSignal,
       signalLevel: offers?.signalLevel ?? null,
       heroCatalogKey: heroItem?.key ?? null,
-      bonusEligible: offers?.bonusMembershipEligible ?? false,
     });
   }, [
     listRendered,
     items.length,
     hasSignal,
     offers?.signalLevel,
-    offers?.bonusMembershipEligible,
     heroItem?.key,
   ]);
 

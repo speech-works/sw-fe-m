@@ -18,7 +18,7 @@ describe("classifyPackError", () => {
     // "you're out of credits", so the status alone cannot tell them apart.
     expect(classifyPackError(apiError(402, "PACK_NOT_OWNED"))).toBe("NOT_OWNED");
     expect(classifyPackError(apiError(402, "NO_CREDITS"))).toBe(
-      "RESOURCE_EXHAUSTED",
+      "NO_CALLS",
     );
   });
 
@@ -28,10 +28,8 @@ describe("classifyPackError", () => {
     );
   });
 
-  it("treats stamina as resource exhaustion, which the screen must stay silent about", () => {
-    expect(classifyPackError(apiError(402, "INSUFFICIENT_STAMINA"))).toBe(
-      "RESOURCE_EXHAUSTED",
-    );
+  it("knows when no call is left, which has its own sheet", () => {
+    expect(classifyPackError(apiError(402, "NO_CREDITS"))).toBe("NO_CALLS");
   });
 
   it("falls back to the status when no code is present", () => {
@@ -104,7 +102,7 @@ describe("packErrorMessage", () => {
   it("stays silent for resource exhaustion so GlobalModal owns it", () => {
     // Two stacked native modals freeze touch handling on iOS, so this must
     // return null rather than open a second sheet.
-    expect(packErrorMessage("RESOURCE_EXHAUSTED")).toBeNull();
+    expect(packErrorMessage("NO_CALLS")).toBeNull();
   });
 
   it("never tells a blocked user to try again", () => {

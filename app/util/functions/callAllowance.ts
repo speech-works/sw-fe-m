@@ -1,72 +1,93 @@
 import type { Wallet } from "../../api/users";
 
 /**
- * The pill on the call card, or null when there is nothing good to claim. It
- * says "there is one waiting", never "there isn't". An open Weekly Call and
- * credits are one number: the call started next takes the Weekly Call first.
+ * Calls that can start right now. A program (`packId`) uses its own calls and
+ * then the open ones, and never the Weekly Call. Anywhere else the open ones
+ * and the Weekly Call count, and a program's calls do not.
  */
+export function callsLeft(
+  wallet: Pick<Wallet, "balance" | "openCalls" | "programCalls" | "freeCallAvailable">,
+  packId?: string | null,
+): number {
+  // An older server sends one number for all of them.
+  const open = wallet.openCalls ?? wallet.balance;
+  if (!packId) return open + (wallet.freeCallAvailable ? 1 : 0);
+  return open + (wallet.programCalls?.find((p) => p.packId === packId)?.left ?? 0);
+}
+
+/** The pill on the call card, or null when none is waiting. It never says "0". */
 export function callBadge(wallet: Wallet | null): string | null {
   if (!wallet) return null;
-  const calls = wallet.balance + (wallet.freeCallAvailable ? 1 : 0);
+  const calls = callsLeft(wallet);
   return calls > 0 ? `${calls} CALL${calls === 1 ? "" : "S"}` : null;
+}
+
+/** "Fri, 9 Jan", or the time when it is still today. */
+function openingLabel(iso: string, now: Date): string {
+  const at = new Date(iso);
+  return at.toDateString() === now.toDateString()
+    ? `today at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+    : `on ${at.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`;
+}
+
+/** What a program says when its calls are used up. */
+export function programCallsLine(
+  wallet: Pick<Wallet, "programCalls"> | null,
+  packId: string,
+  now = new Date(),
+): string {
+  const calls = wallet?.programCalls?.find((p) => p.packId === packId);
+  if (!calls) return "You can skip this step and go on.";
+  return calls.nextAt
+    ? `You can skip this step.\n${calls.perRound} new calls open ${openingLabel(calls.nextAt, now)}.`
+    : `You can skip this step.\nFinish, then start again for ${calls.perRound} new calls.`;
 }
 
 /**
  * ===========================================================================
- * "OUT OF CALLS" BEFORE "CONNECT HEADPHONES" (H1, founder, 9 Nov 2026)
+ * "NO CALLS" BEFORE "CONNECT HEADPHONES" (H1, founder, 9 Nov 2026)
  * ---------------------------------------------------------------------------
- * With no calls left, the call button used to ask for headphones first and
- * only then say "Out of calls": the 402 NO_CREDITS comes from starting the
- * activity, which runs after the headphones gate. Starting it earlier is not
- * an option, because that start SPENDS the call (a credit or the Weekly
- * Call), and being blocked for want of headphones must never
- * spend one.
+ * The 402 NO_CREDITS comes from starting the activity, which runs after the
+ * headphones gate. Starting it earlier is not an option, because that start
+ * SPENDS the call, and being blocked for want of headphones must never spend
+ * one.
  *
  * So the call screen reads the wallet fresh at the tap and, only when it is
- * CERTAIN no call can start, shows the "Out of calls" sheet before the gate.
- * The server's start gate (practiceActivity.service.ts startActivity) decides,
- * in order: a reviewer's free review call (program calls only), the open
- * Weekly Call, which a program's own call never gets, then a credit
- * (membership calls are credits too). Hence "certain" is:
- *   balance === 0, and
- *     - a program call by a user whose role is known and is not "reviewer", or
- *     - a library call with freeCallAvailable === false (not a reviewer).
- * Anything missing or unsure answers "proceed": today's flow exactly, with the
- * 402 still the source of truth.
+ * CERTAIN no call can start, says so before the gate. The server decides
+ * (practiceActivity.service.ts startActivity). Anything missing or unsure
+ * answers "proceed": the 402 is still the source of truth.
  * ===========================================================================
  */
 export type CallPrecheck = "no_calls" | "proceed";
 
 export function precheckCallAllowance(input: {
-  wallet: Pick<Wallet, "balance" | "freeCallAvailable"> | null | undefined;
-  inProgram: boolean;
+  wallet:
+    | Pick<Wallet, "balance" | "openCalls" | "programCalls" | "freeCallAvailable">
+    | null
+    | undefined;
+  /** The program this call belongs to, if any. */
+  packId?: string | null;
   /** The user's role from GET /users/me, or undefined when not known. */
   role: string | null | undefined;
 }): CallPrecheck {
-  const { wallet, inProgram, role } = input;
+  const { wallet, packId, role } = input;
   if (!wallet || typeof wallet.balance !== "number") return "proceed";
-  if (wallet.balance !== 0) return "proceed";
+  if (callsLeft(wallet, packId) !== 0) return "proceed";
   // A reviewer may have a free review call the app cannot see.
   if (role === "reviewer") return "proceed";
-  if (inProgram) {
-    // A program call never runs as the weekly free call, but a reviewer's
-    // can be free: only a KNOWN non-reviewer role is certain.
-    return typeof role === "string" && role.length > 0 ? "no_calls" : "proceed";
-  }
+  // In a program only a KNOWN non-reviewer is certain.
+  if (packId) return role ? "no_calls" : "proceed";
   return wallet.freeCallAvailable === false ? "no_calls" : "proceed";
 }
 
-/** How long the pre-check waits for the wallet before it gives up. */
+/** How long the call button waits for an answer before it gives up. */
 export const CALL_PRECHECK_TIMEOUT_MS = 3000;
 
-/**
- * Read the wallet with a time limit. Null on any error or timeout, which the
- * pre-check treats as "proceed".
- */
-export async function walletWithin(
-  read: () => Promise<Wallet>,
+/** The answer, or null on any error or timeout. */
+export async function within<T>(
+  read: () => Promise<T>,
   timeoutMs: number = CALL_PRECHECK_TIMEOUT_MS,
-): Promise<Wallet | null> {
+): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([

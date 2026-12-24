@@ -7,7 +7,6 @@ export type SettingsStackParamList = {
   Preferences: undefined;
   Privacy: undefined;
   HelpSupport: undefined;
-  PaymentStack: undefined;
   Reminders: undefined;
   ConfigureReminder: { reminderId?: string };
   ReportProblem: undefined;

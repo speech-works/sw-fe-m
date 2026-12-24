@@ -60,13 +60,9 @@ const Exposure = () => {
     accent: ExposureAccent;
     disabled: boolean;
     /**
-     * Spends a CALL CREDIT rather than stamina, so the card carries the limit.
-     *
-     * Only the AI call does. Interview Simulation loads `type = INTERVIEW`,
-     * whose rows carry no `phoneCallData` — and `phoneCallData` is exactly
-     * what the credit gate keys on — so it reserves stamina like every other
-     * activity. (The interview-sounding names in the PHONE_CALL table belong
-     * to the Interview Ready pack, which is a different thing from this card.)
+     * Spends a call, so the card says how many there are. Only the AI call
+     * does. Interview Simulation loads `type = INTERVIEW`, whose rows carry no
+     * `phoneCallData`, which is what the call gate keys on.
      */
     spendsCall?: boolean;
   }> = [

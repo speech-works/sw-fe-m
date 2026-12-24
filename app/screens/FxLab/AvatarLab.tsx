@@ -76,19 +76,13 @@ function Phone({ w, dark }: { w: number; dark: boolean }) {
         <Row title="Card, 85 (Community)" t={t}>
           {LAB_LOOKS.slice(0, 4).map(([k, m]) => <UserAvatar key={k} manifest={m} size={85} />)}
         </Row>
-        <Row title="Home identity card: energy ring 62, LIVE avatar cut by the ring's inside (56)" t={t}>
+        <Row title="Home identity card: level ring 62, LIVE avatar cut by the ring's inside (56)" t={t}>
           {LAB_LOOKS.slice(0, 5).map(([k, m]) => (
             <View key={k} style={{ backgroundColor: t.card, borderRadius: 16, padding: 8 }}>
               <ProgressRing progress={0.72} size={62} strokeWidth={3} color="#3E9B5B" trackColor={t.track}>
                 <UserAvatar manifest={m} size={56} shape="ring" animate />
               </ProgressRing>
             </View>))}
-        </Row>
-        <Row title="Energy info sheet: ring 84, still avatar cut by the ring (72)" t={t}>
-          {LAB_LOOKS.slice(5, 9).map(([k, m]) => (
-            <ProgressRing key={k} progress={0.72} size={84} strokeWidth={6} color="#3E9B5B" trackColor={t.track}>
-              <UserAvatar manifest={m} size={72} shape="ring" />
-            </ProgressRing>))}
         </Row>
         <Row title="Settings: AvatarButton 72 with level badge" t={t}>
           {LAB_LOOKS.slice(0, 3).map(([k, m]) => <Avatar key={k} size={72} level={7} content={<UserAvatar manifest={m} size={72} />} />)}

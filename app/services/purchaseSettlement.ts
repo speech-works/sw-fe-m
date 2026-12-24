@@ -241,10 +241,6 @@ export const UNCLEAR_CREDITS_LINE =
   "We are checking your payment. If it went through, your call credits arrive on their own.";
 export const UNCLEAR_TIMEOUT_LINE =
   "We could not confirm a payment yet. If you were charged, it unlocks on its own. You will not be charged twice.";
-/** A membership the store sold that our server has not confirmed yet. */
-export const MEMBERSHIP_CONFIRMING_LINE =
-  "Your purchase went through but is still being confirmed. It should appear shortly.";
-
 // ── Waits that are not a payment of this attempt ──────────────────────────
 //
 // F1: Google refused this purchase because an earlier one of the same product
@@ -1056,11 +1052,6 @@ export function otherAccountLine(platformOS: string = "android"): string {
   return `This ${storeAccountName(platformOS)} already paid for this on another Speechworks account. Sign in with that account to use it, or write to us and we will move it for you.`;
 }
 
-/** The heading for a pending state that has one of its own, else null. */
-export function pendingTitle(kind: PendingKind | null): string | null {
-  return kind === "other_account" ? OTHER_ACCOUNT_TITLE : null;
-}
-
 /** True when the screen shows the "Paid on your other account" notice. */
 export function showsOtherAccount(kind: PendingKind | null): boolean {
   return kind === "other_account";
@@ -1219,42 +1210,10 @@ export function resetSessionPaymentState(): void {
 }
 
 /** The credit top-up waiting for its grant, and the balance it started from. */
-export interface PendingCredits {
-  kind: PendingKind;
-  startingBalance: number | null;
-}
-
-let pendingCredits: PendingCredits | null = null;
-
-export function markCreditsPending(p: PendingCredits): void {
-  pendingCredits = p;
-}
-
-export function creditsPending(): PendingCredits | null {
-  return pendingCredits;
-}
-
-export function clearCreditsPending(): void {
-  pendingCredits = null;
-}
-
-/**
- * Did the credits land? The balance rose above where it stood before paying.
- * An unknown starting balance cannot be compared, so any wallet counts, which
- * is what the sheet did before.
- */
-export function creditsLanded(
-  startingBalance: number | null,
-  balance: number,
-): boolean {
-  return startingBalance === null || balance > startingBalance;
-}
-
 /** Test only. */
 export function __resetPendingForTests(): void {
   pendingPrograms.clear();
   attempts.clear();
-  pendingCredits = null;
   tierFinishedAt.clear();
   tiersHeld.clear();
   justOwned.clear();

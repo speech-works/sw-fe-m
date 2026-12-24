@@ -168,7 +168,7 @@ export const PrepScreen: React.FC = () => {
     navigation,
     logTag: 'MirrorWorkPrep',
     trackStart: true,
-    // Caller branches on the thrown error (stamina upsell); preserve throw.
+    // Caller branches on the thrown error; preserve throw.
     rethrowErrors: true,
   });
 
@@ -178,15 +178,12 @@ export const PrepScreen: React.FC = () => {
     if (startingRef.current) return;
     startingRef.current = true;
     try {
-      // Reserve the activity (free-task/stamina) and get its id. On a stamina
-      // block we stop here (the API layer already showed the upsell). On ANY
-      // other failure we still open the session without gamification, so Mirror
-      // Work is never less functional than before this wiring existed.
+      // Start the activity and get its id. If that fails, the session still
+      // opens, without points.
       let activityId: string | null = null;
       try {
         activityId = await markActivityStart();
       } catch (e: any) {
-        if (e?.response?.data?.errorCode === 'INSUFFICIENT_STAMINA') return;
         console.warn('[MirrorWorkPrep] start failed; opening session ungamified:', e);
       }
 

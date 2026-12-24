@@ -87,7 +87,6 @@ import { OwnedProgramPage } from "./OwnedProgramPage";
 import NextDayCountdown from "./NextDayCountdown";
 import {
   showErrorBottomSheet,
-  showSuccessBottomSheet,
 } from "../../util/functions/bottomSheet";
 import { track } from "../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
@@ -179,13 +178,6 @@ const ProgramDetailScreen = () => {
 
   const [offer, setOffer] = useState<OfferItem | null>(null);
   const [isFounder, setIsFounder] = useState(false);
-  /**
-   * Whether the first-purchase bonus month would ACTUALLY be granted to this
-   * user. The backend gives it to first-time pack buyers only, so this gates
-   * every mention of it — advertising a gift a repeat buyer won't receive is
-   * the same shown≠charged harm as a wrong price.
-   */
-  const [bonusEligible, setBonusEligible] = useState(false);
   const [brochure, setBrochure] = useState<PackBrochure | null>(null);
   const [owned, setOwned] = useState(false);
   /**
@@ -316,7 +308,6 @@ const ProgramDetailScreen = () => {
         const match = selectOffer(offers.items, catalogKey);
         setOffer(match);
         setIsFounder(offers.isFounderCohort);
-        setBonusEligible(offers.bonusMembershipEligible);
         setPurchasesPaused(offersPaused(offers));
         setOwned(match?.owned ?? false);
         // The grant landed while they were away. The latch has done its job.
@@ -482,58 +473,11 @@ const ProgramDetailScreen = () => {
       if (offer.packId) {
         await fetchProgress(offer.packId);
       }
-      // CLAIM THE GIFT, but only when all three of these agree.
-      //
-      // The bonus membership month is granted silently by the webhook and was
-      // never mentioned anywhere in the app, which wasted the single most
-      // generous thing we do. Naming it needs all three, because the wallet on
-      // its own cannot tell "this purchase gave you a month" apart from "you
-      // already had membership":
-      //
-      //   bonusEligible  the server's own answer, from before the purchase, to
-      //                  whether this user would really be given it. It is
-      //                  `!everHadMembership`, so it is false for a paying member
-      //                  and for a repeat pack buyer whose earlier bonus month is
-      //                  still running. Those are precisely the people the
-      //                  webhook withholds it from (strategy §6.9).
-      //   gift days      this pack gifts one at all. Not every pack does.
-      //   the wallet     it landed. A race, a refund or a changed rule must never
-      //                  produce a congratulation for a gift nobody gave.
-      //
-      // With only the wallet check, an existing member who buys a pack was
-      // congratulated on a free month the backend had already decided to withhold.
-      // Same condition as the Programs list (screens/Programs/index.tsx), and what
-      // the API contract asks for in so many words: gate every "free month
-      // included" line on `bonusMembershipEligible`.
-      //
-      // `bonusEligible` starts false, so a failed offers fetch says nothing rather
-      // than guessing. That is the safe direction: the harm is claiming a gift
-      // that was never given, not staying quiet about one that was.
-      const giftLanded =
-        bonusEligible &&
-        offer.bonusMembershipDays > 0 &&
-        wallet.entitlements.includes("membership");
-      if (giftLanded) {
-        setBonusEligible(false); // spent, never advertise it twice
-        showSuccessBottomSheet(
-          "You're in. The first month is on us",
-          "Your program is unlocked, plus a free month of membership: 4 AI practice calls to use whenever you want them.",
-          undefined,
-          undefined,
-          { dimBackdrop: true },
-        );
-      } else {
-        // THE PURCHASE STILL HAS TO BE ACKNOWLEDGED. This used to be the only
-        // success sheet on the screen, sitting inside the gift branch, so anyone
-        // who bought a pack without a gift attached paid and got no sentence at
-        // all. Tightening the branch above without this one would have turned a
-        // wrong congratulation into a silent charge, which is worse.
-        // Pip's moment replaced the "You're in" sheet (founder 2026-11-26); same words: "You're in" / "Your program is unlocked. You can start now."
-        void showPipMoment("purchase-done");
-      }
+      // Pip's moment says it (founder 2026-11-26): "You're in" / "Your program is unlocked. You can start now."
+      void showPipMoment("purchase-done");
       return "landed";
     },
-    [offer, fetchProgress, bonusEligible],
+    [offer, fetchProgress],
   );
 
   // The pending screen's button. Re-runs the same check, and on success takes
@@ -714,8 +658,7 @@ const ProgramDetailScreen = () => {
           //
           // Only "error" speaks. A "cancelled" is the user's own choice and
           // must stay quiet or every backed-out sheet accuses them of a
-          // failure. Same split, same copy as the membership paywall
-          // (screens/Payments/index.tsx).
+          // failure.
           if (outcome.status === "error") {
             showErrorBottomSheet("Purchase didn't complete", outcome.message, undefined, undefined, { dimBackdrop: true });
           }
@@ -1582,13 +1525,12 @@ const ProgramDetailScreen = () => {
   // NOT OWNED — the immersive, conversion-focused sales flow. Every honesty rule
   // above still holds: the flow only PRESENTS the offer/brochure it's handed and
   // buys through this screen's `handleBuy`; it computes no price and invents no
-  // proof. The bonus-month gate is threaded through as `bonusEligible`.
+  // proof.
   return (
     <ProgramSalesFlow
       brochure={brochure}
       offer={offer}
       isFounder={isFounder}
-      bonusEligible={bonusEligible}
       purchasing={purchasing}
       pausedLine={purchasesPaused ? PURCHASES_PAUSED_LINE : null}
       statusLine={gateView.line}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 // MirrorWork's overlays are ForceDark-locked (they sit over a live camera
 // feed, which has no scheme), so the dark role set is the CORRECT static
-// source here — same precedent as UpsellModal's `elevationDark`. The state
+// source here, like CallingWidget's `elevationDark`. The state
 // hues below are still raw: their values are tied to the clinical weight
 // table and are not mine to reassign.
 import { darkColors as c } from "../../../../../../design-system/semantic/dark";

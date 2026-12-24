@@ -156,30 +156,8 @@ export const darkColors: SemanticColors = {
     fun: "transparent",
     realLife: "transparent",
   },
-  // `streak` and `stamina` share the brand orange with `action.primary` on
-  // purpose — distinct concepts, same hue today, free to diverge later. Keep
-  // `stamina` pointed at what Energy actually renders: it was `info.base`
-  // (blue) while every Energy surface drew orange, so the token was lying.
-  gamification: { xp: p.lime.base, streak: p.orange[400], stamina: p.orange[400], gold: p.warning.base },
-  premium: {
-    // Scheme-INVARIANT on purpose: the premium tier is gold-on-obsidian in both
-    // schemes (same reason `UpsellModal` reaches for `elevationDark`).
-    ground: p.premium.ground,
-    groundMid: p.premium.groundMid,
-    gold: p.premium.gold,
-    goldDeep: p.premium.goldDeep,
-    goldTint: p.premium.goldTint,
-    goldBorder: p.premium.goldBorder,
-    onGold: p.premium.onGold,
-    // Ink FOR the ground, and invariant like the ground it sits on. Without this
-    // a caller reaches for `text.primary`, which is white on ink and near-black
-    // on paper — so a premium surface built once renders correctly in one
-    // scheme and as dark-on-obsidian in the other. The ground does not change with
-    // the scheme, so neither may its ink.
-    onGround: p.white,
-    onGroundMuted: p.ink.textSecondary,
-    orbCyan: p.premium.cyan,
-    orbPurple: p.premium.purple,
-  },
+  // `streak` shares the brand orange with `action.primary` on purpose:
+  // distinct concepts, same hue today, free to diverge later.
+  gamification: { xp: p.lime.base, streak: p.orange[400], gold: p.warning.base },
   shadow: p.black,
 };
