@@ -66,6 +66,8 @@ const ART_SHADE = palette.ink.sunken;
  * nearest picture of its kind, stretched to fit. A new cover size: add it to the script and to this table.
  * ===========================================================================
  */
+/** On the white page the ink shadow is a dark cloud, so a cover keeps less than half of it there. */
+const LIGHT_SHADOW = 0.4;
 const SHADOW_SPEC = {
   soft: { y: 6, blur: 16, alpha: 0.35, elevation: 4, margin: 24 },
   lifted: { y: 24, blur: 60, alpha: 0.55, elevation: 12, margin: 90 },
@@ -201,14 +203,15 @@ export const CoverBook: React.FC<CoverBookProps> = ({
   describe,
   style,
 }) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const shade = scheme === "dark" ? 1 : LIGHT_SHADOW;
   const height = width / COVER_ASPECT;
   const label = describe ? cover.description : null;
   return (
     <View
       style={[
         { width, height, borderRadius: radius },
-        PICTURE_SHADOW ? null : castShadow(ART_SHADE, SHADOW_SPEC[shadow]),
+        PICTURE_SHADOW ? null : castShadow(ART_SHADE, { ...SHADOW_SPEC[shadow], alpha: SHADOW_SPEC[shadow].alpha * shade }),
         style,
       ]}
       accessible={!!label}
@@ -228,6 +231,7 @@ export const CoverBook: React.FC<CoverBookProps> = ({
             top: SHADOW_SPEC[shadow].y - SHADOW_SPEC[shadow].margin,
             width: width + 2 * SHADOW_SPEC[shadow].margin,
             height: height + 2 * SHADOW_SPEC[shadow].margin,
+            opacity: shade,
           }}
           accessible={false}
           importantForAccessibility="no"

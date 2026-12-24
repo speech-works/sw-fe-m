@@ -9,7 +9,7 @@ import type { PipOnEdgeHandle } from "../../../../../components/Pip/PipOnEdge";
 import { momentFx } from "../../../../../components/Pip/fx/momentFx";
 import type { MomentFxId } from "../../../../../components/Pip/fx/momentFx";
 import { closed } from "../../../../../components/CallStage/shapes";
-import { duration, easing, radius, spacing, useMotion, useTheme, withAlpha } from "../../../../../design-system";
+import { duration, easing, radius, spacing, useMotion, useTheme, withAlpha, OnCard } from "../../../../../design-system";
 
 import { placeProps } from "./doneProps";
 
@@ -169,7 +169,7 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
           style={styles.scroll}
           contentContainerStyle={[styles.sheetBody, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.md }]}
         >
-          {children}
+          <OnCard>{children}</OnCard>
         </ScrollView>
       </View>
     </View>

@@ -2,6 +2,7 @@ import React from "react";
 import { ActivityIndicator, StyleProp, ViewStyle } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { radius, hitTarget } from "../primitives/scale";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
@@ -69,7 +70,11 @@ export const Button: React.FC<ButtonProps> = ({
   accessibilityLabel,
   style,
 }) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const controlFill = useControlFill();
+  // The bright orange is a fill. As text on the light scheme it is 2:1, so a
+  // button with no fill takes the darker cut there.
+  const textInk = scheme === "dark" ? colors.action.primary : colors.text.accent;
   const isDisabled = disabled || loading;
 
   let bg = accentColor ?? colors.action.primary;
@@ -78,26 +83,26 @@ export const Button: React.FC<ButtonProps> = ({
 
   if (variant === "primary") {
     // A filled button needs an identifiable boundary (WCAG 1.4.11, 3:1). The
-    // orange fill is 8.24:1 on the ink canvas and 2.02:1 on paper, so this
-    // resolves to "transparent" on dark and a real edge on light. Only the
-    // DEFAULT fill gets it — a threaded `accentColor` is an arbitrary hue with
+    // orange fill is 8.24:1 on the ink canvas. Both schemes leave this role
+    // "transparent" today: the dark label (7.7:1) and the full pill shape carry
+    // the button on the white page (founder, 24 Dec 2026). Only the DEFAULT
+    // fill gets it — a threaded `accentColor` is an arbitrary hue with
     // no matching edge cut, and guessing one is worse than leaving it alone.
     if (!accentColor && colors.action.primaryEdge !== "transparent") {
       borderColor = colors.action.primaryEdge;
     }
   } else if (variant === "secondary") {
-    // A soft fill and no outline (founder pick, 23 Dec 2026). `surface.control`,
-    // not `action.secondary`: on dark that is the sheet's own colour, so the
-    // button would vanish.
-    bg = colors.surface.control;
+    // A soft fill and no outline (founder pick, 23 Dec 2026), one step off
+    // whatever the button stands on, so it never vanishes.
+    bg = controlFill;
     fg = colors.action.onSecondary;
   } else if (variant === "ghost") {
     bg = "transparent";
-    fg = onColor ?? colors.action.primary;
+    fg = onColor ?? textInk;
   } else if (variant === "outline") {
     bg = "transparent";
-    fg = onColor ?? colors.action.primary;
-    borderColor = onColor ?? colors.action.primary;
+    fg = onColor ?? textInk;
+    borderColor = onColor ?? textInk;
   } else if (variant === "danger") {
     bg = "transparent";
     fg = colors.feedback.dangerText;

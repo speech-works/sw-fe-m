@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "../useTheme";
+import { useControlFill } from "../ground";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
 import { Button } from "./Button";
@@ -19,6 +20,7 @@ export interface EmptyStateProps {
 /** Friendly empty state — icon, tight title/message group, centered action. */
 export const EmptyState: React.FC<EmptyStateProps> = ({ icon = "inbox", title, message, actionLabel, onAction }) => {
   const { colors } = useTheme();
+  const controlFill = useControlFill();
   return (
     <View style={{ alignItems: "center", paddingVertical: 28, paddingHorizontal: 24 }}>
       {icon ? (
@@ -27,7 +29,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ icon = "inbox", title, m
             width: 56,
             height: 56,
             borderRadius: 28,
-            backgroundColor: colors.surface.control,
+            backgroundColor: controlFill,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.border.default,
             alignItems: "center",

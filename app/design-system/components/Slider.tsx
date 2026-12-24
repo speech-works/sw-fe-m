@@ -39,7 +39,7 @@ export const Slider: React.FC<SliderProps> = ({
   haptic = true,
   accentColor,
 }) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const activeColor = accentColor ?? colors.action.primary;
 
   /**
@@ -91,7 +91,7 @@ export const Slider: React.FC<SliderProps> = ({
         step={step}
         disabled={disabled}
         minimumTrackTintColor={disabled ? colors.action.disabledText : activeColor}
-        maximumTrackTintColor={colors.surface.row}
+        maximumTrackTintColor={scheme === "dark" ? colors.surface.row : colors.surface.control}
         thumbTintColor={Platform.OS === "android" ? activeColor : undefined}
         style={{ height: 36 }}
       />

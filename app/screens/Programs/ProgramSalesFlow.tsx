@@ -538,7 +538,7 @@ interface BuyButtonProps {
 }
 
 /**
- * The one CTA worth making feel alive: a brand-gradient fill with a glossy top,
+ * The one CTA worth making feel alive, on the dark scheme: a brand-gradient fill,
  * a warm orange glow that lifts it off the dock, and a slow light sweep that
  * says "tap me" without nagging (it glides once, then rests). A purchase CTA is
  * a rare, high-stakes surface — the one place this much motion earns its keep.
@@ -560,16 +560,15 @@ const BuyButton: React.FC<BuyButtonProps> = ({
   // say why it is waiting stay readable.
   const busy = loading && !!busyLabel;
   const ink = busy ? colors.text.secondary : colors.action.onPrimary;
-  // Soft-edged shine ink. On dark, surface.inverse is white → a crisp glint;
-  // on the light "paper" canvas it flips dark, so there we lean on the scheme-
-  // aware sheen gloss instead of a dark streak.
-  const shine = scheme === "dark" ? colors.surface.inverse : null;
+  // The light scheme is flat: one solid orange, with no glow and no light sweep.
+  const flat = scheme !== "dark";
+  const shine = colors.surface.inverse;
   const [w, setW] = useState(0);
   const shimmer = useSharedValue(0);
   const onScreen = useOnScreen();   // endless loops only while this can be seen
 
   useEffect(() => {
-    if (reduceMotion || w === 0 || busy || !onScreen) { cancelAnimation(shimmer); return; }
+    if (reduceMotion || flat || w === 0 || busy || !onScreen) { cancelAnimation(shimmer); return; }
     shimmer.value = withRepeat(
       withDelay(
         SHIMMER_GAP,
@@ -579,7 +578,7 @@ const BuyButton: React.FC<BuyButtonProps> = ({
       false,
     );
     return () => cancelAnimation(shimmer);
-  }, [reduceMotion, w, shimmer, busy, onScreen]);
+  }, [reduceMotion, flat, w, shimmer, busy, onScreen]);
 
   const sweepStyle = useAnimatedStyle(() => ({
     opacity: interpolate(shimmer.value, [0, 0.15, 0.85, 1], [0, 1, 1, 0]),
@@ -603,7 +602,7 @@ const BuyButton: React.FC<BuyButtonProps> = ({
               { backgroundColor: colors.action.primary },
               // Brand-coloured lift under the buy CTA. `blur: 24` is the CSS
               // form of the `shadowRadius: 12` this used to carry.
-              castShadow(colors.action.primary, { y: 4, blur: 24, alpha: 0.5, elevation: 8 }),
+              flat ? null : castShadow(colors.action.primary, { y: 4, blur: 24, alpha: 0.5, elevation: 8 }),
               primaryEdge(colors),
             ],
       ]}
@@ -615,18 +614,14 @@ const BuyButton: React.FC<BuyButtonProps> = ({
         {busy ? null : (
           <Gradient token="brand" style={StyleSheet.absoluteFill} pointerEvents="none" />
         )}
-        {!reduceMotion && w > 0 && !busy ? (
+        {!reduceMotion && !flat && w > 0 && !busy ? (
           <Animated.View style={[styles.buySweep, sweepStyle]} pointerEvents="none">
-            {shine ? (
-              <Gradient
-                colors={[withAlpha(shine, 0), withAlpha(shine, 0.5), withAlpha(shine, 0)]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={StyleSheet.absoluteFill}
-              />
-            ) : (
-              <Gradient token="sheen" style={StyleSheet.absoluteFill} />
-            )}
+            <Gradient
+              colors={[withAlpha(shine, 0), withAlpha(shine, 0.5), withAlpha(shine, 0)]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFill}
+            />
           </Animated.View>
         ) : null}
 
@@ -757,7 +752,7 @@ const HookPage: React.FC<HookPageProps> = ({
   coverTitle,
 }) => {
   const { height: windowHeight } = useWindowDimensions();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const glow = colors.action.primary;
   /**
    * ── NOTHING ON THIS PAGE MAY SIT UNDER THE BUY DOCK ──────────────────────
@@ -863,7 +858,8 @@ const HookPage: React.FC<HookPageProps> = ({
   if (cover) {
     return (
       <View style={styles.hookRoot}>
-        <CoverBackdrop cover={cover} height="76%" />
+        {/* The cover's own colours, blurred. Only on ink: the light page is plain white. */}
+        {scheme === "dark" ? <CoverBackdrop cover={cover} height="76%" /> : null}
         <ScrollView {...fillProps}>
           <Animated.View entering={staggerEntering(0, reduceMotion)}>
             <StandaloneCover
@@ -915,13 +911,15 @@ const HookPage: React.FC<HookPageProps> = ({
       {/* Premium dark hero — the constitution's "dark + orange accents, never an
           orange flood": warm light falls from the top, an orange orb glow and the
           drifting brand emblem give atmosphere, and the content speaks in accents. */}
-      <Gradient
-        colors={[withAlpha(glow, 0.16), withAlpha(glow, 0)]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.hookWarmth}
-        pointerEvents="none"
-      />
+      {scheme === "dark" ? (
+        <Gradient
+          colors={[withAlpha(glow, 0.16), withAlpha(glow, 0)]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.hookWarmth}
+          pointerEvents="none"
+        />
+      ) : null}
       <View
         style={[styles.hookBlob, { backgroundColor: withAlpha(glow, 0.08) }]}
         pointerEvents="none"
@@ -1055,7 +1053,7 @@ const PlanPage: React.FC<PlanPageProps> = ({
                     first
                       ? { backgroundColor: colors.action.primary, ...primaryEdge(colors) }
                       : {
-                          backgroundColor: colors.surface.control,
+                          backgroundColor: colors.surface.controlOnPage,
                           borderWidth: 1,
                           borderColor: colors.border.strong,
                         },

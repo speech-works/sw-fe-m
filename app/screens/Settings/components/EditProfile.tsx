@@ -12,6 +12,7 @@ import {
   TextField,
   SectionHeader,
   Text,
+  OnCard,
 } from "../../../design-system";
 
 /** Imperative handle so the Sheet header's Save button can commit the form. */
@@ -98,7 +99,7 @@ const EditProfile = forwardRef<EditProfileHandle, EditProfileProps>(
       onChangeText: (t: string) => void,
     ) => (
       <View style={styles.socialRow}>
-        <View style={[styles.socialIcon, { backgroundColor: colors.surface.control }]}>
+        <View style={[styles.socialIcon, { backgroundColor: colors.surface.controlOnPage }]}>
           {icon}
         </View>
         <View style={styles.flex1}>
@@ -121,8 +122,8 @@ const EditProfile = forwardRef<EditProfileHandle, EditProfileProps>(
         ) : null}
 
         {/* Personal Details */}
-        <View style={[styles.card, { backgroundColor: colors.surface.default }]}>
-          <SectionHeader icon="user" title="Personal Details" />
+        <View style={[styles.card, { backgroundColor: colors.surface.nestedCard }]}>
+          <OnCard value={false}><SectionHeader icon="user" title="Personal Details" /></OnCard>
           <View style={styles.inputGroup}>
             <TextField
               label="Full Name"
@@ -149,8 +150,8 @@ const EditProfile = forwardRef<EditProfileHandle, EditProfileProps>(
         </View>
 
         {/* Social Links */}
-        <View style={[styles.card, { backgroundColor: colors.surface.default }]}>
-          <SectionHeader icon="share-2" title="Social Links" />
+        <View style={[styles.card, { backgroundColor: colors.surface.nestedCard }]}>
+          <OnCard value={false}><SectionHeader icon="share-2" title="Social Links" /></OnCard>
           <View style={styles.inputGroup}>
             {socialRow(
               <Icon name={icons.socialFacebook} size={size.iconSm} color={colors.text.primary} />,

@@ -135,7 +135,7 @@ const MoodSummary = ({
         </View>
       ) : (
         <View style={styles.emptyMood}>
-          <View style={[styles.emptyMoodIcon, { backgroundColor: colors.surface.control }]}>
+          <View style={[styles.emptyMoodIcon, { backgroundColor: colors.surface.controlOnCard }]}>
             <Icon name={icons.stats} size={size.iconLg} color={colors.text.tertiary} />
           </View>
           <Text variant="h3" center>Track Your Flow</Text>

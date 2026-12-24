@@ -52,7 +52,7 @@ export function PlannedDayPicker({
   latest.setDate(latest.getDate() + MAX_PLAN_DAYS);
 
   return (
-    <View style={bare ? styles.bare : [styles.root, { backgroundColor: colors.surface.control }]}>
+    <View style={bare ? styles.bare : [styles.root, { backgroundColor: colors.surface.controlOnPage }]}>
       {bare ? null : (
         <Text variant="bodySm" color="secondary" style={styles.label}>
           Which day? You get a reminder that morning.
@@ -72,7 +72,7 @@ export function PlannedDayPicker({
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Planned day, ${formatPlannedDay(value)}. Change`}
-          style={[styles.androidButton, { backgroundColor: colors.surface.default }]}
+          style={[styles.androidButton, { backgroundColor: colors.surface.nestedCard }]}
           onPress={() => setAndroidOpen(true)}
         >
           <Text variant="body">{formatPlannedDay(value)}</Text>

@@ -52,35 +52,30 @@ export const gradients = {
 
 export type GradientName = keyof typeof gradients;
 
+const flat = (color: string): GradientToken => ({ colors: [color, color], ...vertical });
+
 /**
  * Per-scheme overrides for canvas-relative gradients. Only tokens whose ramp
- * references the neutral ground need a light variant; everything else falls
+ * references the neutral ground, or that is decorative, need a light variant;
+ * the premium ones fall
  * through to the base recipe. Transparent ends use the matching paper RGBA so
  * iOS doesn't fade through black.
  */
 export const schemeGradients: Record<"dark" | "light", Partial<Record<GradientName, GradientToken>>> = {
   dark: {},
   light: {
-    fade: { colors: [p.paper.panel, p.paper.canvas], ...vertical },
-    canvasFade: { colors: ["rgba(247,242,234,0)", p.paper.canvas], ...vertical },
-    scrimDown: { colors: ["rgba(247,242,234,0)", "rgba(247,242,234,0.92)"], ...vertical },
-    scrimUp: { colors: ["rgba(247,242,234,0.8)", "rgba(247,242,234,0)"], ...vertical },
+    fade: { colors: [p.paper.card, p.paper.canvas], ...vertical },
+    canvasFade: { colors: ["rgba(255,255,255,0)", p.paper.canvas], ...vertical },
+    scrimDown: { colors: ["rgba(255,255,255,0)", "rgba(255,255,255,0.92)"], ...vertical },
+    scrimUp: { colors: ["rgba(255,255,255,0.8)", "rgba(255,255,255,0)"], ...vertical },
     sheen: { colors: [p.whiteA(0.5), p.whiteA(0)], ...vertical },
 
-    // THE DECORATIVE RAMPS NEED THIS TOO, which the original split missed: only
-    // the canvas-relative tokens above were overridden, so brand/sunrise/aurora/
-    // meadow stayed at their ink values and went pale on paper — 1.1–3.0:1
-    // against the canvas, worst of all meadow, whose opening lime stop is
-    // 1.12:1. These are the app's celebration moments and they were landing with
-    // no impact in light mode.
-    //
-    // Each stop is the DEEPEST value that still keeps its own `accentOn` ink at
-    // AA (≥4.5:1), so the dark-on-bright invariant survives the deepening and
-    // nothing built on these gradients has to change.
-    brand: { colors: [p.gradientLight.orange, p.gradientLight.orangePressed], ...diagonal },
-    brandSoft: { colors: [p.orange[400], p.gradientLight.orange], ...diagonal },
-    sunrise: { colors: [p.gradientLight.orange, p.gradientLight.danger], ...diagonal },
-    aurora: { colors: [p.gradientLight.purple, p.gradientLight.info], ...diagonal },
-    meadow: { colors: [p.gradientLight.lime, p.gradientLight.success], ...diagonal },
+    // The light scheme is flat (founder, 24 Dec 2026): the decorative ramps are
+    // one solid colour there, our own orange first. Each keeps its dark ink at AA.
+    brand: flat(p.orange[400]),
+    brandSoft: flat(p.orange[400]),
+    sunrise: flat(p.orange[400]),
+    aurora: flat(p.purple.base),
+    meadow: flat(p.success.base),
   },
 };

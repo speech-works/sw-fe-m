@@ -70,7 +70,7 @@ export function StepOrder({
                   {
                     backgroundColor: picked
                       ? colors.action.primary
-                      : colors.surface.control,
+                      : colors.surface.controlOnPage,
                   },
                   // Only the picked row is a bright fill. The unpicked one is a
                   // neutral control surface and carries its own boundary.

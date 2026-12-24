@@ -263,7 +263,7 @@ export default function ConfigureReminder() {
           inline
           fitContent
           accessibilityLabel="Reminder type"
-          surfaceColor={colors.surface.control}
+          surfaceColor={colors.surface.controlOnPage}
           items={[
             { key: "ONE_TIME", label: "One Time", icon: icons.oneTime },
             { key: "ROUTINE", label: "Routine", icon: icons.routine },
@@ -302,7 +302,7 @@ export default function ConfigureReminder() {
                 />
               ) : (
                 <TouchableOpacity
-                  style={[styles.androidPickerButton, { backgroundColor: colors.surface.control }]}
+                  style={[styles.androidPickerButton, { backgroundColor: colors.surface.controlOnCard }]}
                   onPress={() => setShowAndroidDatePicker(true)}
                 >
                   <Text variant="body">{selectedDate.toLocaleDateString()}</Text>
@@ -341,7 +341,7 @@ export default function ConfigureReminder() {
               />
             ) : (
               <TouchableOpacity
-                style={[styles.androidPickerButton, { backgroundColor: colors.surface.control }]}
+                style={[styles.androidPickerButton, { backgroundColor: colors.surface.controlOnCard }]}
                 onPress={() => setShowAndroidTimePicker(true)}
               >
                 <Text variant="body">
@@ -380,7 +380,7 @@ export default function ConfigureReminder() {
                       {
                         backgroundColor: isActive
                           ? colors.action.primary
-                          : colors.surface.control,
+                          : colors.surface.controlOnPage,
                         borderColor: isActive
                           ? colors.border.selected
                           : colors.border.default,

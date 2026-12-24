@@ -111,7 +111,7 @@ const TechniqueCard = ({
         <View style={styles.topRow}>
           <View style={styles.copy}>
             {hasFree && (
-              <View style={[styles.freeBadge, { backgroundColor: colors.surface.default }]}>
+              <View style={[styles.freeBadge, { backgroundColor: colors.surface.nestedCard }]}>
                 <Text variant="eyebrow" color="primary" style={styles.freeText}>
                   FREE
                 </Text>
@@ -148,7 +148,7 @@ const TechniqueCard = ({
             )}
           </View>
 
-          <View style={[styles.startChip, { backgroundColor: colors.surface.default }]}>
+          <View style={[styles.startChip, { backgroundColor: colors.surface.nestedCard }]}>
             <Icon name={icons.play} size={size.iconXs} color={colors.text.primary} />
             <Text variant="label" color="primary">
               Start

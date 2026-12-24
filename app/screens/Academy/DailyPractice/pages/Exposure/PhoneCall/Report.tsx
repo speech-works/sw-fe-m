@@ -294,11 +294,11 @@ const PhoneCallReport: React.FC<Props> = ({
             icon={icons.spokeUp}
             title="In your own words"
             accent={colors.text.secondary}
-            tint={colors.surface.control}
+            tint={colors.surface.controlOnCard}
           >
             {report.disfluency_moments.map((m, i) => (
               <View key={i} style={styles.momentRow}>
-                <View style={[styles.momentAccent, { backgroundColor: colors.border.strong }]} />
+                <View style={[styles.momentAccent, { backgroundColor: colors.border.mark }]} />
                 <View style={styles.momentBody}>
                   <Text variant="body" color="primary" style={styles.momentQuote}>
                     “{m.quote}”

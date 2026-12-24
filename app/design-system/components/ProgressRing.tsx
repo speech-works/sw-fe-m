@@ -25,7 +25,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   trackColor,
   children,
 }) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const pct = Math.max(0, Math.min(1, progress));
   const r = (size - strokeWidth) / 2;
   const c = 2 * Math.PI * r;
@@ -38,7 +38,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={trackColor ?? colors.surface.row}
+          stroke={trackColor ?? (scheme === "dark" ? colors.surface.row : colors.surface.control)}
           strokeWidth={strokeWidth}
           fill="none"
         />

@@ -171,7 +171,7 @@ export const TabDock: React.FC<TabDockProps> = ({
         styles.bar,
         inline ? styles.barInline : styles.barFloating,
         fitContent ? styles.barFit : styles.barFull,
-        { backgroundColor: surfaceColor ?? colors.surface.elevated, shadowColor: colors.shadow },
+        { backgroundColor: surfaceColor ?? (inline ? colors.surface.elevated : colors.nav.capsule), shadowColor: colors.shadow },
         !inline && elevation.e3,
       ]}
       accessibilityRole="tablist"
@@ -273,8 +273,8 @@ const DockItem: React.FC<DockItemProps> = ({
   const { colors } = useTheme();
   const activeColor = colors.nav.activePill;
   const activeContentColor = colors.nav.onActive;
-  const inactiveColor = colors.nav.inactive;
-  const capsuleColor = colors.surface.elevated;
+  const inactiveColor = inline ? colors.nav.inactiveInline : colors.nav.inactive;
+  const capsuleColor = inline ? colors.surface.elevated : colors.nav.capsule;
 
   // Two glyphs at most, same rule the unread badge follows, because an 18pt
   // circle holds two and no more.

@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { useTheme } from "../useTheme";
+import { OnCard } from "../ground";
 import { useKeyboardInset } from "../useKeyboardInset";
 import { radius, space, size, spacing } from "../primitives/scale";
 import { duration } from "../motion";
@@ -412,7 +413,8 @@ export const Sheet: React.FC<SheetProps> = ({
               : Math.max(insets.bottom + spacing.lg, spacing["3xl"]),
           }}
         >
-          {children}
+          {/* A sheet is one big card, so what stands in it is filled like it is on a card. */}
+          <OnCard>{children}</OnCard>
         </ScrollView>
         {/* NEVER AN OPAQUE BAND. A solid bar with a rule across the top cuts the
             list in half and leaves what is under it looking chopped rather than
@@ -445,7 +447,7 @@ export const Sheet: React.FC<SheetProps> = ({
             { paddingBottom: Math.max(insets.bottom, spacing.lg) },
           ]}
         >
-          {footer}
+          <OnCard>{footer}</OnCard>
         </View>
       ) : null}
     </>

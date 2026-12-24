@@ -29,7 +29,7 @@ export const Radio: React.FC<RadioProps> = ({ selected, onSelect, label, disable
           alignItems: "center",
           justifyContent: "center",
           borderWidth: 2,
-          borderColor: selected ? colors.action.primary : colors.border.strong,
+          borderColor: selected ? colors.action.primary : colors.border.mark,
         }}
       >
         {selected ? (

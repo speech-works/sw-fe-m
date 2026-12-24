@@ -443,7 +443,7 @@ const ReminderModal = ({
         inline
         fitContent
         accessibilityLabel="Reminder type"
-        surfaceColor={colors.surface.control}
+        surfaceColor={colors.surface.controlOnCard}
         items={[
           { key: "ONE_TIME", label: "One Time", icon: icons.oneTime },
           { key: "ROUTINE", label: "Routine", icon: icons.routine },
@@ -472,7 +472,7 @@ const ReminderModal = ({
               {isAndroid ? (
                 <TouchableOpacity
                   onPress={() => setShowDatePicker(true)}
-                  style={[styles.androidPickerButton, { backgroundColor: colors.surface.control }]}
+                  style={[styles.androidPickerButton, { backgroundColor: colors.surface.controlOnCard }]}
                 >
                   <Text variant="h3" color="primary">
                     {getFormattedDate(selectedDate)}
@@ -510,7 +510,7 @@ const ReminderModal = ({
             {isAndroid ? (
               <TouchableOpacity
                 onPress={() => setShowTimePicker(true)}
-                style={[styles.androidPickerButton, { backgroundColor: colors.surface.control }]}
+                style={[styles.androidPickerButton, { backgroundColor: colors.surface.controlOnCard }]}
               >
                 <Text variant="h3" color="primary">
                   {getFormattedTime(selectedTime)}
@@ -558,7 +558,7 @@ const ReminderModal = ({
                       {
                         backgroundColor: isSelected
                           ? colors.action.primary
-                          : colors.surface.control,
+                          : colors.surface.controlOnCard,
                         borderColor: isSelected
                           ? colors.border.selected
                           : colors.border.default,

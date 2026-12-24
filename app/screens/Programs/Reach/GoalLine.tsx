@@ -11,6 +11,7 @@ import {
   space,
   spacing,
   useTheme,
+  useControlFill,
 } from "../../../design-system";
 import { ProgramGoal } from "../../../api/programGoals/types";
 import { localDayKey } from "../../Home/components/WaitingGoalCard";
@@ -121,13 +122,14 @@ export function GoalLine({
  */
 function PlannedChip({ day }: { day: string }) {
   const { colors } = useTheme();
+  const controlFill = useControlFill();
   const today = day === localDayKey();
   return (
     <View
       style={[
         styles.chip,
         {
-          backgroundColor: colors.surface.control,
+          backgroundColor: controlFill,
           borderColor: colors.border.default,
         },
       ]}
@@ -152,6 +154,7 @@ function PlannedChip({ day }: { day: string }) {
  */
 export function FearLine({ goal, onPress }: { goal: ProgramGoal; onPress?: () => void }) {
   const { colors } = useTheme();
+  const controlFill = useControlFill();
   const answer = goal.report ? reportLabel(goal.reportStyle, goal.report) : "";
   const didNot = goal.report === "NONE";
 
@@ -167,7 +170,7 @@ export function FearLine({ goal, onPress }: { goal: ProgramGoal; onPress?: () =>
             didNot
               ? [{ backgroundColor: colors.accent.info }, accentEdge(colors, "info", true)]
               : {
-                  backgroundColor: colors.surface.control,
+                  backgroundColor: controlFill,
                   borderColor: colors.border.default,
                   borderWidth: StyleSheet.hairlineWidth,
                 },

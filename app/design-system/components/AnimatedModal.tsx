@@ -12,6 +12,7 @@ import Animated, {
 import { duration, easing, spring } from "../motion";
 import { radius, spacing } from "../primitives/scale";
 import { useTheme } from "../useTheme";
+import { OnCard } from "../ground";
 import {
   hasOpenModalExcept,
   useNativeModalStore,
@@ -151,7 +152,7 @@ export const AnimatedModal: React.FC<AnimatedModalProps> = ({
             cardStyle,
           ]}
         >
-          {children}
+          <OnCard>{children}</OnCard>
         </Animated.View>
       </View>
     </Modal>

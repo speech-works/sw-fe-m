@@ -533,8 +533,9 @@ const LoginScreen = () => {
                   style={[
                     styles.oauthButton,
                     {
-                      backgroundColor: colors.surface.inverse,
-                      borderColor: colors.border.default,
+                      // White on ink; on the white page it is a flat grey button.
+                      backgroundColor: scheme === "dark" ? colors.surface.inverse : colors.surface.controlOnPage,
+                      borderColor: scheme === "dark" ? colors.border.default : "transparent",
                     },
                   ]}
                 >

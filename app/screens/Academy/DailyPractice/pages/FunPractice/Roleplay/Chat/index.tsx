@@ -2,7 +2,6 @@ import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
-  StatusBar,
   StyleSheet,
   UIManager,
   View,
@@ -24,6 +23,7 @@ import {
   space,
   spacing,
   useTheme,
+  SchemeStatusBar,
 } from "../../../../../../../design-system";
 import { useMarkActivityStart } from "../../../../../../../hooks/useMarkActivityStart";
 import { useConfirmOnExit } from "../../../../../../../hooks/useConfirmOnExit";
@@ -308,7 +308,7 @@ const Chat = () => {
   if (!currentActivityId) {
     return (
       <ScreenView style={styles.screenView}>
-        <StatusBar barStyle="light-content" />
+        <SchemeStatusBar />
         <Background />
         <Header />
 
@@ -499,7 +499,7 @@ const useStyles = makeStyles((c) => ({
     width: 56,
     height: 56,
     borderRadius: radius.full,
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnCard,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -512,7 +512,7 @@ const useStyles = makeStyles((c) => ({
   },
   characterTraitsContainer: {
     padding: spacing.lg,
-    backgroundColor: c.surface.default,
+    backgroundColor: c.surface.nestedCard,
     borderRadius: radius.input,
     gap: spacing.md,
     borderWidth: 1,

@@ -122,7 +122,7 @@ function insightVisual(
 }
 
 export const SummaryScreen: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -268,12 +268,14 @@ export const SummaryScreen: React.FC = () => {
 
   return (
     <View style={styles.screen}>
+      {scheme === "dark" ? (
       <LinearGradient
         colors={[colors.surface.default, mix(colors.surface.default, colors.action.primary, 0.06), colors.background.canvas]}
         style={StyleSheet.absoluteFillObject}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       />
+      ) : null}
 
       {/* Background Watermark */}
       <View style={styles.watermarkContainer} pointerEvents="none">
@@ -424,16 +426,16 @@ export const SummaryScreen: React.FC = () => {
 // Legacy `theme.shadow.elevation1/2` resolved values, inlined verbatim so the
 // visuals stay identical while the app/Theme dependency dies.
 
-const useStyles = makeStyles((c) => {
-  // Same geometry as before; the colour now follows the scheme instead of
-  // being pinned to the dark set.
-  const legacyShadow1 = {
+const useStyles = makeStyles((c, t) => {
+  // The light scheme draws a card by its fill alone, so it has no card shadow.
+  const lifted = t.elevation.e2.shadowOpacity !== undefined;
+  const legacyShadow1 = !lifted ? {} : {
     shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 5,
   } as const;
-  const legacyShadow2 = {
+  const legacyShadow2 = !lifted ? {} : {
     shadowColor: c.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
@@ -463,7 +465,7 @@ const useStyles = makeStyles((c) => {
     width: 36,
     height: 36,
     borderRadius: radius.md,
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnPage,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -513,7 +515,7 @@ const useStyles = makeStyles((c) => {
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surface.control,
+    backgroundColor: c.surface.controlOnCard,
   },
 
   // ── Session line ──

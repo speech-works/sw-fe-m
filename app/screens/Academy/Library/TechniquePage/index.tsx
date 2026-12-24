@@ -5,7 +5,7 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState, useRef } from "react";
-import { StyleSheet, View, ScrollView, Dimensions, StatusBar } from "react-native";
+import { StyleSheet, View, ScrollView, Dimensions, } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import {
@@ -29,6 +29,7 @@ import {
   zIndex,
   PageHeader,
   FloatingControls,
+  SchemeStatusBar,
 } from "../../../../design-system";
 import ScreenView from "../../../../components/ScreenView";
 import PracticePage from "./PracticePage";
@@ -247,7 +248,7 @@ const TechniquePage = () => {
   return (
     <>
       <ScreenView style={{ backgroundColor: colors.background.canvas, flex: 1 }}>
-        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+        <SchemeStatusBar translucent backgroundColor="transparent" />
 
         {insets.top > 0 ? (
           <View

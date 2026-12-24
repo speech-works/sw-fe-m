@@ -577,12 +577,9 @@ export const CommunityRoom: React.FC<CommunityRoomProps> = ({
                 justifyContent: "center",
               }}
             >
-              {/* Lit from the top left in both schemes, but "deeper" means
-                  something different in each. On ink the seat falls to near
-                  black; on paper the same mix is a grey card, which is the one
-                  thing the paper scheme cannot afford (its whole ramp lives
-                  inside about 1.16:1, so a cold grey reads as dirt). Paper
-                  falls to a warm tan instead. */}
+              {/* On ink the seat is lit from the top left and falls to near
+                  black. The light scheme is flat: one step of grey, like every
+                  other card. */}
               <Gradient
                 colors={
                   scheme === "dark"
@@ -591,11 +588,7 @@ export const CommunityRoom: React.FC<CommunityRoomProps> = ({
                         mix(colors.background.canvas, accent, 0.08),
                         mix(colors.background.canvas, "#000000", 0.4),
                       ]
-                    : [
-                        mix(colors.background.canvas, "#FFFFFF", 0.7),
-                        mix(colors.background.canvas, accent, 0.06),
-                        mix(colors.background.canvas, accent, 0.22),
-                      ]
+                    : [colors.surface.default, colors.surface.default, colors.surface.default]
                 }
                 locations={[0, 0.38, 1]}
                 start={{ x: 0.1, y: 0 }}

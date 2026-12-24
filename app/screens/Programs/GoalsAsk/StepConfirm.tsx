@@ -47,7 +47,7 @@ export function StepConfirm({
         {goals.map((noun, i) => (
           <View
             key={i}
-            style={[styles.row, { backgroundColor: colors.surface.control }]}
+            style={[styles.row, { backgroundColor: colors.surface.controlOnPage }]}
           >
             <View
               style={[
@@ -72,7 +72,7 @@ export function StepConfirm({
         ))}
       </View>
 
-      <View style={[styles.note, { backgroundColor: colors.surface.control }]}>
+      <View style={[styles.note, { backgroundColor: colors.surface.controlOnPage }]}>
         <Icon name={icons.reminder} size={18} color={colors.text.secondary} />
         <Text variant="bodySm" color="secondary" style={styles.text}>
           {ASK_COPY.confirm.promise(harness.answerType)}

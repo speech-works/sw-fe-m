@@ -137,7 +137,7 @@ export const CandidateSheet: React.FC<CandidateSheetProps> = ({
             never a softer line. */}
         {p.matchReason ? (
           <View style={styles.mutual}>
-            <View style={[styles.mutualDot, { backgroundColor: colors.text.accent }]} />
+            <View style={[styles.mutualDot, { backgroundColor: colors.accentGraphic }]} />
             <Text variant="bodySm" color="accent" style={styles.mutualText}>
               {p.matchReason}
             </Text>

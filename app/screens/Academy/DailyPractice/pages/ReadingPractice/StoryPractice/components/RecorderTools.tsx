@@ -68,7 +68,7 @@ const RecorderTools: React.FC<RecorderToolsProps> = ({
   if (focusMode && !expanded) {
     return (
       <TouchableOpacity
-        style={[styles.toolsCollapsed, { backgroundColor: colors.surface.control }]}
+        style={[styles.toolsCollapsed, { backgroundColor: colors.surface.controlOnCard }]}
         onPress={() => {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           onExpand?.();

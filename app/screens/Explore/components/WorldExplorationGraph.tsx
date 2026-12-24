@@ -57,7 +57,7 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
   onLayoutCapture,
   deselectSignal,
 }) => {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
 
   const { user } = useUserStore();
   const [weeklyData, setWeeklyData] = useState<WeeklyStat[]>([]);
@@ -304,19 +304,16 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
                       styles.cell,
                       hasData
                         ? {
-                            // The on-surface orange cut: these cells are drawn at
-                            // a fraction of full opacity, and the bright fill hue
-                            // faded to 40% over a paper card is indistinguishable
-                            // from a rest day. The heat ramp needs a hue with
-                            // somewhere to fade FROM.
-                            backgroundColor: colors.text.accent,
-                            // Selecting brightens the day to full so its ring reads crisply.
-                            opacity: isSelected ? 1 : intensity,
+                            backgroundColor: colors.accentGraphic,
+                            // On ink a busier day glows brighter, and selecting one takes
+                            // it to full. On the white page a faded orange looks like a
+                            // rest day, so every lit day is solid there.
+                            opacity: isSelected || scheme === "light" ? 1 : intensity,
                           }
                         : { backgroundColor: colors.surface.control },
                       isSelected && {
                         borderWidth: borderWidth.thick,
-                        borderColor: colors.border.strong,
+                        borderColor: colors.border.mark,
                       },
                     ]}
                   />
@@ -346,7 +343,7 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
           <View style={styles.statLabelRow}>
             {/* 6pt: there is no interior left to bound, so a legend dot takes the
                 on-surface cut rather than the fill hue (2.02:1 on paper). */}
-            <View style={[styles.statDot, { backgroundColor: colors.text.accent }]} />
+            <View style={[styles.statDot, { backgroundColor: colors.accentGraphic }]} />
             <Text variant="caption" color="secondary">
               {`active ${daysActive === 1 ? "day" : "days"}`}
             </Text>
@@ -357,7 +354,7 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
           <View style={styles.statLabelRow}>
             {/* 6pt: there is no interior left to bound, so a legend dot takes the
                 on-surface cut rather than the fill hue (2.02:1 on paper). */}
-            <View style={[styles.statDot, { backgroundColor: colors.text.accent }]} />
+            <View style={[styles.statDot, { backgroundColor: colors.accentGraphic }]} />
             <Text variant="caption" color="secondary" numberOfLines={1} style={styles.statLabel}>
               this week
             </Text>

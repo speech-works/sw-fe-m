@@ -338,7 +338,7 @@ const CVExercise = () => {
               activeColor={accentColor}
               style={[
                 styles.playbackButton,
-                { backgroundColor: colors.surface.control },
+                { backgroundColor: colors.surface.controlOnCard },
               ]}
             />
           </View>

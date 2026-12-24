@@ -145,7 +145,7 @@ const Explore = () => {
                 FOREGROUND cut, not the fill. `action.primary` is 8.24:1 on ink
                 and 2.02:1 on paper — at this width that is not a quiet rule,
                 it is a missing one. */}
-            <View style={[styles.sectionRule, { backgroundColor: colors.text.accent }]} />
+            <View style={[styles.sectionRule, { backgroundColor: colors.accentGraphic }]} />
             <WorldExplorationGraph deselectSignal={deselectSignal} />
           </Animated.View>
 

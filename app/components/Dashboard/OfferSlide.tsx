@@ -279,7 +279,7 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
         // sets where every title starts, so a chip on one tier and a bare line
         // on the other would make titles jump by 8pt as you swipe. Same shape,
         // one volume down — a control-surface pill instead of a pane of light.
-        chipBg: colors.surface.control,
+        chipBg: colors.surface.controlOnCard,
         chipInk: colors.text.tertiary,
         eyebrow: "tertiary",
         title: "primary",
@@ -307,7 +307,7 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
         // The border STAYS on top of the fill rather than being replaced by it:
         // that is what keeps the pill enclosed on the paper scheme, where the
         // control/default surfaces sit much closer together than they do here.
-        ctaBg: colors.surface.control as string | undefined,
+        ctaBg: colors.surface.controlOnCard as string | undefined,
         ctaInk: colors.text.primary,
         ctaBorder: colors.border.strong as string | undefined,
       };
@@ -344,7 +344,7 @@ const OfferSlide: React.FC<OfferSlideProps> = ({
     // "Start day 1" is the one thing to do once it is bought, so it takes the
     // top match's bright pill (founder, F4, 2026-12-21).
     const loudCta = lit || !!bought;
-    const ctaBg = loudCta ? colors.text.primary : colors.surface.control;
+    const ctaBg = loudCta ? colors.text.primary : colors.surface.controlOnCard;
     const ctaInk = loudCta ? colors.background.canvas : colors.text.primary;
     return (
       <PressableScale

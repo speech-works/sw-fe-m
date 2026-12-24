@@ -26,7 +26,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({ checked, onChange, label, di
         justifyContent: "center",
         backgroundColor: checked ? colors.action.primary : "transparent",
         borderWidth: checked ? 0 : 2,
-        borderColor: colors.border.strong,
+        borderColor: colors.border.mark,
       }}
     >
       {checked ? <Icon name="check" size={15} color={colors.action.onPrimary} /> : null}

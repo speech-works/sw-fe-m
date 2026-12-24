@@ -155,7 +155,7 @@ const MoreProgramsTile: React.FC<MoreProgramsTileProps> = ({
           style={[
             styles.cta,
             {
-              backgroundColor: colors.surface.control,
+              backgroundColor: colors.surface.controlOnCard,
               borderColor: colors.border.strong,
             },
           ]}

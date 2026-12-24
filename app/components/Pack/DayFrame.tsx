@@ -416,10 +416,10 @@ function progressOf(badge: string) {
   return m ? Math.max(0, Math.min(1, Number(m[1]) / Math.max(1, Number(m[2])))) : 0;
 }
 export function DayIslandDock({ steps = null, onBack = null, label, icon, variant = "primary", loading, onPress }: DayDockProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const launch = useContext(DayLaunchContext);
   const own = launch && !launch.completed;
-  const disc = { backgroundColor: colors.surface.control, borderColor: colors.border.default };
+  const disc = { backgroundColor: colors.surface.controlOnPage, borderColor: colors.border.default };
   const pct = steps ? progressOf(steps.badge) : 0;
   return (
     <View style={s.dockRow}>
@@ -428,7 +428,7 @@ export function DayIslandDock({ steps = null, onBack = null, label, icon, varian
           <Pressable accessibilityRole="button" accessibilityLabel={`${steps.accessibilityLabel}, step ${steps.badge}`} hitSlop={4}
             onPress={() => { haptics.light(); steps.onPress(); }} style={({ pressed }) => [s3.ring, pressed && s.pressed]}>
             <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
-              <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={colors.border.default} strokeWidth={RING_W} fill="none" />
+              <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={scheme === "dark" ? colors.border.default : colors.surface.control} strokeWidth={RING_W} fill="none" />
               {pct > 0 ? (
                 <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={colors.action.primary} strokeWidth={RING_W} fill="none" strokeLinecap="round"
                   strokeDasharray={`${(pct * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`} transform={`rotate(-90 ${RING / 2} ${RING / 2})`} />) : null}
@@ -445,7 +445,7 @@ export function DayIslandDock({ steps = null, onBack = null, label, icon, varian
         {own
           ? <Button label={launch.label} leftIcon={launch.icon} loading={launch.loading} onPress={launch.onPress} style={s2.ownPad} />
           : <Button label={label} variant={variant} leftIcon={icon} loading={loading} onPress={onPress}
-              style={variant === "secondary" ? { backgroundColor: colors.surface.control, borderWidth: 0 } : undefined} />}
+              style={variant === "secondary" ? { backgroundColor: colors.surface.controlOnPage, borderWidth: 0 } : undefined} />}
       </View>
     </View>);
 }

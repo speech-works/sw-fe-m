@@ -59,7 +59,7 @@ const ErrorStateCard: React.FC<ErrorStateCardProps> = ({
   const ink = colors.accentOn.danger;
   // Primary action = a solid dark island on the bright fill (pure inverse surface
   // in light mode). Identical to PromoCard/RecHeroCard so the three CTAs match.
-  const islandBg = isDark ? colors.action.secondary : colors.surface.inverse;
+  const islandBg = isDark ? colors.surface.controlOnCard : colors.surface.inverse;
   const islandInk = isDark ? colors.action.onSecondary : colors.text.primary;
 
   return (

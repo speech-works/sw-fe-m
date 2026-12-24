@@ -58,7 +58,7 @@ export const TagGroup: React.FC<TagGroupProps> = ({ label, tags }) => {
                     backgroundColor: withAlpha(colors.action.primary, 0.12),
                     borderColor: withAlpha(colors.action.primary, 0.32),
                   }
-                : { backgroundColor: colors.surface.control, borderColor: "transparent" },
+                : { backgroundColor: colors.surface.controlOnPage, borderColor: "transparent" },
             ]}
           >
             <View

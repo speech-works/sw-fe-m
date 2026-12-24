@@ -25,12 +25,22 @@ export type SemanticColors = {
      * RECESSED. Both land at 1.13:1 against the card they sit in.
      */
     inset: string;
+    /** A card in a sheet or on another card, and a pill or disc on a bright card. Its controls are filled as on the page. */
+    nestedCard: string;
     /**
      * Skeleton/shimmer bars. Deeper than `inset` because a loading bar has no
      * border and no content — the fill is the only thing drawing it.
      */
     skeleton: string;
+    /**
+     * Empty dots, empty day cells, bar tracks. Visible on the page and on a card.
+     * For something people press, use the two roles below (or `useControlFill()`).
+     */
     control: string;
+    /** Fill of a quiet control (second button, answer row, chip) that stands straight on the page. */
+    controlOnPage: string;
+    /** The same control standing on a card or in a sheet. */
+    controlOnCard: string;
     /**
      * The unfilled remainder of a progress ring or bar.
      *
@@ -70,7 +80,15 @@ export type SemanticColors = {
      */
     discEdge: string;
   };
-  border: { hairline: string; default: string; strong: string; selected: string; focus: string };
+  border: {
+    hairline: string;
+    default: string;
+    strong: string;
+    /** The outline of an empty tick box or radio, which has nothing else to draw it. */
+    mark: string;
+    selected: string;
+    focus: string;
+  };
   text: {
     primary: string;
     secondary: string;
@@ -151,7 +169,11 @@ export type SemanticColors = {
   };
   overlay: { scrim: string; pressed: string };
   input: { bg: string; border: string; borderFocus: string; placeholder: string; error: string };
-  nav: { capsule: string; activePill: string; onActive: string; inactive: string; badge: string };
+  nav: { capsule: string; activePill: string; onActive: string; inactive: string; inactiveInline: string; badge: string };
+  /** Orange for a thin graphic: a ring, a rule, a lit day cell. Never text. */
+  accentGraphic: string;
+  /** The tile behind a list row's icon, with its ink. See `iconTiles.ts`. */
+  iconTile: Record<"blue" | "green" | "yellow" | "purple" | "coral", { bg: string; on: string }>;
   category: { reading: string; breathing: string; mirror: string; exposure: string; fun: string; realLife: string };
   categoryOn: { reading: string; breathing: string; mirror: string; exposure: string; fun: string; realLife: string };
   /** The paper boundary for a filled category tile — see `accentEdge`. */

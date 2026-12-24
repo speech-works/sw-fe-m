@@ -104,12 +104,12 @@ export const WeeklySummarySkeleton = () => {
           <Skeleton width={20} height={20} />
         </View>
         <View style={styles.statsRow}>
-          <View style={[styles.statBadge, { backgroundColor: colors.surface.default }]}>
+          <View style={[styles.statBadge, { backgroundColor: colors.surface.nestedCard }]}>
             <Skeleton width={"50%"} height={32} />
             <Skeleton width={"80%"} height={14} />
             <Skeleton width={"100%"} height={12} />
           </View>
-          <View style={[styles.statBadge, { backgroundColor: colors.surface.default }]}>
+          <View style={[styles.statBadge, { backgroundColor: colors.surface.nestedCard }]}>
             <Skeleton width={"50%"} height={32} />
             <Skeleton width={"80%"} height={14} />
             <Skeleton width={"100%"} height={12} />

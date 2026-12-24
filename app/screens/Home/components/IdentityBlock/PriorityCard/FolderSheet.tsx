@@ -119,7 +119,7 @@ const OpenFolder: React.FC<{ cards: HomePriorityCard[]; backPanel: string; picke
   picked,
   onPick,
 }) => {
-  const { colors, elevation } = useTheme();
+  const { colors, elevation, scheme } = useTheme();
   const { width } = useWindowDimensions();
 
   const pocketTop = cards.length * STEP;
@@ -151,7 +151,12 @@ const OpenFolder: React.FC<{ cards: HomePriorityCard[]; backPanel: string; picke
         <View
           style={[
             styles.pocket,
-            { top: pocketTop, backgroundColor: colors.surface.control, borderColor: colors.border.strong },
+            {
+              top: pocketTop,
+              // The front must part from the back panel behind it: white on the grey sheet.
+              backgroundColor: scheme === "dark" ? colors.surface.control : colors.surface.nestedCard,
+              borderColor: colors.border.strong,
+            },
             elevation.e2,
           ]}
         />

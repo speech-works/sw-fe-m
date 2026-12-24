@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { useOnCard } from "../ground";
 import { radius } from "../primitives/scale";
 import { Text } from "./Text";
 
@@ -49,6 +50,8 @@ export const Segmented: React.FC<SegmentedProps> = ({
   onAccentColor,
 }) => {
   const { colors, elevation } = useTheme();
+  // The track is one step off its ground, the active thumb one step off the track.
+  const onCard = useOnCard();
   // One shape downstream, so the render below never has to ask which form it
   // was given.
   const items: SegmentedOption[] = options.map((o) =>
@@ -58,7 +61,7 @@ export const Segmented: React.FC<SegmentedProps> = ({
     <View
       style={{
         flexDirection: "row",
-        backgroundColor: colors.surface.default,
+        backgroundColor: onCard ? colors.surface.nestedCard : colors.surface.default,
         borderRadius: radius.chip,
         padding: 4,
         gap: 4,
@@ -73,7 +76,7 @@ export const Segmented: React.FC<SegmentedProps> = ({
         const activeStyle = accentColor
           ? { backgroundColor: accentColor }
           : {
-              backgroundColor: colors.surface.control,
+              backgroundColor: onCard ? colors.surface.controlOnPage : colors.surface.controlOnCard,
               borderWidth: StyleSheet.hairlineWidth,
               borderColor: colors.border.strong,
               ...elevation.e2,

@@ -35,7 +35,7 @@ const Appearance = () => {
   const system = useColorScheme();
 
   const descriptions: Record<AppearanceMode, string> = {
-    light: "Warm paper canvas, dark text",
+    light: "White page, dark text",
     dark: "The signature dark canvas",
     system: `Match device setting (currently ${system === "light" ? "Light" : "Dark"})`,
   };
@@ -68,7 +68,7 @@ const Appearance = () => {
               <View
                 style={[
                   styles.optionIconContainer,
-                  { backgroundColor: colors.surface.control },
+                  { backgroundColor: colors.surface.controlOnCard },
                 ]}
               >
                 <Icon name={option.icon} size={size.icon} color={colors.text.primary} />

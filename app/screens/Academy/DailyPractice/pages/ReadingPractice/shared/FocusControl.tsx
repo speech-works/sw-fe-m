@@ -40,7 +40,7 @@ export function FocusControl({
   onToggle,
   accentColor,
 }: FocusConfig) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   const [gateVisible, setGateVisible] = useState(false);
   const accent = accentColor ?? colors.accent.info;
@@ -71,7 +71,7 @@ export function FocusControl({
           castShadow(colors.shadow, FLOATING_CONTROL_SHADOW),
         ]}
       >
-        <Icon name={icons.focus} size={size.icon} color={active ? onAccent : accent} />
+        <Icon name={icons.focus} size={size.icon} color={active ? onAccent : scheme === "dark" ? accent : colors.text.primary} />
       </PressableScale>
 
       <Dialog

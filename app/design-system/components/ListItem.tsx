@@ -2,7 +2,9 @@ import React from "react";
 import { View, ViewStyle } from "react-native";
 import PressableScale from "../../components/PressableScale";
 import { useTheme } from "../useTheme";
+import { OnCard } from "../ground";
 import { radius, space, size, borderWidth, opacity } from "../primitives/scale";
+import { iconTileFor, IconTileKey } from "../iconTiles";
 import { Icon, IconName } from "./Icon";
 import { Text } from "./Text";
 
@@ -14,6 +16,8 @@ export interface ListItemProps {
   sublabel?: string;
   value?: string;
   leftIcon?: IconName;
+  /** Icon tile colour, for when two neighbours have the same icon. Default: the icon's own. */
+  tile?: IconTileKey;
   right?: React.ReactNode;
   showChevron?: boolean;
   /** Render an inset hairline at the bottom (aligned to the text, not the chip). */
@@ -38,6 +42,7 @@ export const ListItem: React.FC<ListItemProps> = ({
   sublabel,
   value,
   leftIcon,
+  tile: tileKey,
   right,
   showChevron,
   divider,
@@ -56,11 +61,12 @@ export const ListItem: React.FC<ListItemProps> = ({
     backgroundColor: colors.surface.default,
     opacity: disabled ? opacity.disabled : 1,
   };
+  const tile = leftIcon ? colors.iconTile[tileKey ?? iconTileFor(leftIcon)] : undefined;
   const textInset = leftIcon ? PAD_H + CHIP + space.iconText : PAD_H;
 
   const content = (
     <>
-      {leftIcon ? (
+      {leftIcon && tile ? (
         <View
           style={{
             width: CHIP,
@@ -68,12 +74,12 @@ export const ListItem: React.FC<ListItemProps> = ({
             borderRadius: radius.md,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: colors.surface.control,
+            backgroundColor: tile.bg,
             borderWidth: borderWidth.hairline,
             borderColor: colors.border.default,
           }}
         >
-          <Icon name={leftIcon} size={22} color={colors.text.primary} />
+          <Icon name={leftIcon} size={22} color={tile.on} />
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
@@ -89,7 +95,7 @@ export const ListItem: React.FC<ListItemProps> = ({
           {value}
         </Text>
       ) : null}
-      {right}
+      <OnCard>{right}</OnCard>
       {showChevron ? <Icon name="chevron-right" size={20} color={colors.text.tertiary} /> : null}
       {divider ? (
         <View

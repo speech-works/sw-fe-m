@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { StatusBar, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ScreenView from "../../../../../components/ScreenView";
-import { Gradient, makeStyles, spacing, useNavBarInset, zIndex } from "../../../../../design-system";
+import { Gradient, makeStyles, spacing, useNavBarInset, zIndex, SchemeStatusBar } from "../../../../../design-system";
 import { ChatThread } from "./ChatThread";
 import { InputDock } from "./InputDock";
 import type { ChatSessionOption, ChatSessionProps } from "./types";
@@ -64,7 +64,7 @@ export default function ChatSession<O extends ChatSessionOption>({
 
   return (
     <ScreenView style={styles.screen}>
-      <StatusBar barStyle="light-content" />
+      <SchemeStatusBar />
       <View style={[StyleSheet.absoluteFillObject, styles.canvas]} />
 
       <ChatThread

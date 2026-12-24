@@ -161,7 +161,7 @@ export const CallStage: React.FC<Props> = (p) => {
             <IconButton name="arrow-left" onPress={p.onBack} accessibilityLabel="Go back" />
           ) : null}
         </View>
-        <View style={[styles.chip, { backgroundColor: colors.surface.control }]}>
+        <View style={[styles.chip, { backgroundColor: colors.surface.controlOnPage }]}>
           <Text variant="bodySm" numberOfLines={1} maxFontSizeMultiplier={1.3}>
             AI practice call
           </Text>
@@ -176,7 +176,7 @@ export const CallStage: React.FC<Props> = (p) => {
                 hitSlop={spacing.sm}
                 accessibilityRole="button"
                 accessibilityLabel="Support. Opens the helpline"
-                style={[styles.support, { backgroundColor: colors.surface.control }]}
+                style={[styles.support, { backgroundColor: colors.surface.controlOnPage }]}
               >
                 <Icon name={icons.heart} size={size.iconXs} color={colors.text.primary} />
                 <Text variant="caption" maxFontSizeMultiplier={1.3}>

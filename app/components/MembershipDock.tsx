@@ -99,7 +99,7 @@ export const MembershipDock: React.FC<MembershipDockProps> = ({ note }) => {
       style={[
         styles.dock,
         elevation.e2,
-        { backgroundColor: colors.surface.default, borderColor: colors.border.default },
+        { backgroundColor: colors.surface.nestedCard, borderColor: colors.border.default },
       ]}
     >
       <View style={styles.text}>

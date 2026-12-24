@@ -1,6 +1,7 @@
 import React from "react";
 import { View, ViewProps, ViewStyle } from "react-native";
 import { useTheme } from "../useTheme";
+import { OnCard } from "../ground";
 import { radius, space } from "../primitives/scale";
 import { ElevationLevel } from "../elevation";
 
@@ -44,7 +45,7 @@ export const Surface: React.FC<SurfaceProps> = ({
   };
   return (
     <View {...rest} style={[s, style]}>
-      {children}
+      <OnCard value={level !== "canvas"}>{children}</OnCard>
     </View>
   );
 };

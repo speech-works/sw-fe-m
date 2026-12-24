@@ -155,7 +155,7 @@ const Exposure = () => {
                   <View
                     style={[
                       styles.startChip,
-                      { backgroundColor: colors.surface.default },
+                      { backgroundColor: colors.surface.nestedCard },
                     ]}
                   >
                     <Icon
@@ -171,7 +171,7 @@ const Exposure = () => {
                   <View
                     style={[
                       styles.startChip,
-                      { backgroundColor: colors.surface.control },
+                      { backgroundColor: colors.surface.controlOnCard },
                     ]}
                   >
                     <Icon

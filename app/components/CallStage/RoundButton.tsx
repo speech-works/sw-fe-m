@@ -22,7 +22,7 @@ export const RoundButton: React.FC<{
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const [fill, ink, edge] = {
-    quiet: [colors.surface.control, colors.text.primary, null],
+    quiet: [colors.surface.controlOnPage, colors.text.primary, null],
     on: [colors.accent.purple, colors.accentOn.purple, accentEdge(colors, "purple")],
     start: [colors.accent.success, colors.accentOn.success, accentEdge(colors, "success")],
     end: [colors.accent.danger, colors.accentOn.danger, accentEdge(colors, "danger")],

@@ -29,6 +29,8 @@ interface Props {
   /** Members-only countdown to full, or "" when there is nothing to count. */
   rechargeTimeLeft: string;
   energyHue: string;
+  /** The ring itself. Brighter than the text cut on the light scheme. */
+  ringHue: string;
   energyLabel: string;
   /** So the diagram shows the user's own character, exactly as the card does. */
   avatarManifest?: AvatarManifest | null;
@@ -94,6 +96,7 @@ export const RingsInfoSheet: React.FC<Props> = ({
   practicesLeft,
   rechargeTimeLeft,
   energyHue,
+  ringHue,
   energyLabel,
   avatarManifest,
   onEditAvatar,
@@ -117,7 +120,7 @@ export const RingsInfoSheet: React.FC<Props> = ({
       progress={staminaPercentage / 100}
       size={DIAGRAM.ring.size}
       strokeWidth={DIAGRAM.ring.stroke}
-      color={energyHue}
+      color={ringHue}
       trackColor={colors.surface.track}
     >
       <UserAvatar manifest={avatarManifest} size={DIAGRAM.ring.size - 2 * DIAGRAM.ring.stroke} shape="ring" />
@@ -211,7 +214,7 @@ export const RingsInfoSheet: React.FC<Props> = ({
             onPress={onEditAvatar}
             accessibilityRole="button"
             accessibilityLabel="Edit your avatar"
-            style={[styles.action, { backgroundColor: colors.surface.default }]}
+            style={[styles.action, { backgroundColor: colors.surface.nestedCard }]}
           >
             <Text variant="body" color="primary" style={styles.actionText}>
               Edit your avatar
@@ -224,7 +227,7 @@ export const RingsInfoSheet: React.FC<Props> = ({
               onPress={onUpgrade}
               accessibilityRole="button"
               accessibilityLabel="Upgrade for more energy"
-              style={[styles.action, { backgroundColor: colors.surface.default }]}
+              style={[styles.action, { backgroundColor: colors.surface.nestedCard }]}
             >
               <Text variant="body" style={[styles.actionText, { color: colors.text.link }]}>
                 More energy, more practice

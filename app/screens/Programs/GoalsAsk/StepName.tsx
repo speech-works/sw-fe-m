@@ -116,7 +116,7 @@ export function StepName({
         <View
           style={[
             styles.nudge,
-            { backgroundColor: colors.surface.control },
+            { backgroundColor: colors.surface.controlOnPage },
           ]}
         >
           <Text variant="bodySm" color="secondary">

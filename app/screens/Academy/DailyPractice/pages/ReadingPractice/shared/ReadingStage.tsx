@@ -108,7 +108,7 @@ export function ReadingStage({
   dock,
   children,
 }: ReadingStageProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { height: windowH } = useWindowDimensions();
@@ -118,7 +118,10 @@ export function ReadingStage({
   // The pager chevrons are colored foreground on the elevated pager surface —
   // darken the threaded hue to clear AA on paper (a no-op on dark). Keep bright
   // `accentColor` for the scrim gradient + forward control.
-  const accentFg = darkenForContrast(accentColor, colors.surface.elevated, AA_LARGE);
+  const accentFg =
+    scheme === "dark"
+      ? darkenForContrast(accentColor, colors.surface.elevated, AA_LARGE)
+      : colors.text.primary;
   const foregroundColor = onAccent ?? onColor(accentColor, colors);
   const foregroundMuted = withAlpha(foregroundColor, 0.68);
 
@@ -247,7 +250,7 @@ export function ReadingStage({
         onPress: onNext,
         accessibilityLabel: "Next",
         accentColor: colors.surface.elevated,
-        onAccentColor: accentColor,
+        onAccentColor: scheme === "dark" ? accentColor : colors.text.primary,
       };
       if (pagination) items.push(nextButton);
       else items.unshift(nextButton);
