@@ -1,5 +1,7 @@
 import React, { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../contexts/AuthContext";
+import { StyleSheet, View } from "react-native";
+import { Spinner, useTheme } from "../design-system";
 import AppNavigator from "./AppNavigator";
 import AuthNavigator from "./AuthNavigator";
 import OnboardingStackNavigator from "./stacks/OnboardingStack";
@@ -11,11 +13,13 @@ import {
   isOnboardingQuieted,
   useOnboardingNudgeStore,
 } from "../stores/onboardingNudge";
-import { replayOnboardingDraft } from "../util/functions/replayOnboardingDraft";
+import { useOnboardingDraftStore } from "../stores/onboardingDraft";
+import { useSendStartAnswers } from "./useSendStartAnswers";
 
 export default function MainNavigator() {
   console.log("main navigator loaded..");
   const { isLoggedIn, logout } = useContext(AuthContext);
+  const { colors } = useTheme();
   const { user } = useUserStore();
   const userId = user?.id;
 
@@ -103,70 +107,53 @@ export default function MainNavigator() {
   // ignores the fields. Whatever replaces the progress view will bring its own
   // shapes rather than inheriting these.
 
-  // HAND THE PRE-SIGNUP ANSWERS OVER, ONCE AN ACCOUNT EXISTS.
-  //
-  // Act 1's five answers were held on the device (health-adjacent, and there
-  // was no account to attach them to). This is the handover, and it lives here
-  // rather than on the Auth screen for a specific reason: `login()` inside
-  // `processAuthRedirect` flips `isLoggedIn`, which unmounts that screen
-  // mid-function. A request started there can die before it lands.
-  //
-  // No-op for everyone who never went through Act 1. On failure the draft keeps
-  // its answers and retries on the next open, so nobody silently loses them.
-  // The userId is passed so the replay can check what THIS account already
-  // knows before writing anything. This effect cannot tell a signup from a
-  // sign-in — no such signal exists in either repo — so the guard lives on the
-  // account's data rather than on the event.
-  useEffect(() => {
-    if (!isLoggedIn || !userId) return;
-    void replayOnboardingDraft(userId);
-  }, [isLoggedIn, userId]);
+  // THE START ANSWERS GO TO THE ACCOUNT, as soon as there is one. Not from the
+  // sign-in screen: signing in unmounts it mid-request. After a failure the
+  // answers stay on the phone and the next open tries again.
+  const draftCompleted = useOnboardingDraftStore((s) => s.completedAt);
 
-  // ONCE ONBOARDING IS ON SCREEN, KEEP IT ON SCREEN UNTIL THE USER FINISHES.
-  //
-  // The auto-show branch below is a live condition, not a latch, so the whole
-  // OnboardingStack unmounted the instant `hasCompletedOnboarding` flipped —
-  // and the server flips it at the LAST QUESTION, while the app still has two
-  // screens to go (phoneme picker, then the "You're all set" payoff). Any user
-  // refresh in that window tore the navigator down mid-flow and dropped the
-  // person on Home, with:
-  //   "The action 'NAVIGATE' with payload {"name":"OnboardingPhonemes"}
-  //    was not handled by any navigator."
-  // They never saw which program they'd been matched to — the one moment the
-  // whole questionnaire was building towards.
-  //
-  // Latching into `forceOnboarding` reuses the existing "user opened onboarding
-  // deliberately" path, which is already only cleared by STOP_ONBOARDING —
-  // i.e. by finishing or skipping. Same teardown trigger, just an explicit one.
+  const [draftHydrated, setDraftHydrated] = useState(() =>
+    useOnboardingDraftStore.persist.hasHydrated(),
+  );
   useEffect(() => {
-    // Do nothing until we know whether they already asked to be left alone.
-    // Without this the effect fires on the first frames, when `skippedAt` is
-    // still the un-rehydrated null, and re-forces onboarding on every launch.
-    if (!nudgeHydrated) return;
-    if (!suppressAutoOnboarding && user && user.hasCompletedOnboarding === false) {
-      setForceOnboarding(true);
-    }
-  }, [nudgeHydrated, suppressAutoOnboarding, user]);
+    if (draftHydrated) return;
+    const unsub = useOnboardingDraftStore.persist.onFinishHydration(() => setDraftHydrated(true));
+    if (useOnboardingDraftStore.persist.hasHydrated()) setDraftHydrated(true);
+    return unsub;
+  }, [draftHydrated]);
+  const sending = useSendStartAnswers(isLoggedIn, userId, draftHydrated);
+
+  // An account without start answers is asked, once. Not while finished answers
+  // still wait on the phone, and not before storage has said what it holds.
+  const askNow =
+    nudgeHydrated &&
+    draftHydrated &&
+    !suppressAutoOnboarding &&
+    !draftCompleted &&
+    user?.hasCompletedOnboarding === false;
+
+  // Latched: a refresh of the user must not take the questions away halfway.
+  useEffect(() => {
+    if (askNow) setForceOnboarding(true);
+  }, [askNow]);
 
   // -----------------------------
   // Routing decision
   // -----------------------------
   if (!isLoggedIn) return <AuthNavigator />;
 
-  // If the user explicitly opened onboarding (card)
-  if (forceOnboarding) {
-    return <OnboardingStackNavigator />;
+  if (sending) {
+    return (
+      <View style={[styles.wait, { backgroundColor: colors.background.canvas }]}>
+        <Spinner />
+      </View>
+    );
   }
 
-  // Auto show onboarding only for first-time users and only if not suppressed
-  if (
-    !suppressAutoOnboarding &&
-    user &&
-    user.hasCompletedOnboarding === false
-  ) {
-    return <OnboardingStackNavigator />;
-  }
+  if (forceOnboarding || askNow) return <OnboardingStackNavigator />;
 
   // Default app flow
   return <AppNavigator />;
 }
+
+const styles = StyleSheet.create({ wait: { flex: 1, alignItems: "center", justifyContent: "center" } });

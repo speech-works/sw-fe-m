@@ -103,7 +103,7 @@ export function ChoiceList({
                 {option.label}
               </Text>
               {option.hint ? (
-                <Text variant="caption" color="tertiary">
+                <Text variant="caption" color="secondary">
                   {option.hint}
                 </Text>
               ) : null}

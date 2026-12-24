@@ -34,8 +34,8 @@ const VARIANTS: Record<PromoVariant, VariantConfig> = {
   // and promised a vague noun; this describes what changes on the screen below.
   onboarding: {
     accentKey: "success",
-    title: "Which situations are hardest?",
-    subtitle: "Answer these and we'll match programs to them. Until then we're guessing.",
+    title: "Where do you want to speak up more?",
+    subtitle: "Answer 3 questions. Then your calls and programs fit you.",
     cta: "Continue",
   },
   mood: {

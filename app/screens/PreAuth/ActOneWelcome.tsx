@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useNavigation } from "@react-navigation/native";
@@ -18,16 +18,18 @@ import {
   useTheme,
 } from "../../design-system";
 import { useAnalyticsConsentStore } from "../../stores/analyticsConsent";
+import { START_QUESTIONS, answeredCount } from "../../constants/startQuestions";
+import { getStorePrices } from "../../services/purchases";
 import { useOnboardingDraftStore } from "../../stores/onboardingDraft";
 import { applyAnalyticsConsent, track } from "../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
 
+/** The cheapest program. The price shown is the store's own, in their money. */
+const LOWEST_TIER = "sw.tier.499";
+
 /**
- * The first screen a stranger sees — before any account exists.
- *
- * The app used to open on a login wall: give us an account, then we'll tell you
- * what we can do for you. This asks five questions first and lets the signup
- * step unlock the answer instead of guarding it.
+ * The first screen a stranger sees, before any account exists. Three questions
+ * come first, then their start, then the account.
  */
 const ActOneWelcome: React.FC = () => {
   const { colors } = useTheme();
@@ -39,15 +41,25 @@ const ActOneWelcome: React.FC = () => {
 
   const analyticsOn = useAnalyticsConsentStore((s) => s.enabled);
   const setAnalyticsOn = useAnalyticsConsentStore((s) => s.setEnabled);
-  const setStep = useOnboardingDraftStore((s) => s.setStep);
+  const answered = useOnboardingDraftStore((s) => answeredCount(s.answers));
+  const left = START_QUESTIONS.length - answered;
+  const [price, setPrice] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void getStorePrices([LOWEST_TIER])
+      .then((prices) => alive && setPrice(prices[LOWEST_TIER]?.priceString ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   /** Measured height of the illustration slot — see the onLayout below. */
   const [stageHeight, setStageHeight] = useState(0);
 
   const handleStart = () => {
     track(ANALYTICS_EVENTS.ONBOARDING_STARTED);
-    setStep(1);
-    navigation.navigate("ActOneQuestion", { screenNumber: 1, preAuth: true });
+    navigation.navigate("Start");
   };
 
   return (
@@ -135,21 +147,19 @@ const ActOneWelcome: React.FC = () => {
               lines now, so the hierarchy — display, body, caption — is legible
               at a glance instead of as a paragraph. */}
             <Text variant="h3" color="secondary">
-              Tell us where speaking gets hard.
+              {answered ? "Pick up where you left off." : "Tell us where speaking gets hard."}
             </Text>
           </Animated.View>
 
-          {/* THE FACTS, DEMOTED. These used to be welded onto the sentence above,
-            which made the one warm line on the screen read like a spec sheet.
-            Separated and dropped to tertiary they become scannable reassurance.
-
-            "no account needed" was a third fact here and is gone. It was the
-            weakest of the three — the flow demonstrates it a second later by
-            simply not asking for an account — and two facts scan in one glance
-            where three read as a list. */}
+          {/* What is free and what costs money, before any question. Halfway
+              through, what is left instead. */}
           <Animated.View entering={motion.stagger(3)}>
             <Text variant="caption" color="tertiary">
-              5 questions · about a minute
+              {answered
+                ? left
+                  ? `${left} ${left === 1 ? "question" : "questions"} left`
+                  : "Your start is ready"
+                : `Free practice every day.${price ? ` Programs from ${price}, pay once.` : ""}`}
             </Text>
           </Animated.View>
         </View>
@@ -171,7 +181,7 @@ const ActOneWelcome: React.FC = () => {
               takes width from a row whose Text is locked to one line. An arrow
               is not worth a broken call to action; the DS bug is filed
               separately. */}
-          <Button label="Let's start" onPress={handleStart} />
+          <Button label={answered ? "Continue" : "Let's start"} onPress={handleStart} />
         </Animated.View>
 
         {/*

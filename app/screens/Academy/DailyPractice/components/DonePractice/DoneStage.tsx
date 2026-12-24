@@ -31,6 +31,8 @@ interface DoneStageProps {
   pageColor: string;
   /** The offer that some people see, above him. */
   top?: React.ReactNode;
+  /** `top` is only a button in the corner: he may stand beside it. */
+  topInCorner?: boolean;
   /** He is up and ready for a moment. */
   onReady?: () => void;
   /** His widest. Smaller where the sheet will grow, so he keeps one size. */
@@ -43,6 +45,8 @@ const PIP_MAX = 290;
 const PIP_MIN = 110;
 /** Free space over his head. */
 const HEAD_ROOM = 16;
+/** Beside a corner button the clock bar above gives him air already. */
+const CORNER_HEAD_ROOM = 8;
 /** Each layer: its width as a share of his, and its turn. */
 const LAYERS = [
   { w: 2.4, turn: 0 },
@@ -56,7 +60,7 @@ const layerPath = (mid: number, r: number, turn: number) =>
   closed(mid, 48, (a) => r * (0.9 + 0.055 * Math.sin(2 * a + 0.8 + turn) + 0.045 * Math.sin(3 * a - turn)));
 
 export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function DoneStage(
-  { pageColor, top, onReady, pipMax = PIP_MAX, children },
+  { pageColor, top, topInCorner = false, onReady, pipMax = PIP_MAX, children },
   ref,
 ) {
   const { colors } = useTheme();
@@ -73,11 +77,11 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
       if (measured.current || room <= 0) return;
       measured.current = true;
       const perWidth = pipEdgeBox(1000).visible / 1000;
-      const fits = Math.floor(Math.min(pipMax, width * 0.72, (room - HEAD_ROOM) / perWidth));
+      const fits = Math.floor(Math.min(pipMax, width * 0.72, (room - (topInCorner ? CORNER_HEAD_ROOM : HEAD_ROOM)) / perWidth));
       headRoom.current = room / fits - perWidth;
       setPipSize(fits >= PIP_MIN ? fits : 0);
     },
-    [width, pipMax],
+    [width, pipMax, topInCorner],
   );
 
   const pip = useRef<PipOnEdgeHandle>(null);
@@ -122,11 +126,13 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
 
   return (
     <View style={[styles.page, { backgroundColor: pageColor }]}>
-      <View style={{ paddingTop: insets.top }}>{top}</View>
+      <View style={[{ paddingTop: insets.top }, topInCorner && styles.corner]} pointerEvents="box-none">
+        {top}
+      </View>
 
       {/* A picture only: a screen reader skips it. */}
       <View
-        style={styles.room}
+        style={[styles.room, topInCorner && { marginTop: insets.top }]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         onLayout={(e) => onRoom(e.nativeEvent.layout.height)}
@@ -172,6 +178,7 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
 
 const styles = StyleSheet.create({
   page: { flex: 1, overflow: "hidden" },
+  corner: { position: "absolute", top: 0, left: 0, zIndex: 1 },
   room: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   layers: { position: "absolute" },
   sheet: {
