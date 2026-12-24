@@ -14,6 +14,16 @@ describe("moment variants", () => {
     expect(s.emitters.some(e => e.shapes.includes("b2-dot"))).toBe(false);
     expect(s.sounds).toEqual([]);
   });
+  it("the reminder bell is still up when its moment ends, and dozes from there", () => {
+    const lastKey = (fx: ReturnType<typeof momentFxNow>, shape: string) =>
+      fx.emitters.find(e => e.shapes.includes(shape))!.keys!.slice(-1)[0];
+    const ask = momentFxNow("permission-ask", "ask"), doze = momentFxNow("permission-ask", "not-now");
+    expect(lastKey(ask, "b2-bell").t).toBe(ask.ms);
+    expect(lastKey(ask, "b2-bell").s).not.toBe(0);
+    expect(lastKey(doze, "b2-bell-asleep").t).toBe(doze.ms);
+    expect(lastKey(doze, "b2-bell-asleep").s).toBe(1);
+    expect(doze.emitters.find(e => e.shapes.includes("b2-bell"))!.keys![0]).toMatchObject({ s: 1, r: lastKey(ask, "b2-bell").r });
+  });
   it("level-up finals take turns, and every level is the same size", async () => {
     const a = await momentFx("level-up"), b = await momentFx("level-up"), c = await momentFx("level-up");
     expect(new Set([a.id, b.id, c.id]).size).toBe(3);

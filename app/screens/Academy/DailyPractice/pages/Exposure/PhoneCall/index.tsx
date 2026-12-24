@@ -57,12 +57,11 @@ import {
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
-import { navigate } from "../../../../../../util/functions/navigation";
+import { goHome } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
 
-const goHome = () => navigate("Root", { screen: "HOME" });
 const goHomeSoon = () => void setTimeout(goHome, 0);
 
 const PhoneCall = () => {
@@ -247,7 +246,7 @@ const PhoneCall = () => {
       return;
     }
     if (from === "MOOD_CHECK") {
-      navigation.navigate("Root" as any, { screen: "HOME" });
+      goHome();
     } else {
       navigation.goBack();
     }
@@ -445,10 +444,6 @@ const PhoneCall = () => {
       return;
     }
 
-    if (reason === "limit_reached") {
-      return;
-    }
-
     // Program drop: the activity stays as it is until the user picks
     // "Try again" or "Finish" (handleDroppedChoice).
     if (reason === "dropped") {
@@ -482,21 +477,6 @@ const PhoneCall = () => {
     // Same rule as any other unfinished end with no server reason.
     await abortCurrentActivity(true);
     setPackActivitySpent(true);
-  };
-
-  const handleCallEndAcknowledged = async ({
-    reason,
-  }: {
-    reason: string | null;
-  }) => {
-    if (reason !== "limit_reached") {
-      return;
-    }
-
-    const didComplete = await markActivityComplete();
-    if (!didComplete) {
-      throw new Error("Failed to complete phone call activity");
-    }
   };
 
   // Never leave the user on an idle screen when the save fails: the
@@ -685,7 +665,6 @@ const PhoneCall = () => {
             onCallStart={handleCallStart}
             onBeforeCallGate={handleBeforeCallGate}
             onCallEnd={handleCallEnd}
-            onCallEndAcknowledged={handleCallEndAcknowledged}
             inProgram={inProgram}
             onCallConnected={() => {
               hasConnectedRef.current = true;

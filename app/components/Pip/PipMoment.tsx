@@ -60,8 +60,8 @@ export const PipMoment = forwardRef<PipMomentHandle, PipMomentProps>(function Pi
     // a final moment: which of its finals plays now (level-up takes turns)
     const fxNow = def.fx ? await momentFx(def.fx, def.variant) : null;
     setM({ ...def, fxNow });
-    await wait(50);                                                    // the stage mounts with this moment's effect
     if ((backdrop ?? def.backdrop) === "dim") scrim.value = withTiming(1, { duration: 260, easing: ease });
+    await wait(50);                                                    // the stage mounts with this moment's effect
     await stage.current?.pip?.body(PIP_IN);
     const fx = fxNow ?? (def.effect ? FX_EFFECTS.find(e => e.id === def.effect) : null);
     const len = fx ? fx.ms : Math.max(0, ...(def.beats ?? []).map(b => b.at)) + 1200;

@@ -1,9 +1,51 @@
-import { createNavigationContainerRef } from "@react-navigation/native";
+import { CommonActions, createNavigationContainerRef, StackActions } from "@react-navigation/native";
 
 export const navigationRef = createNavigationContainerRef<any>();
 
+/**
+ * "Root" holds the tabs. Practices opened from the mood check or a program sit
+ * ABOVE it, and React Navigation 7 answers a plain `navigate("Root")` there by
+ * pushing a second copy of the tabs on top: the practice stayed open under it
+ * and its "Save this practice?" question was never asked (24 Dec 2026). `pop`
+ * goes back to the tabs that are already there and closes what is above them.
+ */
 export function navigate(name: string, params?: any) {
-  if (navigationRef.isReady()) {
-    navigationRef.navigate(name, params);
+  if (!navigationRef.isReady()) return;
+  if (name === "Root") navigationRef.navigate(name, params, { pop: true });
+  else navigationRef.navigate(name, params);
+}
+
+/** A screen in one of the tabs, from anywhere. */
+export const openTab = (screen: string, params?: object) =>
+  navigate("Root", params ? { screen, params } : { screen });
+
+/** The pages open in the Explore tab, when that tab is what the user sees. */
+function pagesInExploreTab() {
+  const root = navigationRef.getRootState();
+  const top = root?.routes[root.index];
+  if (top?.name !== "Root" || !top.state) return null;
+  const tabs = top.state;
+  const tab = tabs.routes[tabs.index ?? 0];
+  const stack = tab?.name === "EXPLORE" ? tab.state : undefined;
+  // Home can open a page there before the tab was ever used: then it is the first one.
+  return stack && (stack.index || stack.routes[0]?.name !== "Explore") ? stack : null;
+}
+
+/**
+ * Home, with the page you came from closed. A practice can also sit inside the
+ * Explore tab; changing tabs alone would leave it open there. A page may refuse
+ * to close ("Save this practice?"), and then nothing moves.
+ */
+export function goHome() {
+  if (!navigationRef.isReady()) return;
+  const open = pagesInExploreTab();
+  if (open?.key) {
+    const close =
+      open.routes[0]?.name === "Explore"
+        ? StackActions.popToTop()
+        : CommonActions.reset({ index: 0, routes: [{ name: "Explore" }] });
+    navigationRef.dispatch({ ...close, target: open.key });
+    if (pagesInExploreTab()) return;
   }
+  openTab("HOME");
 }

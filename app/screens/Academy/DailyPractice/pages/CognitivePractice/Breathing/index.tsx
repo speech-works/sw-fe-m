@@ -51,6 +51,7 @@ import { patternLabel } from "../../../../../../constants/breathing";
 
 import { CDPStackRouteProp } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/CognitivePracticeStack/types";
 import { ExploreStackNavigationProp } from "../../../../../../navigators/stacks/ExploreStack/types";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 const Breathing = () => {
   const navigation = useNavigation<ExploreStackNavigationProp<"Breathing">>();
@@ -422,7 +423,7 @@ const Breathing = () => {
         title="Breathing"
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         footer={

@@ -73,6 +73,7 @@ import {
 } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ReadingPracticeStack/types";
 import { useAppBackgrounded } from "../../../../../../hooks/useAppBackgrounded";
 import { usePracticeToolShutdown } from "../../../../../../hooks/usePracticeToolShutdown";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 const PoemPractice = () => {
   const navigation = useNavigation<RDPStackNavigationProp<"PoemPractice">>();
@@ -235,7 +236,7 @@ const PoemPractice = () => {
 
   const onBackPress = () =>
     from === "MOOD_CHECK"
-      ? navigation.navigate("Root" as any, { screen: "HOME" })
+      ? goHome()
       : navigation.goBack();
 
   const toggleIndex = () => {

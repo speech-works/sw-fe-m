@@ -3,9 +3,12 @@ import PromptBottomSheet from "../components/PromptBottomSheet";
 import type { PackContext } from "../utils/packActivityNavigation";
 import { useActivityStore } from "../stores/activity";
 import { leaveQuestion, type PracticeWork } from "./leaveQuestion";
+import { goHome } from "../util/functions/navigation";
 
 /** When each activity was first on screen. Mirror Work is three screens of one activity. */
 const startedAt = new Map<string, number>();
+/** Practices the user has just chosen to leave. */
+const letGo = new Set<string>();
 
 /**
  * Which landing the user returns to when they DISCARD an unfinished practice.
@@ -22,7 +25,8 @@ type ExitFamily =
 
 /** Minimal navigation surface we need (screens pass their useNavigation()). */
 interface MinimalNavigation {
-  addListener: (type: "beforeRemove", cb: (e: any) => void) => () => void;
+  addListener: (type: any, cb: (e: any) => void) => () => void;
+  getParent?: () => any;
   navigate: (...args: any[]) => void;
   dispatch: (action: any) => void;
 }
@@ -87,7 +91,7 @@ function navigateToExit(
     return;
   }
   if (from === "MOOD_CHECK") {
-    navigation.navigate("Root", { screen: "HOME" });
+    goHome();
     return;
   }
   switch (family) {
@@ -196,7 +200,7 @@ export function useConfirmOnExit({
   useEffect(() => {
     const unsub = navigation.addListener("beforeRemove", (e: any) => {
       // Guards: not started / already saved / leave already authorized → let it go.
-      if (!isActive || resolveCompleted() || allowLeave.current) return;
+      if (!isActive || resolveCompleted() || allowLeave.current || letGo.has(activityIdRef.current ?? "")) return;
       pendingActionRef.current = e.data?.action ?? null;
       e.preventDefault();
       const since = startedAt.get(activityIdRef.current ?? "") ?? Date.now();
@@ -206,6 +210,28 @@ export function useConfirmOnExit({
     return unsub;
     // isCompleted is read via the ref/getter at fire time (it is not referenced
     // directly in this effect), so it is intentionally not a dependency.
+  }, [navigation, isActive]);
+
+  // The route's own `gestureEnabled: false` is not enough: iOS then gives the
+  // back swipe to the stack AROUND it, which removes that whole stack natively
+  // while the listener above keeps it in JS. Result: a blank, dead app (24 Dec
+  // 2026). So the stacks around it do not swipe either while a practice runs.
+  useEffect(() => {
+    if (!isActive) return;
+    const setSwipe = (gestureEnabled: boolean) => {
+      let around = navigation.getParent?.();
+      while (around && around.getState?.()?.type === "stack") {
+        around.setOptions({ gestureEnabled });
+        around = around.getParent?.();
+      }
+    };
+    setSwipe(false);
+    // Back from a later step of the same practice, whose own cleanup let go.
+    const unsub = navigation.addListener("focus", () => setSwipe(false));
+    return () => {
+      unsub();
+      setSwipe(true);
+    };
   }, [navigation, isActive]);
 
   const handleSave = useCallback(() => {
@@ -220,6 +246,13 @@ export function useConfirmOnExit({
 
   const handleDiscard = useCallback(() => {
     allowLeave.current = true;
+    // One practice can be several screens deep (Mirror Work): going Home closes
+    // them all, and only the one in front may ask.
+    const id = activityIdRef.current;
+    if (id) {
+      letGo.add(id);
+      setTimeout(() => letGo.delete(id), 1000);
+    }
     // Mood-launched practices have an explicit cross-stack destination (Home).
     // Pack-launched ones replay the back below when there is one: `navigate` in
     // React Navigation 7 pushes a new day screen over the practice, so the next

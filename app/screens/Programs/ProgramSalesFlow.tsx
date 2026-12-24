@@ -384,21 +384,19 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
         style={styles.buyBar}
         pointerEvents="box-none"
       >
-        {/* Transparent → SOLID canvas: the fade completes above the price, so
-            scrolling content dissolves cleanly and never ghosts through it. */}
+        {/* The fade ends where the price starts; from there down the dock is solid,
+            so no day text shows behind the price (founder 24 Dec 2026). */}
         <Gradient
           colors={[
             withAlpha(colors.background.canvas, 0),
             colors.background.canvas,
-            colors.background.canvas,
           ]}
-          locations={[0, 0.45, 1]}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
           style={styles.buyFade}
           pointerEvents="none"
         />
-        <View style={[styles.buyBarInner, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[styles.buyBarInner, { backgroundColor: colors.background.canvas, paddingBottom: insets.bottom + spacing.md }]}>
           <PriceTag
             priceInr={offer.priceInr}
             anchorInr={offer.anchorPriceInr}
@@ -1395,12 +1393,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
-    // Start the dissolve above the dock so the fade has room to finish before
-    // the price line — behind price + CTA the backing is fully opaque.
-    top: -spacing["4xl"],
+    top: 0,
+    height: spacing["3xl"], // buyBar's paddingTop
   },
   buyBarInner: {
+    paddingTop: spacing.sm,
     paddingHorizontal: space.screenX,
     gap: space.inlineGap,
   },

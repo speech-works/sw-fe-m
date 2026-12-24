@@ -55,6 +55,7 @@ interface ChatMessage {
 }
 
 import { ExploreStackNavigationProp } from "../../../../../../../navigators/stacks/ExploreStack/types";
+import { goHome } from "../../../../../../../util/functions/navigation";
 
 const Chat = () => {
   console.log("RoleplayChat MOUNTED");
@@ -290,7 +291,7 @@ const Chat = () => {
         name="arrow-left"
         onPress={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
       />
@@ -409,7 +410,7 @@ const Chat = () => {
         onAccentColor={onAccentColor}
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         messages={messages}

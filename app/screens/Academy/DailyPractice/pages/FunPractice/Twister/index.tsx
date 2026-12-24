@@ -63,6 +63,7 @@ import {
 } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/FunPracticeStack/TwisterPracticeStack/types";
 import { useAppBackgrounded } from "../../../../../../hooks/useAppBackgrounded";
 import { usePracticeToolShutdown } from "../../../../../../hooks/usePracticeToolShutdown";
+import { goHome } from "../../../../../../util/functions/navigation";
 
 const Twister = () => {
   const navigation =
@@ -531,7 +532,7 @@ const Twister = () => {
         background={<FocusLamp focus={hardMode} />}
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         footer={
@@ -603,7 +604,7 @@ const Twister = () => {
         title="Tongue Twister"
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         category="TWISTER"

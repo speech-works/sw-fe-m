@@ -12,6 +12,7 @@ import {
   EDPStackNavigationProp,
   EDPStackParamList,
 } from "../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ExposureStack/types";
+import { useWeeklyCall } from "../../../../Home/components/WeekCard/useWeeklyCall";
 import { usePracticeCategorySummaryStore } from "../../../../../stores/practiceCategorySummary";
 import { useUserStore } from "../../../../../stores/user";
 import {
@@ -37,6 +38,7 @@ const Exposure = () => {
   const { user } = useUserStore();
   const { categories, fetchSummary } = usePracticeCategorySummaryStore();
   const callBadge = useCallBadge();
+  const weeklyCall = useWeeklyCall();
 
   useFocusEffect(
     React.useCallback(() => {
@@ -89,7 +91,7 @@ const Exposure = () => {
       // Was "Speak freely, without hesitation" — a promise about FLUENCY, from
       // the one product that refuses to measure it. Someone who blocks halfway
       // through the call had been told by this card that the activity failed.
-      subtitle: "5 practice days open a free call",
+      subtitle: `${weeklyCall ? `${weeklyCall.daysNeeded} practice` : "Practice"} days open a free call`,
       onPress: () => navigation.navigate("PhoneCallStack"),
       iconName: "exposure-ai-phone-calls",
       accent: "purple", // pink → next-closest distinct role

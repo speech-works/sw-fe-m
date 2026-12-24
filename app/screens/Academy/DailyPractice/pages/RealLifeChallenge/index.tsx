@@ -52,6 +52,7 @@ enum ChallengeStep {
 
 import { PracticeActivity } from "../../../../../api/practiceActivities/types";
 import { PackContext } from "../../../../../utils/packActivityNavigation";
+import { goHome } from "../../../../../util/functions/navigation";
 
 type RealLifeChallengeParams = {
   id?: string;
@@ -440,7 +441,7 @@ const RealLifeChallenge = () => {
 
   const handleBack = () => {
     if (from === "MOOD_CHECK") {
-      (navigation as any).navigate("Root", { screen: "HOME" });
+      goHome();
     } else if (currentStep === ChallengeStep.INSTRUCTION) {
       deleteRecordingFile();
       navigation.goBack();

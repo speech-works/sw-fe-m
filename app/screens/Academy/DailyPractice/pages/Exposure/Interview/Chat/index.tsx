@@ -26,6 +26,7 @@ interface ChatMessage {
 
 import { InterviewEDPStackRouteProp } from "../../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ExposureStack/InterviewSimulationStack/types";
 import { ExploreStackNavigationProp } from "../../../../../../../navigators/stacks/ExploreStack/types";
+import { goHome } from "../../../../../../../util/functions/navigation";
 
 const Chat = () => {
   const { colors } = useTheme();
@@ -237,7 +238,7 @@ const Chat = () => {
         title={interview.name}
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         messages={messages}

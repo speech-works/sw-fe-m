@@ -26,6 +26,7 @@ interface ChatMessage {
 
 import { SCEDPStackRouteProp } from "../../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ExposureStack/SocialChallengeStack/types";
 import { ExploreStackNavigationProp } from "../../../../../../../navigators/stacks/ExploreStack/types";
+import { goHome } from "../../../../../../../util/functions/navigation";
 
 const Chat = () => {
   const { colors } = useTheme();
@@ -220,7 +221,7 @@ const Chat = () => {
         title={sc.name}
         onBack={() =>
           from === "MOOD_CHECK"
-            ? navigation.navigate("Root" as any, { screen: "HOME" })
+            ? goHome()
             : navigation.goBack()
         }
         messages={messages}

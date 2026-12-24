@@ -55,6 +55,7 @@ import { TAG_LABELS, proposedTags } from "../../constants/discoveryTags";
 import { track } from "../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
 import { PipWaiting } from "../../components/Pip/PipWaiting";
+import { openTab } from "../../util/functions/navigation";
 
 /**
  * Finding a buddy when you don't already know one.
@@ -474,7 +475,7 @@ const Discover: React.FC<DiscoverProps> = ({ embedded = false, header, onScrollY
         }
         // The name lives in the profile editor on the Settings root, which
         // opens from local state there. This puts them one tap away.
-        navigation.navigate("Root" as never, { screen: "SETTINGS" } as never);
+        openTab("SETTINGS");
         return;
       }
       if (listed) setPickingTags(true);

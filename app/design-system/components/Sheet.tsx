@@ -113,7 +113,7 @@ export const Sheet: React.FC<SheetProps> = ({
   backdrop: backdropProp,
   overlay,
 }) => {
-  const { colors, elevation } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
   const winH = useWindowDimensions().height;
@@ -480,7 +480,6 @@ export const Sheet: React.FC<SheetProps> = ({
                   flexShrink: 1,
                   maxHeight: SCREEN_H * 0.85,
                 },
-                elevation.e3,
                 contentStyle,
               ]}
             >

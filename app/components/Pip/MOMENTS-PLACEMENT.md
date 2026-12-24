@@ -22,7 +22,7 @@ Usage rules: level-up: the 3 take turns. welcome: mat and HELLO letters both kep
 | P14 | Level up | Practice > Done page | On the done page, the same for every level (founder 2026-12: stages and the bigger "New stage" moment are gone). The 3 take turns. |
 | P15 | Recording problem | Practice > Recorder > Mic failed | After OK, on the recorder screen, no dim. Plugs click back in. Add a short line. New text: "Let's try the mic again." |
 | P16 | Home greeting / back after days away | Home > Top | Beside the greeting, Pip on his blob, once per app open. No dim. Text: "Good morning, Name" (as today). |
-| P17 | Mood check-in | Mood check > after the success sheet closes | On the screen, no dim (as set up today). Text stays "Mood recorded" / "Your check-in is saved." |
+| P17 | Mood check-in | Mood check > after the success sheet closes | Dims the screen behind it, plays in full, then gives the screen back; a tap skips it (founder 2026-12-24). No words: the sheet has just said them. |
 | P18 | Welcome, first launch | Onboarding > Welcome | As the welcome screen's hero, no dim. Welcome mat; HELLO letters as the second one. Text stays "Welcome to Speechworks" / "A few questions first, then your first day." |
 | P19 | Onboarding done: "You're all set!" | Onboarding > Done | Over the dimmed screen (as set up today). Rocket. Text stays "You're all set!" / "Your first day is ready when you are." |
 | P20 | Paired with a practice buddy | Community > after the welcome sheet closes | On the screen, no dim (as set up today). Text stays "You're paired" / "You and your buddy can now see each other's posts." |

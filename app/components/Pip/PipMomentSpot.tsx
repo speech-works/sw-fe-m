@@ -56,6 +56,8 @@ export interface PipMomentSpotProps {
   /** ms after mount before a "mount" moment plays. */
   delay?: number;
   loop?: boolean;
+  /** The last frame stays on the screen after it has played (the reminder bell). */
+  hold?: boolean;
   /** Loops that have sound (default 2: the sand timer's tick goes quiet on a long wait). */
   loopSound?: number;
   /** Loops before he stops and just idles (default: for ever while shown). */
@@ -73,7 +75,7 @@ export interface PipMomentSpotProps {
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export const PipMomentSpot = forwardRef<PipMomentSpotHandle, PipMomentSpotProps>(function PipMomentSpot(
-  { moment, size, variant, play = "mount", delay = 350, loop = false, loopSound = 2, maxLoops, enter = false, figure = true, blob = true, face, pip = "pip", sound = true, onDone }, ref) {
+  { moment, size, variant, play = "mount", delay = 350, loop = false, hold = false, loopSound = 2, maxLoops, enter = false, figure = true, blob = true, face, pip = "pip", sound = true, onDone }, ref) {
   const reduced = useReducedMotion();
   const stage = useRef<PipStageHandle>(null), alive = useRef(true), entered = useRef(!enter || !figure);
   const [effect, setEffect] = useState<FxEffect | null>(null);
@@ -110,7 +112,7 @@ export const PipMomentSpot = forwardRef<PipMomentSpotHandle, PipMomentSpotProps>
   const h = Math.round(size * 322 / 372);
   return (
     <View pointerEvents="none" style={{ width: size, height: h }}>
-      <PipStage ref={stage} stageW={size} stageH={h} pipTop={0} size={size} variant={pip} blob={blob && figure} face={face} startHidden={enter && figure} hideFigure={!figure} holdLast={loop}
+      <PipStage ref={stage} stageW={size} stageH={h} pipTop={0} size={size} variant={pip} blob={blob && figure} face={face} startHidden={enter && figure} hideFigure={!figure} holdLast={loop || hold}
         effect={effect} sound={withSound} design={MOMENT_SPOT[moment]} />
     </View>);
 });

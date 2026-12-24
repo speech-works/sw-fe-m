@@ -37,6 +37,7 @@ import {
     useTheme,
     withAlpha,
 } from "../../../../../design-system";
+import { goHome } from "../../../../../util/functions/navigation";
 
 type AnswerItem = LibStackParamList["SummaryPage"]["finalAnswers"][number];
 
@@ -183,7 +184,7 @@ const SummaryPage = () => {
 
   const goBack = () =>
     from === "MOOD_CHECK"
-      ? navigation.navigate("Root" as any, { screen: "HOME" })
+      ? goHome()
       : navigation.navigate("Library", { from });
 
   // One calm hero for every result. The colour, the words and the confetti used

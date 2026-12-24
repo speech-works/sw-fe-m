@@ -15,8 +15,15 @@ import Svg, { Path } from "react-native-svg";
 import { SoftGlow, useBreath } from "../../../../components/SoftGlow";
 import { easing, useOnScreen, useTheme } from "../../../../design-system";
 
+const DEPTH =
+  "M10.5 7.7c1.6-1.6 4.1-1.9 6-.6l6 4.1c1.9 1.3 2.6 3.8 1.6 5.9l-2.4 5.1c1.4 2.8 3.4 4.8 6.2 6.2L33 26c2.1-1 4.6-.3 5.9 1.6l4.1 6c1.3 1.9 1 4.4-.6 6l-3.3 3.3c-2.6 2.6-6.6 3.4-10 1.9C17.5 39.7 8.3 30.5 3.2 18.9c-1.5-3.4-.7-7.4 1.9-10l3.3-3.3 2.1 2.1Z";
+const FACE =
+  "M10.5 4.7c1.6-1.6 4.1-1.9 6-.6l6 4.1c1.9 1.3 2.6 3.8 1.6 5.9l-2.4 5.1c1.4 2.8 3.4 4.8 6.2 6.2L33 23c2.1-1 4.6-.3 5.9 1.6l4.1 6c1.3 1.9 1 4.4-.6 6l-3.3 3.3c-2.6 2.6-6.6 3.4-10 1.9C17.5 36.7 8.3 27.5 3.2 15.9c-1.5-3.4-.7-7.4 1.9-10l3.3-3.3 2.1 2.1Z";
+
 /** The Weekly Call's phone. It rings only while a call is open; asleep, it is dim and still. */
 export const Handset: React.FC<{ size: number; ringing?: boolean }> = ({ size, ringing = false }) => {
+  const { colors, scheme } = useTheme();
+  const edge = (size * 2) / 47;
   const turn = useSharedValue(0);
   const reduced = useReducedMotion();
   const onScreen = useOnScreen();
@@ -39,13 +46,25 @@ export const Handset: React.FC<{ size: number; ringing?: boolean }> = ({ size, r
   const shake = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 7}deg` }] }));
   return (
     <Animated.View style={[{ width: size, height: size, opacity: ringing ? 1 : 0.38 }, shake]}>
-      <Svg width={size} height={size} viewBox="0 0 47 44">
+      {/* The drawing is 47 wide; 2 more on each side, so the edge is never cut. */}
+      <Svg
+        width={size + 2 * edge}
+        height={size + 2 * edge}
+        viewBox="-2 -3.5 51 51"
+        style={{ position: "absolute", left: -edge, top: -edge }}
+      >
+        {/* The cream phone is lost on light paper, so it gets a dark edge there. */}
+        {scheme === "light"
+          ? [DEPTH, FACE].map((d) => (
+              <Path key={d} d={d} fill={colors.text.primary} stroke={colors.text.primary} strokeWidth={2.4} strokeLinejoin="round" />
+            ))
+          : null}
         <Path
-          d="M10.5 7.7c1.6-1.6 4.1-1.9 6-.6l6 4.1c1.9 1.3 2.6 3.8 1.6 5.9l-2.4 5.1c1.4 2.8 3.4 4.8 6.2 6.2L33 26c2.1-1 4.6-.3 5.9 1.6l4.1 6c1.3 1.9 1 4.4-.6 6l-3.3 3.3c-2.6 2.6-6.6 3.4-10 1.9C17.5 39.7 8.3 30.5 3.2 18.9c-1.5-3.4-.7-7.4 1.9-10l3.3-3.3 2.1 2.1Z"
+          d={DEPTH}
           fill="#5D45B8"
         />
         <Path
-          d="M10.5 4.7c1.6-1.6 4.1-1.9 6-.6l6 4.1c1.9 1.3 2.6 3.8 1.6 5.9l-2.4 5.1c1.4 2.8 3.4 4.8 6.2 6.2L33 23c2.1-1 4.6-.3 5.9 1.6l4.1 6c1.3 1.9 1 4.4-.6 6l-3.3 3.3c-2.6 2.6-6.6 3.4-10 1.9C17.5 36.7 8.3 27.5 3.2 15.9c-1.5-3.4-.7-7.4 1.9-10l3.3-3.3 2.1 2.1Z"
+          d={FACE}
           fill="#FFF4D8"
         />
         <Path

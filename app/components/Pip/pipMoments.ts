@@ -40,7 +40,8 @@ export const PIP_MOMENTS: PipMomentDef[] = [
   { id: "program-finished", fx: "program-finished", title: "You finished the program", body: "Your goals stay here for you.", source: "GoalsReport.tsx (simpler words, founder 2026-11-28)", backdrop: "dim" },
   { id: "purchase-done", fx: "purchase-done", title: "You're in", body: "Your program is unlocked. You can start now.", source: "ProgramDetail.tsx", backdrop: "dim" },
   // no "level-up" here: every level plays on the practice done page (DonePractice, PipMomentSpot)
-  { id: "mood-checkin", fx: "mood-checkin", title: "Mood recorded", body: "Your check-in is saved.", source: "FollowUp.tsx; approved line", backdrop: "none" },
+  // no words: the sheet before it has just said "Mood recorded"
+  { id: "mood-checkin", fx: "mood-checkin", backdrop: "dim" },
   { id: "first-call-done", fx: "first-call-done", title: "Your first call is done", body: "Next, a moment to note how it felt.", source: "approved line", backdrop: "dim" },
   { id: "buddy-paired", fx: "buddy-paired", title: "You're paired", body: "You and your buddy can now see each other's posts.", source: "approved line", backdrop: "none" },
   // after the mic dialog's OK, on the recorder screen (placement P15)

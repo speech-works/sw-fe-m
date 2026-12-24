@@ -1,4 +1,3 @@
-import { useNavigation } from "@react-navigation/native";
 import React, { useState } from "react";
 
 import PressableScale from "../../../../../../components/PressableScale";
@@ -15,6 +14,7 @@ import {
   onColor,
   useTheme,
 } from "../../../../../../design-system";
+import { openTab } from "../../../../../../util/functions/navigation";
 
 export interface FocusConfig {
   /** Hard mode on. */
@@ -42,7 +42,6 @@ export function FocusControl({
 }: FocusConfig) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const navigation = useNavigation<any>();
   const [gateVisible, setGateVisible] = useState(false);
   const accent = accentColor ?? colors.accent.info;
   const onAccent = onColor(accent, colors);
@@ -85,10 +84,7 @@ export function FocusControl({
         onAccentColor={onAccent}
         onConfirm={() => {
           setGateVisible(false);
-          navigation.navigate("Root", {
-            screen: "SETTINGS",
-            params: { screen: "FearedSounds" },
-          });
+          openTab("SETTINGS", { screen: "FearedSounds" });
         }}
         cancelLabel="Not now"
       />
