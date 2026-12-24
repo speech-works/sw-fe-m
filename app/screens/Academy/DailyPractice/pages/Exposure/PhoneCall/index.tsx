@@ -215,6 +215,9 @@ const PhoneCall = () => {
   /** The save after a finished call failed. Shows a message with a retry. */
   const [saveFailed, setSaveFailed] = useState(false);
   const [isRetryingSave, setIsRetryingSave] = useState(false);
+  const savingRef = useRef(false);
+  /** They pressed Start while the last call was still being saved. */
+  const [savingShown, setSavingShown] = useState(false);
   const isDoneRef = useRef(false);
   /** This call had a safety talk: nothing celebrates, asks or reports after it. */
   const quietRef = useRef(false);
@@ -340,6 +343,11 @@ const PhoneCall = () => {
    * the 402 NO_CREDITS is still the source of truth.
    */
   const handleBeforeCallGate = async (): Promise<boolean> => {
+    // The last call is still being saved. The done page would replace a new call, so none starts until then.
+    if (savingRef.current) {
+      setSavingShown(true);
+      return true;
+    }
     const wallet = await walletWithin(getWallet);
     const verdict = precheckCallAllowance({
       wallet,
@@ -482,7 +490,10 @@ const PhoneCall = () => {
   // Never leave the user on an idle screen when the save fails: the
   // message below the call offers the retry.
   const finishActivity = async () => {
+    savingRef.current = true;
     const didComplete = await markActivityComplete();
+    savingRef.current = false;
+    setSavingShown(false);
     if (!didComplete) setSaveFailed(true);
   };
 
@@ -652,10 +663,10 @@ const PhoneCall = () => {
             onBack={handleHeaderBack}
             topRight={<WalletChip refreshKey={walletRefreshKey} withWeeklyCall={!inProgram} />}
             notice={
-              saveFailed
+              saveFailed || savingShown
                 ? {
-                    text: isRetryingSave ? "Saving..." : "We could not save this call.",
-                    action: isRetryingSave
+                    text: isRetryingSave || savingShown ? "Saving..." : "We could not save this call.",
+                    action: isRetryingSave || savingShown
                       ? undefined
                       : { label: "Try again", onPress: () => void retrySave() },
                   }

@@ -68,6 +68,18 @@ describe("going to a tab", () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
+  it("sends the whole state of the tab, so the read after it is right", () => {
+    const router = StackRouter({});
+    const options = { routeNames: ["Explore", "MoodCheckStack"], routeParamList: {}, routeGetIdList: {} };
+    const before = router.getRehydratedState({ index: 0, routes: [{ name: "MoodCheckStack" }] }, options);
+    const inTab = (state: object) =>
+      ({ index: 0, routes: [{ name: "Root", state: { index: 0, routes: [{ name: "EXPLORE", state }] } }] }) as any;
+    rootState.mockReturnValueOnce(inTab(before)).mockReturnValueOnce(explore(0));
+    goHome();
+    const after = router.getStateForAction(before, dispatch.mock.calls[0][0] as any, options);
+    expect(after).toMatchObject({ stale: false, index: 0, routes: [{ name: "Explore", key: expect.any(String) }] });
+  });
+
   it("stays when that practice asks to be saved first", () => {
     rootState.mockReturnValue(explore(2));
     goHome();

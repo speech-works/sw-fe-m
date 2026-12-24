@@ -257,7 +257,10 @@ export function useConfirmOnExit({
     // Pack-launched ones replay the back below when there is one: `navigate` in
     // React Navigation 7 pushes a new day screen over the practice, so the next
     // Back reopened the practice.
-    if (from === "MOOD_CHECK" || (packContext?.packId && !pendingActionRef.current)) {
+    // Unless they asked for another place, like the sounds page in Settings.
+    const asked = pendingActionRef.current;
+    const elsewhere = asked?.type === "NAVIGATE" && !!asked.payload?.params?.screen && asked.payload.params.screen !== "HOME";
+    if ((from === "MOOD_CHECK" && !elsewhere) || (packContext?.packId && !pendingActionRef.current)) {
       navigateToExit(navigation, { family, from, packContext });
       return;
     }

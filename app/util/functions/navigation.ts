@@ -43,7 +43,8 @@ export function goHome() {
     const close =
       open.routes[0]?.name === "Explore"
         ? StackActions.popToTop()
-        : CommonActions.reset({ index: 0, routes: [{ name: "Explore" }] });
+        : // The whole state, not part of it: a part is not filled in yet when it is read back below.
+          CommonActions.reset({ ...open, index: 0, routes: [{ name: "Explore" }] } as Parameters<typeof CommonActions.reset>[0]);
     navigationRef.dispatch({ ...close, target: open.key });
     if (pagesInExploreTab()) return;
   }

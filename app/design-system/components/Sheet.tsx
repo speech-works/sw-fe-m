@@ -165,11 +165,14 @@ export const Sheet: React.FC<SheetProps> = ({
   // Set from the moment a pull closes the sheet until it is gone or has come back up.
   const pulledRef = useRef(false);
   const refusedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
   const pan = useMemo(() => {
     const back = () => {
       pulledRef.current = false;
       // A sheet that is closing owns the slide. Touching it here would stop the exit, and the sheet would never go away.
       if (!live.current.visible) return;
+      if (reducedRef.current) return translateY.setValue(0);
       Animated.timing(translateY, {
         toValue: 0,
         duration: duration.base,
@@ -218,7 +221,7 @@ export const Sheet: React.FC<SheetProps> = ({
       },
       onPanResponderRelease: (_, g) => {
         if (from === null || !live.current.visible) return;
-        if (!pullCloses(g.dy - from, g.vy, box.height)) return back();
+        if (!pullCloses(g.dy, g.vy, box.height)) return back();
         pulledRef.current = true;
         refusedTimer.current = setTimeout(back, REFUSED_MS);
         live.current.onClose();
