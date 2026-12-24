@@ -4,7 +4,8 @@ import { START_KEYS } from "../../constants/startQuestions";
 import { useOnboardingDraftStore } from "../../stores/onboardingDraft";
 import { useUserStore } from "../../stores/user";
 
-let running: Promise<"replayed" | "nothing-to-do" | "failed"> | null = null;
+/** One per account: the next person on this phone must not get the last one's result. */
+const running = new Map<string, ReturnType<typeof replay>>();
 
 /**
  * Sends the finished start answers to the account, once, then clears them here.
@@ -19,10 +20,11 @@ let running: Promise<"replayed" | "nothing-to-do" | "failed"> | null = null;
  * Safe to call again after any failure: the next try finds what already landed.
  */
 export function replayOnboardingDraft(userId: string) {
-  running ??= replay(userId).finally(() => {
-    running = null;
-  });
-  return running;
+  const already = running.get(userId);
+  if (already) return already;
+  const sending = replay(userId).finally(() => running.delete(userId));
+  running.set(userId, sending);
+  return sending;
 }
 
 async function replay(userId: string) {
@@ -39,7 +41,8 @@ async function replay(userId: string) {
     const user = await getMyUser();
     if (!stillThem()) return "failed" as const;
     useUserStore.getState().setUser(user);
-    useOnboardingDraftStore.getState().clear();
+    // Answers they changed while this was on its way are not ours to delete.
+    if (useOnboardingDraftStore.getState().answers === answers) useOnboardingDraftStore.getState().clear();
     return known ? ("nothing-to-do" as const) : ("replayed" as const);
   } catch (err) {
     // The answers stay on the phone, and the next open tries again.

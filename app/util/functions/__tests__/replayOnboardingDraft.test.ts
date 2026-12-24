@@ -77,3 +77,20 @@ it("someone who logged out meanwhile gets nothing written", async () => {
   await expect(replayOnboardingDraft("u1")).resolves.toBe("failed");
   expect(user.setUser).not.toHaveBeenCalled();
 });
+
+it("keeps answers they changed while the older ones were on their way", async () => {
+  submit.mockImplementationOnce(async () => useOnboardingDraftStore.getState().setAnswer("start.hardest", "STUCK"));
+  await expect(replayOnboardingDraft("u1")).resolves.toBe("replayed");
+  expect(submit).toHaveBeenCalledWith({ answers: ANSWERS });
+  expect(useOnboardingDraftStore.getState().answers).toEqual({ ...ANSWERS, "start.hardest": "STUCK" });
+});
+
+it("a second account does not wait for the first one's send", async () => {
+  let fail: (e: Error) => void = () => {};
+  read.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+  const first = replayOnboardingDraft("u1");
+  user.user = { id: "u2" };
+  await expect(replayOnboardingDraft("u2")).resolves.toBe("replayed");
+  fail(new Error("offline"));
+  await expect(first).resolves.toBe("failed");
+});
