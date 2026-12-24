@@ -93,6 +93,12 @@ export const PRIORITY_CARD_INTENTS: Record<
    */
   REACH: (nav) => inExploreTab(nav, "Reach"),
 
+  /** "What next?" for the program they just finished. The server names it. */
+  WHAT_NEXT: (nav, params) =>
+    params?.packId
+      ? inExploreTab(nav, "ProgramEnding", { packId: params.packId, questionOnly: true })
+      : undefined,
+
   PROGRAM_DETAIL: (nav, params) =>
     inExploreTab(nav, "ProgramDetail", {
       catalogKey: params?.catalogKey,

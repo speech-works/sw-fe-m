@@ -1,6 +1,5 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { showPipMoment } from "../../../components/Pip";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   getProgramGoals,
@@ -34,7 +33,8 @@ import { track } from "../../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../../util/analytics/analyticsEvents";
 import { GoalRow } from "./GoalRow";
 import { prefillAnswers } from "./prefill";
-import { reportSummary, reportTitle } from "./labels";
+import { ProgramEnding } from "../ProgramEnding";
+import { reportTitle } from "./labels";
 import { defaultPlannedDay } from "./PlannedDayPicker";
 
 /**
@@ -72,13 +72,6 @@ const GoalsReportScreen = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [closed, setClosed] = useState(false);
-  // Pip's moment: "the program is done" plays once, when the page switches to its closed state (founder 2026-11-26).
-  const pipFired = useRef(false);
-  useEffect(() => {
-    if (!closed || pipFired.current) return;
-    pipFired.current = true;
-    void showPipMoment("program-finished");
-  }, [closed]);
   /**
    * ── ASK ONLY WHAT IS STILL OPEN ────────────────────────────────────────────
    * Some last days already ask this question inside the day (Word Swap day 7
@@ -129,19 +122,6 @@ const GoalsReportScreen = () => {
       alive = false;
     };
   }, [packId, navigation]);
-
-  /**
-   * PackModule reaches this screen with `replace`, so it is no longer under us.
-   * When the module was itself the entry point (a deep link, a notification)
-   * there can be nothing to go back TO, and "Done" would do nothing at all.
-   */
-  const leave = useCallback(() => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-      return;
-    }
-    navigation.navigate("Explore", {});
-  }, [navigation]);
 
   const allAnswered = useMemo(
     () => goals.length > 0 && goals.every((g) => answers[g.id]),
@@ -217,36 +197,7 @@ const GoalsReportScreen = () => {
     );
   }
 
-  // ── AFTER ────────────────────────────────────────────────────────────────
-  // Quiet on purpose. Nothing here is called a success or a failure, because
-  // the user chose these goals themselves and a score across them would rank
-  // somebody who named three hard things below somebody who named three easy
-  // ones. What it does is show them their own words back.
-  if (closed) {
-    return (
-      <Page
-        title="You finished the program"
-        description="Your goals stay here for you."
-        footer={<Button label="Done" onPress={leave} />}
-      >
-        <View style={styles.summary}>
-          {goals.map((goal) => (
-            <View key={goal.id} style={styles.summaryRow}>
-              <Text variant="body" color="primary" style={styles.flex}>
-                {goal.text}
-              </Text>
-              {/* `bodySm` against the goal's `body`. `label` is 13 against 16,
-                  which read as a footnote rather than as the answer to the
-                  line beside it. */}
-              <Text variant="bodySm" color="secondary">
-                {reportSummary(goal)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Page>
-    );
-  }
+  if (closed) return <ProgramEnding packId={packId} goals={goals} />;
 
   return (
     <Page
@@ -302,12 +253,6 @@ const styles = StyleSheet.create({
   centre: { paddingVertical: space.sectionGap },
   flex: { flex: 1 },
   goal: { gap: space.sectionGap },
-  summary: { gap: space.rowGap },
-  summaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.inlineGap,
-  },
   note: {
     flexDirection: "row",
     alignItems: "flex-start",

@@ -124,7 +124,13 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
     <View style={[styles.page, { backgroundColor: pageColor }]}>
       <View style={{ paddingTop: insets.top }}>{top}</View>
 
-      <View style={styles.room} onLayout={(e) => onRoom(e.nativeEvent.layout.height)}>
+      {/* A picture only: a screen reader skips it. */}
+      <View
+        style={styles.room}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onLayout={(e) => onRoom(e.nativeEvent.layout.height)}
+      >
         {pipSize && box ? (
           <>
             <Animated.View

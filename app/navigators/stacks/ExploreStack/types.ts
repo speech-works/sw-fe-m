@@ -38,6 +38,8 @@ export type ExploreStackParamList = {
    * completion, and again from the goal gate if they left before answering.
    */
   ProgramGoalsReport: { packId: string };
+  /** The end of a program that asked for no goals, or only its "What next?" from Home's card. */
+  ProgramEnding: { packId: string; questionOnly?: boolean };
   PackModule: {
     module?: PackModule;
     packId: string;
