@@ -1,12 +1,19 @@
 import React, { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Button, Sheet, Text, spacing } from "../design-system";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { Button, Sheet, Text, duration, easing, spacing } from "../design-system";
 import { PropsOnly } from "./Pip/PipMomentSpot";
 import type { PipMomentSpotHandle } from "./Pip/PipMomentSpot";
 import { closeNotificationAsk, useNotificationAskStore } from "../util/functions/notificationAsk";
 
 /** How long the "No problem" line stays before the sheet closes by itself. A tap closes it sooner. */
 const NOT_NOW_MS = 3000;
+
+/** How much of the freed space the bell takes. The rest stays as air around it. */
+const BELL_FILL = 0.9;
+
+/** The bell sits a little low, close to its words, so the two read as one group. */
+const BELL_LOW = 0.62;
 
 /**
  * The in-app notification ask (P24), mounted once at the root. It opens when askNotificationsNicely() is called.
@@ -19,6 +26,12 @@ const NotificationAsk: React.FC = () => {
   const answer = useNotificationAskStore((s) => s.answer);
   const setHostMounted = useNotificationAskStore((s) => s.setHostMounted);
   const [declined, setDeclined] = React.useState(false);
+  // The reply keeps the height of the question. A shorter sheet uncovers the panel
+  // behind it, and the two look like one sheet with its bar in the middle.
+  const [askHeight, setAskHeight] = React.useState(0);
+  const [replyHeight, setReplyHeight] = React.useState(0);
+  const reducedMotion = useReducedMotion();
+  const grow = useSharedValue(0);
   const spot = useRef<PipMomentSpotHandle>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { width } = useWindowDimensions();
@@ -32,6 +45,17 @@ const NotificationAsk: React.FC = () => {
     if (open) setDeclined(false);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [open]);
+
+  // The buttons are gone, so the sleeping bell grows into their space.
+  const spare = declined && replyHeight ? Math.max(0, askHeight - replyHeight) : 0;
+  useEffect(() => {
+    grow.value = reducedMotion ? spare : withTiming(spare, { duration: duration.reveal, easing: easing.out });
+  }, [spare, reducedMotion, grow]);
+  const bellStyle = useAnimatedStyle(() => ({
+    paddingTop: grow.value * BELL_LOW,
+    paddingBottom: grow.value * (1 - BELL_LOW),
+    transform: [{ scale: 1 + (BELL_FILL * grow.value) / pipSize }],
+  }));
 
   const close = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -51,19 +75,22 @@ const NotificationAsk: React.FC = () => {
       <Pressable disabled={!declined} onPress={close}>
         <View style={styles.body}>
           {/* the polite bell alone, no Pip (founder 2026-11-28) */}
-          <View style={{ alignItems: "center" }}>
+          <Animated.View style={[styles.bell, bellStyle]}>
             <PropsOnly spotRef={spot} moment="permission-ask" variant="ask" size={pipSize} delay={250} hold />
-          </View>
+          </Animated.View>
           {declined ? (
-            <Text variant="h3" center>No problem. You can turn reminders on in Settings.</Text>
+            <View style={styles.reply} onLayout={(e) => setReplyHeight(e.nativeEvent.layout.height)}>
+              <Text variant="h2" center>No problem</Text>
+              <Text variant="body" color="secondary" center>You can turn reminders on in Settings.</Text>
+            </View>
           ) : (
-            <>
+            <View style={styles.ask} onLayout={(e) => setAskHeight(e.nativeEvent.layout.height)}>
               <Text variant="h2" center>Can we remind you to practice?</Text>
               <View style={styles.actions}>
                 <Button label="Allow" variant="primary" onPress={() => answer(true)} />
                 <Button label="Not now" variant="secondary" onPress={notNow} />
               </View>
-            </>
+            </View>
           )}
         </View>
       </Pressable>
@@ -75,5 +102,8 @@ export default NotificationAsk;
 
 const styles = StyleSheet.create({
   body: { alignItems: "center", paddingTop: spacing.sm, gap: spacing.md },
+  bell: { alignItems: "center" },
+  reply: { width: "100%", gap: spacing.xs },
+  ask: { width: "100%", gap: spacing.md },
   actions: { width: "100%", gap: spacing.sm, marginTop: spacing.xs },
 });
