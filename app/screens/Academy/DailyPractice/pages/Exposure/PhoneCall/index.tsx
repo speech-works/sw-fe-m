@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import axios from "axios";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   TouchableOpacity,
@@ -61,6 +61,7 @@ import { goHome } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
+import CallReflection from "./CallReflection";
 
 const goHomeSoon = () => void setTimeout(goHome, 0);
 
@@ -153,6 +154,9 @@ const PhoneCall = () => {
   const [isDone, setIsDone] = useState(false);
   const [reportActivityId, setReportActivityId] = useState<string | null>(null);
   const [reportDismissed, setReportDismissed] = useState(false);
+  /** "How was the call?" is answered or skipped. */
+  const [reflectionDone, setReflectionDone] = useState(false);
+  const finishReflection = useCallback(() => setReflectionDone(true), []);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [showExhaustionSheet, setShowExhaustionSheet] = useState(false);
   /** Declined the AI-call disclosure — leave, but only once the sheet is gone. */
@@ -604,6 +608,17 @@ const PhoneCall = () => {
         <PhoneCallReport
           practiceActivityId={reportActivityId}
           onContinue={() => setReportDismissed(true)}
+        />
+      );
+    }
+    // A program day has its own ending, so it asks nothing here.
+    if (reportActivityId && !inProgram && !reflectionDone) {
+      return (
+        <CallReflection
+          practiceActivityId={reportActivityId}
+          practiceId={selectedScenario?.id}
+          pageColor={accentColor}
+          onContinue={finishReflection}
         />
       );
     }

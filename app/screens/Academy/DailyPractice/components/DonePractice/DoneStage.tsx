@@ -22,6 +22,8 @@ import { placeProps } from "./doneProps";
 export interface DoneStageHandle {
   /** Play a moment where he stands. Resolves when it has finished. */
   play: (moment: MomentFxId) => Promise<void>;
+  /** He heard an answer: the same nod for every one. */
+  react: () => Promise<void>;
 }
 
 interface DoneStageProps {
@@ -31,6 +33,8 @@ interface DoneStageProps {
   top?: React.ReactNode;
   /** He is up and ready for a moment. */
   onReady?: () => void;
+  /** His widest. Smaller where the sheet will grow, so he keeps one size. */
+  pipMax?: number;
   children: React.ReactNode;
 }
 
@@ -52,7 +56,7 @@ const layerPath = (mid: number, r: number, turn: number) =>
   closed(mid, 48, (a) => r * (0.9 + 0.055 * Math.sin(2 * a + 0.8 + turn) + 0.045 * Math.sin(3 * a - turn)));
 
 export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function DoneStage(
-  { pageColor, top, onReady, children },
+  { pageColor, top, onReady, pipMax = PIP_MAX, children },
   ref,
 ) {
   const { colors } = useTheme();
@@ -69,11 +73,11 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
       if (measured.current || room <= 0) return;
       measured.current = true;
       const perWidth = pipEdgeBox(1000).visible / 1000;
-      const fits = Math.floor(Math.min(PIP_MAX, width * 0.72, (room - HEAD_ROOM) / perWidth));
+      const fits = Math.floor(Math.min(pipMax, width * 0.72, (room - HEAD_ROOM) / perWidth));
       headRoom.current = room / fits - perWidth;
       setPipSize(fits >= PIP_MIN ? fits : 0);
     },
-    [width],
+    [width, pipMax],
   );
 
   const pip = useRef<PipOnEdgeHandle>(null);
@@ -102,6 +106,9 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
     play: async (moment) => {
       const { effect, spot } = placeProps(await momentFx(moment), headRoom.current);
       if (alive.current) await pip.current?.play(effect, spot);
+    },
+    react: async () => {
+      await pip.current?.react();
     },
   }), []);
 
