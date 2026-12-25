@@ -33,7 +33,6 @@ import {
   markTechniqueStage,
 } from "../../../../api/library";
 import {
-  Button,
   ErrorState,
   easing,
   fonts,
@@ -49,6 +48,7 @@ import {
   spring,
   Text,
   useTheme,
+  withAlpha,
 } from "../../../../design-system";
 import {
   LibStackNavigationProp,
@@ -81,6 +81,11 @@ const LIFT = 460;
 /** Where the soft dark begins, and where your words begin, in parts of the screen. */
 const DUSK = 0.38;
 const WORDS = 0.6;
+/** The play sign: the same when you pause and at the end, where it sits under the face. */
+const PLAY = 64;
+const REPLAY = 0.4;
+/** Behind the sign, so it stays clear on a white shirt. */
+const DIM = 0.3;
 
 /** play: the video runs. say and ask: it stopped for you. end: all parts are done. */
 type Mode = "play" | "say" | "ask" | "end";
@@ -278,17 +283,23 @@ const LibraryVideoScreen: React.FC = () => {
     run(0, 0);
   };
 
+  const best = lastWords(parts);
+  const bestSize = wordSize(best, width - spacing.xl * 2, height);
+  // Without words to show below it, the picture stays full screen at the end.
+  const lifted = mode === "say" || mode === "ask" || (mode === "end" && !!best);
   useEffect(() => {
-    veil.value = withTiming(mode === "play" ? 0 : 1, {
+    veil.value = withTiming(lifted ? 1 : 0, {
       duration: still ? 0 : LIFT,
       easing: easing.inOut,
     });
-  }, [mode, still, veil]);
+  }, [lifted, still, veil]);
 
   // The colour leaves on your turn and your voice brings it back. Without the microphone nothing could, so it stays.
+  // It also leaves at the end, until you play again.
   useEffect(() => {
     if (mode === "say" && !allowed) lit.value = 1;
-    const on = mode === "say" && allowed;
+    if (mode === "end") lit.value = 0;
+    const on = (mode === "say" && allowed) || mode === "end";
     grey.value = withTiming(on ? 1 : 0, { duration: on ? LIFT : 200 });
   }, [mode, allowed, lit, grey]);
 
@@ -370,8 +381,6 @@ const LibraryVideoScreen: React.FC = () => {
     ? FadeIn.duration(160)
     : FadeInDown.springify().damping(14);
   const dock = [styles.dock, { bottom: insets.bottom + DOCK }];
-  const best = lastWords(parts);
-  const bestSize = wordSize(best, width - spacing.xl * 2, height);
 
   const after = parts[part].segs[cutIndex + 1];
   const nextLine =
@@ -428,6 +437,7 @@ const LibraryVideoScreen: React.FC = () => {
             }
             onPress={() => {
               if (mode === "play") setStopped((v) => !v);
+              if (mode === "end") again();
             }}
             style={[
               styles.part,
@@ -548,7 +558,7 @@ const LibraryVideoScreen: React.FC = () => {
                 exiting={FadeOut.duration(100)}
                 style={[StyleSheet.absoluteFill, styles.middle]}
               >
-                <Icon name={icons.play} size={64} color={white} />
+                <Icon name={icons.play} size={PLAY} color={white} />
               </Animated.View>
             ) : null}
 
@@ -587,6 +597,35 @@ const LibraryVideoScreen: React.FC = () => {
 
             {mode === "end" ? (
               <Animated.View
+                pointerEvents="none"
+                entering={FadeIn.duration(LIFT)}
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: withAlpha(page, DIM) },
+                ]}
+              />
+            ) : null}
+            {mode === "end" ? (
+              <Animated.View
+                entering={FadeIn.delay(still ? 0 : LIFT).duration(260)}
+                style={[
+                  styles.replay,
+                  { top: height * (best ? REPLAY : 0.5) - PLAY / 2 },
+                ]}
+              >
+                <Pressable
+                  onPress={again}
+                  hitSlop={spacing.xl}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play again"
+                >
+                  <Icon name={icons.play} size={PLAY} color={white} />
+                </Pressable>
+              </Animated.View>
+            ) : null}
+
+            {mode === "end" ? (
+              <Animated.View
                 entering={FadeIn.duration(260)}
                 style={[dock, styles.end]}
               >
@@ -612,7 +651,6 @@ const LibraryVideoScreen: React.FC = () => {
                     </Text>
                   </View>
                 ) : null}
-                <Button label="Again" onPress={again} />
               </Animated.View>
             ) : null}
           </Pressable>
@@ -688,6 +726,7 @@ export default LibraryVideo;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: "hidden" },
+  replay: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   middle: { alignItems: "center", justifyContent: "center" },
   layer: { position: "absolute" },
   turn: { position: "absolute", left: spacing.xl, right: spacing.xl },
