@@ -51,6 +51,7 @@ import {
   abortPracticeActivity,
   completePracticeActivity,
 } from "../../../../../../api";
+import { getCallOutcome, type CallOutcome } from "../../../../../../api/practiceActivities/callOutcome";
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
@@ -230,6 +231,8 @@ const PhoneCall = () => {
   const isDoneRef = useRef(false);
   /** This call had a safety talk: nothing celebrates, asks or reports after it. */
   const quietRef = useRef(false);
+  /** The last call stopped by itself: what the server says about it. */
+  const [stopped, setStopped] = useState<CallOutcome | "checking" | null>(null);
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
     if (inProgram || ownCall || callLive) return;
@@ -296,6 +299,7 @@ const PhoneCall = () => {
       if (startedId !== null) {
           hasDialledRef.current = true;
         quietRef.current = false;
+        setStopped(null);
         setHasDialled(true);
         hasConnectedRef.current = false;
         setHasConnected(false);
@@ -387,6 +391,15 @@ const PhoneCall = () => {
       useUserStore.getState().fetchUser();
 
       setSaveFailed(false);
+      // The line went early or nobody was heard: the server gave the call back,
+      // so there is nothing to finish and the day is not ticked.
+      if (completedActivity.callOutcome === "given_back" || completedActivity.status === "ABORTED") {
+        setTrackedActivityId(null);
+        if (inProgram) setPackActivitySpent(true);
+        setWalletRefreshKey((k) => k + 1);
+        if (!quietRef.current) setStopped("given_back");
+        return true;
+      }
       // Capture the id for the post-call report before we clear it below.
       if (!quietRef.current) setReportActivityId(activityId);
       // Clear the local activity ID state so starting another call creates a new one
@@ -472,10 +485,18 @@ const PhoneCall = () => {
       return;
     }
 
+    const endedId = currentActivityIdRef.current || currentActivityId;
+    const byItself = reason === "technical_difficulty" || reason === "idle_timeout";
+    if (byItself) setStopped("checking");
     await abortCurrentActivity(
       reason === "technical_difficulty" || reason === null,
     );
     if (inProgram) setPackActivitySpent(true);
+    if (!byItself || !endedId) return;
+    const outcome = await getCallOutcome(endedId).catch((): CallOutcome => "pending");
+    // Null: they closed the message, or are calling again.
+    setStopped((now) => (now === "checking" ? outcome : now));
+    if (outcome === "given_back") setWalletRefreshKey((k) => k + 1);
   };
 
   /** Program drop: the user's answer to "The call dropped." */
@@ -716,6 +737,8 @@ const PhoneCall = () => {
             }}
             onDroppedChoice={handleDroppedChoice}
             onSafetyTalkClosed={handleHeaderBack}
+            stopped={stopped}
+            onStoppedClosed={() => setStopped(null)}
           />
         </View>
 

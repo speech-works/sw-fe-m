@@ -6,19 +6,12 @@ import { useUIStore } from "../stores/ui";
 import { useInboxStore } from "../stores/inbox";
 import { useCommunityDock } from "../stores/communityDock";
 import { useProgramsDock } from "../stores/programsDock";
-import {
-  useNotificationPermissionStore,
-  selectNotificationsNeedAttention,
-} from "../stores/notificationPermission";
 
 const CustomTabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const { isTabBarVisible } = useUIStore();
   const unreadCount = useInboxStore((s) => s.unreadCount);
   const hasBuddy = useInboxStore((s) => s.hasBuddy);
   const pendingRequestCount = useInboxStore((s) => s.pendingRequestCount);
-  const notificationsNeedAttention = useNotificationPermissionStore(
-    selectNotificationsNeedAttention,
-  );
 
   // Community owns this dock while focused — it morphs into the Us/Timeline switcher.
   const dockActive = useCommunityDock((s) => s.active);
@@ -195,9 +188,7 @@ const CustomTabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => 
       // destinations wide, and its job is to say which tab wants you rather than
       // how much. The count belongs on the People page, where you have arrived
       // to act on it. `count` is deliberately not set here.
-      badgeDot:
-        (routeName === ROUTE_NAMES.SETTINGS && notificationsNeedAttention) ||
-        (routeName === ROUTE_NAMES.COMMUNITY && waiting > 0),
+      badgeDot: routeName === ROUTE_NAMES.COMMUNITY && waiting > 0,
     };
   });
 

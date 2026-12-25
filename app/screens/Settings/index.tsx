@@ -32,7 +32,6 @@ import { NotificationPermissionRow } from "./components/NotificationPermissionRo
 import {
   useNotificationPermissionStore,
   selectShowNotificationRow,
-  selectNotificationsNeedAttention,
 } from "../../stores/notificationPermission";
 import { showSuccessBottomSheet } from "../../util/functions/bottomSheet";
 
@@ -43,9 +42,6 @@ const Settings = () => {
   const { logout, deleteAccount } = useContext(AuthContext);
   const { user, fetchUser } = useUserStore();
   const showNotificationRow = useNotificationPermissionStore(selectShowNotificationRow);
-  const notificationsNeedAttention = useNotificationPermissionStore(
-    selectNotificationsNeedAttention,
-  );
 
   const [, setSessionCount] = useState<number>(0);
   const [levelStage, setLevelStage] = useState<LevelStage | null>(null);
@@ -226,10 +222,7 @@ const Settings = () => {
                 read the permission yet — show nothing rather than accuse the
                 device of something we don't know. */}
             {groupIndex === 0 && showNotificationRow ? (
-              <NotificationPermissionRow
-                urgent={notificationsNeedAttention}
-                divider
-              />
+              <NotificationPermissionRow divider />
             ) : null}
 
             {group.map((item, index) => (

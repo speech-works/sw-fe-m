@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
+import { Audio } from "expo-av";
 import PressableScale from "../../../../../../../components/PressableScale";
 import {
   Button,
@@ -159,6 +160,8 @@ const SmartRecorder: React.FC<Props> = ({
   const [isPreparing, setIsPreparing] = useState(false);
   const [showSmallAudioPrompt, setShowSmallAudioPrompt] = useState(false);
   const [showMicFailed, setShowMicFailed] = useState(false);
+  /** The phone does not let us use the microphone. Only its Settings can change that. */
+  const [micBlocked, setMicBlocked] = useState(false);
 
   const handleSubmitPress = () => {
     // If audio is < 1 second (1000ms), warn user — unless the caller submits per
@@ -184,7 +187,11 @@ const SmartRecorder: React.FC<Props> = ({
       // A denied permission or a failed prepare used to leave the mic looking
       // live and doing nothing at all — say it instead of swallowing it.
       const started = await startRecording();
-      if (!started) setShowMicFailed(true);
+      if (!started) {
+        const allowed = await Audio.getPermissionsAsync().then((p) => p.granted).catch(() => true);
+        setMicBlocked(!allowed);
+        setShowMicFailed(true);
+      }
     } finally {
       setIsPreparing(false);
     }
@@ -426,7 +433,6 @@ const SmartRecorder: React.FC<Props> = ({
         onAccentColor={onAccent}
       />
 
-      {/* Mic couldn't start — single acknowledge, no action we can take for them. */}
       <Dialog
         visible={showMicFailed}
         onClose={() => {
@@ -434,9 +440,11 @@ const SmartRecorder: React.FC<Props> = ({
           // Pip plays after the dialog is gone, not over it (the host sits below native modals). No dim.
           setTimeout(() => { void showPipMoment("recording-problem"); }, 350);
         }}
-        title="Microphone unavailable"
-        message="We couldn't start recording. Check that Speechworks has microphone access in your device settings, then try again."
-        cancelLabel="OK"
+        title={micBlocked ? "This needs the microphone" : "The microphone did not start"}
+        message={micBlocked ? "Turn it on in Settings, then come back." : "Please try again."}
+        confirmLabel="Open Settings"
+        onConfirm={micBlocked ? () => void Linking.openSettings().catch(() => {}) : undefined}
+        cancelLabel={micBlocked ? "Not now" : "OK"}
       />
     </View>
   );

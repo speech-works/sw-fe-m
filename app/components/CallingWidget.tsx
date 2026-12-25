@@ -44,6 +44,8 @@ import { normalizeManifest } from "../types/avatar";
 import { CallStage, type StageLine } from "./CallStage";
 import { callerLook } from "./CallStage/callerLooks";
 import { VoiceTimer, clock, stagePhase } from "./CallStage/phase";
+import type { CallOutcome } from "../api/practiceActivities/callOutcome";
+import { stoppedCall } from "../util/functions/callStopped";
 import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
@@ -158,6 +160,12 @@ type Props = {
   onDroppedChoice?: (choice: "retry" | "finish") => void | Promise<void>;
   /** The card after a safety talk was closed, and has gone. Leave the screen. */
   onSafetyTalkClosed?: () => void;
+  /**
+   * What the server says about a call that stopped: given back, used, or not
+   * known yet. Left out: the message says only why the call ended.
+   */
+  stopped?: CallOutcome | "checking" | null;
+  onStoppedClosed?: () => void;
 };
 const DEFAULT_SAMPLE_RATE = 24000;
 
@@ -527,6 +535,8 @@ const CallingWidget: React.FC<Props> = ({
   onCallConnected,
   onDroppedChoice,
   onSafetyTalkClosed,
+  stopped = null,
+  onStoppedClosed,
 }) => {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -628,7 +638,7 @@ const CallingWidget: React.FC<Props> = ({
   // modals defer instead of stacking (two live native Modals freeze iOS touch).
   useRegisterNativeModal(showHeadsetPrompt);
   useRegisterNativeModal(idleWarningVisible);
-  useRegisterNativeModal(callEndReason !== null && !isCalling && crisisResource === null);
+  useRegisterNativeModal((callEndReason !== null || stopped === "given_back") && !isCalling && crisisResource === null);
   useRegisterNativeModal(endCardVisible); // the sheet registers itself
   const [missedSpeechCueVisible, setMissedSpeechCueVisible] = useState(false);
   const [missedSpeechCueCount, setMissedSpeechCueCount] = useState(0);
@@ -3235,7 +3245,7 @@ const CallingWidget: React.FC<Props> = ({
   );
 
   const callEndModalVisible =
-    callEndReason !== null && !isCalling && crisisResource === null;
+    (callEndReason !== null || stopped === "given_back") && !isCalling && crisisResource === null;
 
   // The message box fades out after its reason is cleared ("Try again" after
   // a drop clears it at once). Without this it showed the default text, "ended
@@ -3244,6 +3254,16 @@ const CallingWidget: React.FC<Props> = ({
   const lastEndReasonRef = useRef(callEndReason);
   if (callEndReason !== null) lastEndReasonRef.current = callEndReason;
   const shownEndReason = callEndReason ?? lastEndReasonRef.current;
+  const lastStoppedRef = useRef(stopped);
+  if (stopped || callEndReason !== null) lastStoppedRef.current = stopped;
+  const stoppedNow = stopped ?? (callEndModalVisible ? null : lastStoppedRef.current);
+  const stoppedText = stoppedNow && shownEndReason !== "dropped" ? stoppedCall(stoppedNow) : null;
+  const closeStopped = (again: boolean) => {
+    if (again) queueAfterModal(afterEndModalRef, () => void startCall());
+    setCallEndReason(null);
+    callEndReasonRef.current = null;
+    onStoppedClosed?.();
+  };
 
   /** Runs the queued step once, whichever signal arrives first. */
   const flushAfterModal = (
@@ -3456,7 +3476,9 @@ const CallingWidget: React.FC<Props> = ({
           <View style={styles.promptGlassBox}>
             <FAIcon
               name={
-                shownEndReason === "technical_difficulty"
+                stoppedText
+                  ? "phone-slash"
+                  : shownEndReason === "technical_difficulty"
                     ? "exclamation-triangle"
                     : shownEndReason === "user_ended"
                       ? "check-circle"
@@ -3467,7 +3489,9 @@ const CallingWidget: React.FC<Props> = ({
               style={{ marginBottom: spacing.lg }}
             />
             <Text style={styles.promptTitle}>
-              {shownEndReason === "dropped"
+              {stoppedText
+                ? stoppedText.title
+                : shownEndReason === "dropped"
                 ? "The call dropped."
                 : shownEndReason === "technical_difficulty"
                   ? "Call unavailable"
@@ -3476,7 +3500,9 @@ const CallingWidget: React.FC<Props> = ({
                   : "Call ended"}
             </Text>
             <Text style={styles.promptText}>
-              {shownEndReason === "dropped"
+              {stoppedText
+                ? stoppedText.body
+                : shownEndReason === "dropped"
                 ? "The connection stopped. You can call again, or finish this practice now."
                 : shownEndReason === "technical_difficulty"
                   ? "We hit a technical problem and ended the call. This attempt will not count as completed."
@@ -3522,13 +3548,22 @@ const CallingWidget: React.FC<Props> = ({
             <View style={styles.promptButtonRow}>
               <TouchableOpacity
                 style={styles.promptButtonPrimary}
-                onPress={() => {
-                  setCallEndReason(null);
-                  callEndReasonRef.current = null;
-                }}
+                accessibilityRole="button"
+                onPress={() => closeStopped(stoppedText?.canTryAgain === true)}
               >
-                <Text style={styles.promptButtonTextPri}>Got it</Text>
+                <Text style={styles.promptButtonTextPri}>
+                  {stoppedText?.canTryAgain ? "Try again" : "Got it"}
+                </Text>
               </TouchableOpacity>
+              {stoppedText?.canTryAgain ? (
+                <TouchableOpacity
+                  style={styles.promptButtonSecondary}
+                  accessibilityRole="button"
+                  onPress={() => closeStopped(false)}
+                >
+                  <Text style={styles.promptButtonTextSec}>Not now</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             )}
           </View>
