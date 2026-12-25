@@ -1,0 +1,97 @@
+import { PARTS, SHORT_NAME } from "../cuts";
+import { opensLine } from "../opensLine";
+import { videoFrame } from "../frame";
+import { ROOMS } from "../rooms";
+import { createVoiceMeter } from "../voiceMeter";
+
+/** One reading every 50 ms. */
+const listen = (letters: number, db: number[]) => {
+  const meter = createVoiceMeter(letters);
+  return db.map((d) => meter(d));
+};
+const quiet = (n: number) => Array<number>(n).fill(-58);
+const voice = (n: number) => Array<number>(n).fill(-20);
+
+describe("the voice light", () => {
+  it("fills while you speak and never goes back in a pause or a block", () => {
+    const heard = listen(3, [...quiet(8), ...voice(2), ...quiet(60), ...voice(3)]);
+    const light = heard.map((h) => h.lit);
+    expect(light[7]).toBe(0);
+    expect(light[9]).toBeGreaterThan(0);
+    expect(light[69]).toBe(light[9]);
+    expect(light[light.length - 1]).toBe(1);
+  });
+
+  it("stays dark in a quiet room", () => {
+    expect(listen(3, quiet(100)).every((h) => h.lit === 0 && h.level === 0)).toBe(true);
+  });
+
+  it("does not take a noisy room for a voice, but still hears a voice in it", () => {
+    // A fan close by, as measured: it moves a few dB around -30.
+    const fan = Array.from({ length: 100 }, (_, i) => -30 + 3 * Math.sin(i * 1.7));
+    expect(listen(3, [...quiet(4), ...fan]).every((h) => h.lit === 0)).toBe(true);
+    const spoken = listen(3, [...quiet(4), ...fan, ...Array<number>(6).fill(-16)]);
+    expect(spoken[spoken.length - 1].lit).toBe(1);
+  });
+
+  it("catches up when you spoke before the first quiet moment", () => {
+    const light = listen(3, [...quiet(4), ...voice(20), ...quiet(6)]).map((h) => h.lit);
+    expect(light[light.length - 1]).toBe(1);
+  });
+
+  it("asks for more voice for a sentence than for one sound", () => {
+    const after = (letters: number) => listen(letters, [...quiet(8), ...voice(4)]).pop()!.lit;
+    expect(after(1)).toBe(1);
+    expect(after(20)).toBeLessThan(0.5);
+  });
+});
+
+describe("the cuts", () => {
+  const videos = Object.entries(PARTS);
+
+  it("covers all 18 videos, each with a name and a room", () => {
+    expect(videos).toHaveLength(18);
+    for (const [id] of videos) {
+      expect(SHORT_NAME[id]).toBeTruthy();
+      expect(ROOMS[id]?.foot).toBeTruthy();
+    }
+  });
+
+  it.each(videos)("%s can be played to the end", (_, parts) => {
+    const cuts = parts.flatMap((p) => p.segs);
+    expect(cuts.some((c) => c.say || c.ask)).toBe(true);
+    for (const cut of cuts) {
+      expect(cut.b).toBeGreaterThan(cut.a);
+      expect(!!(cut.say && cut.ask)).toBe(false);
+      // The video stops on a picture, so it never flashes.
+      if (cut.say || cut.ask) expect(cut.hold).toBeTruthy();
+      if (cut.ask?.right !== undefined) expect(cut.ask.rows[cut.ask.right]).toBeTruthy();
+    }
+    expect(new Set(parts.map((p) => p.title)).size).toBe(parts.length);
+  });
+});
+
+describe("the picture", () => {
+  const phones: [string, number, number, number][] = [
+    ["small", 375, 667, 0],
+    ["usual", 402, 874, 34],
+    ["large", 440, 956, 34],
+    ["narrow Android", 360, 800, 24],
+  ];
+  it.each(phones)("fills a %s phone from side to side, above the dots", (_, w, h, bottom) => {
+    for (const tall of [true, false]) {
+      const f = videoFrame(tall, w, h, bottom);
+      expect(f.x).toBeLessThanOrEqual(0.5);
+      expect(f.x + f.width).toBeGreaterThanOrEqual(w - 0.5);
+      expect(f.floor).toBeLessThanOrEqual(h - bottom - 60);
+    }
+  });
+});
+
+describe("the day the next one opens", () => {
+  const now = new Date(2026, 11, 30, 22, 0);
+  it("says tomorrow, or the day", () => {
+    expect(opensLine("2026-12-31", now)).toBe("Opens tomorrow");
+    expect(opensLine("2027-01-06", now)).toMatch(/^Opens .*6/);
+  });
+});

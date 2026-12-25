@@ -5,6 +5,8 @@ import { LIBRARY_STAGE } from "../../../../screens/Academy/Library/TechniquePage
 
 export type LibStackParamList = {
   Library: { from?: "HOME" | "EXPLORE" | "MOOD_CHECK" } | undefined;
+  LibraryVideo: { techniqueId: string; tutorialId: string };
+  AllTechniques: undefined;
   TechniquePage: {
     techniqueId: TECHNIQUES_ENUM;
     techniqueDesc: string;

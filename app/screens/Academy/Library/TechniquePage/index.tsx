@@ -191,7 +191,9 @@ const TechniquePage = () => {
           onBack={() =>
             from === "MOOD_CHECK"
               ? goHome()
-              : navigation.navigate("Library", { from })
+              : navigation.canGoBack()
+                ? navigation.goBack()
+                : navigation.navigate("Library", { from })
           }
         />
         <View style={{ marginTop: space.titleGap }}>
