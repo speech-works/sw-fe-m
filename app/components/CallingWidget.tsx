@@ -45,7 +45,7 @@ import { CallStage, type StageLine } from "./CallStage";
 import { callerLook } from "./CallStage/callerLooks";
 import { VoiceTimer, clock, stagePhase } from "./CallStage/phase";
 import type { CallOutcome } from "../api/practiceActivities/callOutcome";
-import { stoppedCall } from "../util/functions/callStopped";
+import { endMessage, stoppedCall, type EndMessage } from "../util/functions/callStopped";
 import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
@@ -3251,12 +3251,9 @@ const CallingWidget: React.FC<Props> = ({
   // a drop clears it at once). Without this it showed the default text, "ended
   // due to inactivity", for the length of the fade. The box keeps the last
   // reason it was opened with.
-  const lastEndReasonRef = useRef(callEndReason);
-  if (callEndReason !== null) lastEndReasonRef.current = callEndReason;
-  const shownEndReason = callEndReason ?? lastEndReasonRef.current;
-  const lastStoppedRef = useRef(stopped);
-  if (stopped || callEndReason !== null) lastStoppedRef.current = stopped;
-  const stoppedNow = stopped ?? (callEndModalVisible ? null : lastStoppedRef.current);
+  const endMessageRef = useRef<EndMessage<NonNullable<typeof callEndReason>>>({ reason: null, stopped: null });
+  endMessageRef.current = endMessage(endMessageRef.current, { reason: callEndReason, stopped });
+  const { reason: shownEndReason, stopped: stoppedNow } = endMessageRef.current;
   const stoppedText = stoppedNow && shownEndReason !== "dropped" ? stoppedCall(stoppedNow) : null;
   const closeStopped = (again: boolean) => {
     if (again) queueAfterModal(afterEndModalRef, () => void startCall());
