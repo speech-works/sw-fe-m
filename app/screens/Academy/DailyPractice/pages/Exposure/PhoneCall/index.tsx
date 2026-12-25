@@ -55,6 +55,8 @@ import { getCallOutcome, type CallOutcome } from "../../../../../../api/practice
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
+import { afterOurFailure, callWorked, type StoppedState } from "../../../../../../util/functions/callStopped";
+import { runIntent } from "../../../../../Home/components/IdentityBlock/PriorityCard/intents";
 import { goHome } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
@@ -232,7 +234,7 @@ const PhoneCall = () => {
   /** This call had a safety talk: nothing celebrates, asks or reports after it. */
   const quietRef = useRef(false);
   /** The last call stopped by itself: what the server says about it. */
-  const [stopped, setStopped] = useState<CallOutcome | "checking" | null>(null);
+  const [stopped, setStopped] = useState<StoppedState | null>(null);
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
     if (inProgram || ownCall || callLive) return;
@@ -456,6 +458,8 @@ const PhoneCall = () => {
     // Every termination lands here, including the ones that return early below.
     // The line is down the moment this fires, so release the picker first.
     setCallLive(false);
+    // They were heard, or the line was open and quiet: calls work.
+    if (shouldComplete || reason === "idle_timeout") callWorked();
 
     // The helpline card is the only thing on screen now, so nothing waits for
     // an answer. The practice is saved in the background, with one more try.
@@ -494,8 +498,9 @@ const PhoneCall = () => {
     if (inProgram) setPackActivitySpent(true);
     if (!byItself || !endedId) return;
     const outcome = await getCallOutcome(endedId).catch((): CallOutcome => "pending");
+    const next = reason === "technical_difficulty" ? afterOurFailure(outcome) : outcome;
     // Null: they closed the message, or are calling again.
-    setStopped((now) => (now === "checking" ? outcome : now));
+    setStopped((now) => (now === "checking" ? next : now));
     if (outcome === "given_back") setWalletRefreshKey((k) => k + 1);
   };
 
@@ -739,6 +744,7 @@ const PhoneCall = () => {
             onSafetyTalkClosed={handleHeaderBack}
             stopped={stopped}
             onStoppedClosed={() => setStopped(null)}
+            onPractiseInstead={() => void runIntent("EXPLORE_JUMP_IN", navigation)}
           />
         </View>
 

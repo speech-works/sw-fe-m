@@ -44,8 +44,7 @@ import { normalizeManifest } from "../types/avatar";
 import { CallStage, type StageLine } from "./CallStage";
 import { callerLook } from "./CallStage/callerLooks";
 import { VoiceTimer, clock, stagePhase } from "./CallStage/phase";
-import type { CallOutcome } from "../api/practiceActivities/callOutcome";
-import { endMessage, stoppedCall, type EndMessage } from "../util/functions/callStopped";
+import { endMessage, stoppedCall, type EndMessage, type StoppedState } from "../util/functions/callStopped";
 import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
@@ -164,8 +163,10 @@ type Props = {
    * What the server says about a call that stopped: given back, used, or not
    * known yet. Left out: the message says only why the call ended.
    */
-  stopped?: CallOutcome | "checking" | null;
+  stopped?: StoppedState | null;
   onStoppedClosed?: () => void;
+  /** Calls are down and they chose to practise instead. Runs once the message has gone. */
+  onPractiseInstead?: () => void;
 };
 const DEFAULT_SAMPLE_RATE = 24000;
 
@@ -537,6 +538,7 @@ const CallingWidget: React.FC<Props> = ({
   onSafetyTalkClosed,
   stopped = null,
   onStoppedClosed,
+  onPractiseInstead,
 }) => {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -3255,12 +3257,14 @@ const CallingWidget: React.FC<Props> = ({
   endMessageRef.current = endMessage(endMessageRef.current, { reason: callEndReason, stopped });
   const { reason: shownEndReason, stopped: stoppedNow } = endMessageRef.current;
   const stoppedText = stoppedNow && shownEndReason !== "dropped" ? stoppedCall(stoppedNow) : null;
-  const closeStopped = (again: boolean) => {
-    if (again) queueAfterModal(afterEndModalRef, () => void startCall());
+  const closeStopped = (next?: () => void) => {
+    if (next) queueAfterModal(afterEndModalRef, next);
     setCallEndReason(null);
     callEndReasonRef.current = null;
     onStoppedClosed?.();
   };
+
+  const callAgain = () => closeStopped(() => void startCall());
 
   /** Runs the queued step once, whichever signal arrives first. */
   const flushAfterModal = (
@@ -3546,19 +3550,25 @@ const CallingWidget: React.FC<Props> = ({
               <TouchableOpacity
                 style={styles.promptButtonPrimary}
                 accessibilityRole="button"
-                onPress={() => closeStopped(stoppedText?.canTryAgain === true)}
+                onPress={() => {
+                  if (stoppedText?.practiseFirst) closeStopped(onPractiseInstead);
+                  else if (stoppedText?.canTryAgain) callAgain();
+                  else closeStopped();
+                }}
               >
                 <Text style={styles.promptButtonTextPri}>
-                  {stoppedText?.canTryAgain ? "Try again" : "Got it"}
+                  {stoppedText?.practiseFirst ? "Practise now" : stoppedText?.canTryAgain ? "Try again" : "Got it"}
                 </Text>
               </TouchableOpacity>
               {stoppedText?.canTryAgain ? (
                 <TouchableOpacity
                   style={styles.promptButtonSecondary}
                   accessibilityRole="button"
-                  onPress={() => closeStopped(false)}
+                  onPress={stoppedText.practiseFirst ? callAgain : () => closeStopped()}
                 >
-                  <Text style={styles.promptButtonTextSec}>Not now</Text>
+                  <Text style={styles.promptButtonTextSec}>
+                    {stoppedText.practiseFirst ? "Try again" : "Not now"}
+                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>
