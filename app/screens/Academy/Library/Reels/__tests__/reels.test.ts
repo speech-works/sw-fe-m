@@ -1,7 +1,9 @@
+import { COVERS } from "../covers";
 import { PARTS, SHORT_NAME } from "../cuts";
 import { opensLine } from "../opensLine";
 import { videoFrame } from "../frame";
 import { ROOMS } from "../rooms";
+import { homeReel, rowReels } from "../useReels";
 import { createVoiceMeter } from "../voiceMeter";
 
 /** One reading every 50 ms. */
@@ -39,6 +41,22 @@ describe("the voice light", () => {
     expect(light[light.length - 1]).toBe(1);
   });
 
+  it("does not take the end of the teacher's voice for yours", () => {
+    // Measured in the app with nobody speaking: the last word fades, then the room.
+    const nobody = [
+      -13, -15, -18, -23, -25, -28, -31, -34, -36, -38, -41, -43, -45, -39, -39, -41, -43, -42, -41, -43, -39, -38,
+      -39, -41, -36, -38, -33, -34, -32, -33, -35, -34, -35, -37, -38, -40, -37, -36, -36, -34, -36, -38, -40, -42,
+      -40, -42, -44, -35, -37, -39, -40, -42, -39, -37, -39, -39, -41, -43, -45, -46, -48, -46, -44, -47,
+    ];
+    expect(listen(22, nobody).pop()!.lit).toBeLessThan(0.15);
+    expect(listen(22, [...nobody, ...voice(18)]).pop()!.lit).toBe(1);
+  });
+
+  it("hears you when you start while the teacher's voice still fades", () => {
+    expect(listen(3, [-13, -15, -18, -21, -24, -27, ...voice(6)]).pop()!.lit).toBe(0);
+    expect(listen(3, [-13, -15, -18, -21, -24, -27, ...voice(6), ...quiet(6)]).pop()!.lit).toBe(1);
+  });
+
   it("asks for more voice for a sentence than for one sound", () => {
     const after = (letters: number) => listen(letters, [...quiet(8), ...voice(4)]).pop()!.lit;
     expect(after(1)).toBe(1);
@@ -54,7 +72,17 @@ describe("the cuts", () => {
     for (const [id] of videos) {
       expect(SHORT_NAME[id]).toBeTruthy();
       expect(ROOMS[id]?.foot).toBeTruthy();
+      expect(ROOMS[id]?.dusk).toBeTruthy();
+      expect(COVERS[id]?.cover).toBeTruthy();
+      expect(COVERS[id]?.face).toBeTruthy();
     }
+  });
+
+  it.each(videos)("%s plays whole: nothing is left out between two parts", (_, parts) => {
+    const cuts = parts.flatMap((p) => p.segs);
+    cuts.slice(1).forEach((cut, i) => expect(cut.a).toBe(cuts[i].b));
+    // Only the logo at the start is skipped.
+    expect(cuts[0].a).toBeLessThan(10);
   });
 
   it.each(videos)("%s can be played to the end", (_, parts) => {
@@ -63,8 +91,6 @@ describe("the cuts", () => {
     for (const cut of cuts) {
       expect(cut.b).toBeGreaterThan(cut.a);
       expect(!!(cut.say && cut.ask)).toBe(false);
-      // The video stops on a picture, so it never flashes.
-      if (cut.say || cut.ask) expect(cut.hold).toBeTruthy();
       if (cut.ask?.right !== undefined) expect(cut.ask.rows[cut.ask.right]).toBeTruthy();
     }
     expect(new Set(parts.map((p) => p.title)).size).toBe(parts.length);
@@ -93,5 +119,32 @@ describe("the day the next one opens", () => {
   it("says tomorrow, or the day", () => {
     expect(opensLine("2026-12-31", now)).toBe("Opens tomorrow");
     expect(opensLine("2027-01-06", now)).toMatch(/^Opens .*6/);
+  });
+});
+
+describe("the ways in", () => {
+  const reel = (techniqueId: string, opensOn: string | null = null) => ({
+    techniqueId,
+    name: techniqueId,
+    tutorialId: `t-${techniqueId}`,
+    opensOn,
+  });
+  const reels = [reel("A"), reel("B"), reel("C"), reel("D", "2027-01-07")];
+
+  it("shows the first video you have not watched on Home, with a ring", () => {
+    expect(homeReel(reels, ["A"])).toEqual({ reel: reels[1], isNew: true });
+  });
+
+  it("shows the newest one without a ring when all are watched", () => {
+    expect(homeReel(reels, ["A", "B", "C"])).toEqual({ reel: reels[2], isNew: false });
+  });
+
+  it("never shows a video on Home that has not opened", () => {
+    expect(homeReel([reel("D", "2027-01-07")], [])).toBeNull();
+  });
+
+  it("puts the newest first on Explore and the next one last", () => {
+    expect(rowReels(reels).map((r) => r.techniqueId)).toEqual(["C", "B", "A", "D"]);
+    expect(rowReels(reels, 2).map((r) => r.techniqueId)).toEqual(["C", "B", "D"]);
   });
 });

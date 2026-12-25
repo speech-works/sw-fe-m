@@ -1,12 +1,14 @@
 /**
- * How each Library video is cut into short parts, in seconds of the video.
- * At the end of a cut the video stops on `hold`, and you say `say` or answer `ask`.
+ * The Library videos as parts, in seconds of the video.
+ * The whole video plays: every cut starts exactly where the one before it ends.
+ * Only the logo at the very start and end is left out. At `b` the video stops
+ * when there is something to `say` or `ask`, always in a real pause.
  */
 import { ImageSourcePropType } from "react-native";
 
 /** `right` is missing when every answer is fine. */
 export type Ask = { q: string; rows: string[]; right?: number };
-export type Cut = { a: number; b: number; hold?: ImageSourcePropType; say?: string; ask?: Ask };
+export type Cut = { a: number; b: number; say?: string; ask?: Ask };
 export type Part = { title: string; still: ImageSourcePropType; segs: Cut[] };
 
 export const SHORT_NAME: Record<string, string> = {
@@ -31,115 +33,744 @@ export const SHORT_NAME: Record<string, string> = {
 };
 
 /** Filmed 9:16. The others are 4:5 and get a wall above and a floor below. */
-export const TALL = new Set(["ACCEPTANCE", "EASY_ONSET", "PROLONGED_SPEECH", "SELF_DISCLOSURE", "VOCAL_WARMUP", "FEARED_WORD_APPROACH", "ACT_DEFUSION", "COGNITIVE_RESTRUCTURING", "VALUES_CLARIFICATION", "HIERARCHY_EXPOSURE"]);
+export const TALL = new Set([
+  "ACCEPTANCE",
+  "EASY_ONSET",
+  "PROLONGED_SPEECH",
+  "SELF_DISCLOSURE",
+  "VOCAL_WARMUP",
+  "FEARED_WORD_APPROACH",
+  "ACT_DEFUSION",
+  "COGNITIVE_RESTRUCTURING",
+  "VALUES_CLARIFICATION",
+  "HIERARCHY_EXPOSURE",
+]);
 
 export const PARTS: Record<string, Part[]> = {
-  LIGHT_ARTICULATORY_CONTACT: [
-    { title: "Hard or soft?", still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-0.webp"), segs: [{ a: 63.05, b: 64.25 }, { a: 69.95, b: 70.95, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h01.webp"), ask: { q: "Which one is softer?", rows: ["The first one", "The second one"], right: 1 } }, { a: 56.6, b: 72.0 }] },
-    { title: "Start with your breath", still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-1.webp"), segs: [{ a: 84.6, b: 123.6 }] },
-    { title: "Two sounds", still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-2.webp"), segs: [{ a: 174.0, b: 188.15, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h20.webp"), say: "p" }, { a: 188.45, b: 201.6, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h21.webp"), say: "b" }] },
-    { title: "Five words", still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-3.webp"), segs: [{ a: 326.1, b: 334.65, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h30.webp"), say: "paper" }, { a: 335.5, b: 344.6, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h31.webp"), say: "ball" }, { a: 346.1, b: 350.15, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h31.webp"), say: "tumble" }, { a: 351.1, b: 355.95, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h30.webp"), say: "dog" }, { a: 361.4, b: 365.7, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h34.webp"), say: "cake" }] },
-    { title: "One sentence", still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-4.webp"), segs: [{ a: 428.3, b: 432.5, hold: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-h34.webp"), say: "I have a big black dog" }] },
-  ],
   IDENTIFICATION: [
-    { title: "Notice it first", still: require("../../../../assets/library/parts/IDENTIFICATION-0.webp"), segs: [{ a: 33.6, b: 65.9 }] },
-    { title: "Three kinds", still: require("../../../../assets/library/parts/IDENTIFICATION-1.webp"), segs: [{ a: 66.05, b: 101.1 }, { a: 88.8, b: 92.45, hold: require("../../../../assets/library/parts/IDENTIFICATION-h11.webp"), ask: { q: "Which kind was that?", rows: ["Repetition", "Prolongation", "Block"], right: 1 } }] },
-    { title: "Give it a name", still: require("../../../../assets/library/parts/IDENTIFICATION-2.webp"), segs: [{ a: 107.6, b: 132.75 }] },
-    { title: "Look and listen", still: require("../../../../assets/library/parts/IDENTIFICATION-3.webp"), segs: [{ a: 152.75, b: 171.0 }] },
-    { title: "Why it helps", still: require("../../../../assets/library/parts/IDENTIFICATION-4.webp"), segs: [{ a: 171.3, b: 196.6 }, { a: 205.85, b: 214.0 }] },
-  ],
-  CANCELLATIONS: [
-    { title: "A second chance", still: require("../../../../assets/library/parts/CANCELLATIONS-0.webp"), segs: [{ a: 36.11, b: 45.32 }] },
-    { title: "Stop, pause, again", still: require("../../../../assets/library/parts/CANCELLATIONS-1.webp"), segs: [{ a: 71.87, b: 106.52 }] },
-    { title: "Try it", still: require("../../../../assets/library/parts/CANCELLATIONS-2.webp"), segs: [{ a: 107.1, b: 133.5, hold: require("../../../../assets/library/parts/CANCELLATIONS-h20.webp"), say: "cat" }, { a: 134.0, b: 144.7, hold: require("../../../../assets/library/parts/CANCELLATIONS-h21.webp"), say: "I want to go" }] },
-    { title: "Take your time", still: require("../../../../assets/library/parts/CANCELLATIONS-3.webp"), segs: [{ a: 145.03, b: 155.47 }, { a: 173.25, b: 179.57 }] },
-  ],
-  GLOTTAL_FRY: [
-    { title: "A low, creaky voice", still: require("../../../../assets/library/parts/GLOTTAL_FRY-0.webp"), segs: [{ a: 55.58, b: 76.43 }, { a: 91.66, b: 114.04 }] },
-    { title: "Find the sound", still: require("../../../../assets/library/parts/GLOTTAL_FRY-1.webp"), segs: [{ a: 99.4, b: 110.3, hold: require("../../../../assets/library/parts/GLOTTAL_FRY-h10.webp"), say: "aaah" }, { a: 110.6, b: 113.4 }, { a: 114.1, b: 127.15, hold: require("../../../../assets/library/parts/GLOTTAL_FRY-h12.webp"), say: "aaah" }] },
-    { title: "Loose or tight?", still: require("../../../../assets/library/parts/GLOTTAL_FRY-2.webp"), segs: [{ a: 122.7, b: 127.15 }, { a: 130.1, b: 132.2, hold: require("../../../../assets/library/parts/GLOTTAL_FRY-h21.webp"), ask: { q: "Which one is looser?", rows: ["The first one", "The second one"], right: 0 } }, { a: 131.99, b: 147.08 }] },
-    { title: "A little every day", still: require("../../../../assets/library/parts/GLOTTAL_FRY-3.webp"), segs: [{ a: 159.65, b: 178.86 }, { a: 187.79, b: 194.1 }] },
-  ],
-  PASSIVE_AIRFLOW: [
-    { title: "Which one is softer?", still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-0.webp"), segs: [{ a: 133.05, b: 136.4 }, { a: 139.75, b: 142.55, hold: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-h01.webp"), ask: { q: "Which one is softer?", rows: ["The first one", "The second one"], right: 0 } }, { a: 50.72, b: 75.89 }] },
-    { title: "A small stream of air", still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-1.webp"), segs: [{ a: 82.18, b: 104.3, hold: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-h10.webp"), say: "ah" }] },
-    { title: "One word", still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-2.webp"), segs: [{ a: 113.13, b: 119.28, hold: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-h20.webp"), say: "apple" }] },
-    { title: "A sentence", still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-3.webp"), segs: [{ a: 127.8, b: 136.4, hold: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-h30.webp"), say: "I want an apple" }, { a: 142.53, b: 148.9, hold: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-h31.webp"), say: "Can I open it?" }] },
-    { title: "Take your time", still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-4.webp"), segs: [{ a: 164.58, b: 173.46 }, { a: 183.4, b: 195.11 }] },
-  ],
-  VOLUNTARY_STUTTERING: [
-    { title: "On purpose", still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-0.webp"), segs: [{ a: 38.84, b: 57.47 }] },
-    { title: "Make it gentle", still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-1.webp"), segs: [{ a: 69.98, b: 80.09 }, { a: 97.25, b: 104.57 }] },
-    { title: "One word", still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-2.webp"), segs: [{ a: 104.6, b: 109.87, hold: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-h20.webp"), say: "hello" }, { a: 120.8, b: 125.96, hold: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-h21.webp"), say: "hello" }] },
-    { title: "A sentence", still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-3.webp"), segs: [{ a: 131.42, b: 137.65, hold: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-h30.webp"), say: "I want water" }, { a: 137.83, b: 140.59, hold: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-h31.webp"), say: "Can I please have that?" }] },
-    { title: "Stay calm", still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-4.webp"), segs: [{ a: 140.52, b: 149.52 }, { a: 159.98, b: 170.86 }] },
-  ],
-  YAWN_SIGH_TECHNIQUE: [
-    { title: "Open your throat", still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-0.webp"), segs: [{ a: 46.22, b: 60.24 }] },
-    { title: "Yawn, then sigh", still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-1.webp"), segs: [{ a: 60.25, b: 86.1, hold: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-h10.webp"), say: "aaah" }, { a: 92.3, b: 110.4, hold: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-h11.webp"), say: "aaah" }, { a: 110.58, b: 116.34 }] },
-    { title: "The silent one", still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-2.webp"), segs: [{ a: 116.25, b: 131.75 }] },
-    { title: "Before you speak", still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-3.webp"), segs: [{ a: 148.17, b: 163.27 }] },
-  ],
-  CONTINUOUS_PHONATION: [
-    { title: "With gaps, or without?", still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-0.webp"), segs: [{ a: 97.8, b: 106.19 }, { a: 142.27, b: 144.55, hold: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-h01.webp"), ask: { q: "Which one has no gaps?", rows: ["The first one", "The second one"], right: 1 } }, { a: 57.62, b: 67.94 }] },
-    { title: "Say it in one go", still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-1.webp"), segs: [{ a: 113.27, b: 141.17 }, { a: 142.27, b: 144.55, hold: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-h11.webp"), say: "Paper dolls are beautiful" }] },
-    { title: "Air is like petrol", still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-2.webp"), segs: [{ a: 151.5, b: 178.2 }, { a: 204.84, b: 215.8 }] },
-    { title: "Refuel at the full stop", still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-3.webp"), segs: [{ a: 243.62, b: 261.0, hold: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-h30.webp"), say: "Today is sports day" }, { a: 261.0, b: 263.95, hold: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-h31.webp"), say: "I can't wait" }] },
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-0.webp"),
+      segs: [{ a: 9.2, b: 33.38 }],
+    },
+    {
+      title: "What it is",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-1.webp"),
+      segs: [
+        {
+          a: 33.38,
+          b: 60.94,
+          ask: {
+            q: "What comes first?",
+            rows: ["Fix it", "Notice it"],
+            right: 1,
+          },
+        },
+        { a: 60.94, b: 65.99 },
+      ],
+    },
+    {
+      title: "Three kinds",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-2.webp"),
+      segs: [{ a: 65.99, b: 109.47 }],
+    },
+    {
+      title: "Give it a name",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-3.webp"),
+      segs: [{ a: 109.47, b: 133.46 }],
+    },
+    {
+      title: "Look and listen",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-4.webp"),
+      segs: [{ a: 133.46, b: 171.25 }],
+    },
+    {
+      title: "Why it helps",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-5.webp"),
+      segs: [{ a: 171.25, b: 199.83 }],
+    },
+    {
+      title: "Be kind to yourself",
+      still: require("../../../../assets/library/parts/IDENTIFICATION-6.webp"),
+      segs: [{ a: 199.83, b: 217.1 }],
+    },
   ],
   ACCEPTANCE: [
-    { title: "Put the judgment down", still: require("../../../../assets/library/parts/ACCEPTANCE-0.webp"), segs: [{ a: 1.79, b: 15.7 }, { a: 26.39, b: 30.47 }] },
-    { title: "Say it to yourself", still: require("../../../../assets/library/parts/ACCEPTANCE-1.webp"), segs: [{ a: 30.43, b: 42.6, hold: require("../../../../assets/library/parts/ACCEPTANCE-h10.webp"), say: "I stutter" }, { a: 43.04, b: 44.9, hold: require("../../../../assets/library/parts/ACCEPTANCE-h11.webp"), say: "It is part of how I communicate" }, { a: 44.78, b: 48.9, hold: require("../../../../assets/library/parts/ACCEPTANCE-h12.webp"), say: "I don't need to fix myself" }, { a: 49.01, b: 51.3, hold: require("../../../../assets/library/parts/ACCEPTANCE-h13.webp"), say: "I am okay exactly as I am" }] },
-    { title: "Let it settle", still: require("../../../../assets/library/parts/ACCEPTANCE-2.webp"), segs: [{ a: 53.02, b: 68.72 }, { a: 68.8, b: 84.32 }] },
-  ],
-  EASY_ONSET: [
-    { title: "Hard or soft?", still: require("../../../../assets/library/parts/EASY_ONSET-0.webp"), segs: [{ a: 48.83, b: 49.77 }, { a: 52.08, b: 53.23, hold: require("../../../../assets/library/parts/EASY_ONSET-h01.webp"), ask: { q: "Which one is softer?", rows: ["The first one", "The second one"], right: 1 } }, { a: 3.44, b: 23.2 }] },
-    { title: "A tiny sigh first", still: require("../../../../assets/library/parts/EASY_ONSET-1.webp"), segs: [{ a: 23.18, b: 46.18 }] },
-    { title: "Say it softly", still: require("../../../../assets/library/parts/EASY_ONSET-2.webp"), segs: [{ a: 46.39, b: 53.23, hold: require("../../../../assets/library/parts/EASY_ONSET-h20.webp"), say: "apple" }, { a: 53.84, b: 69.33, hold: require("../../../../assets/library/parts/EASY_ONSET-h21.webp"), say: "I am" }] },
-  ],
-  PROLONGED_SPEECH: [
-    { title: "When speech is fast", still: require("../../../../assets/library/parts/PROLONGED_SPEECH-0.webp"), segs: [{ a: 3.84, b: 18.37 }] },
-    { title: "Stretch the vowels", still: require("../../../../assets/library/parts/PROLONGED_SPEECH-1.webp"), segs: [{ a: 18.37, b: 46.0 }] },
-    { title: "Slow motion", still: require("../../../../assets/library/parts/PROLONGED_SPEECH-2.webp"), segs: [{ a: 45.98, b: 57.5, hold: require("../../../../assets/library/parts/PROLONGED_SPEECH-h20.webp"), say: "I am speaking slowly" }] },
-    { title: "Then speed up", still: require("../../../../assets/library/parts/PROLONGED_SPEECH-3.webp"), segs: [{ a: 58.05, b: 71.23 }] },
-  ],
-  SELF_DISCLOSURE: [
-    { title: "Tell them first", still: require("../../../../assets/library/parts/SELF_DISCLOSURE-0.webp"), segs: [{ a: 2.6, b: 36.5 }] },
-    { title: "Your sentence", still: require("../../../../assets/library/parts/SELF_DISCLOSURE-1.webp"), segs: [{ a: 41.3, b: 49.14, hold: require("../../../../assets/library/parts/SELF_DISCLOSURE-h10.webp"), say: "I sometimes stutter" }, { a: 49.05, b: 52.75, hold: require("../../../../assets/library/parts/SELF_DISCLOSURE-h11.webp"), say: "That's normal for me" }] },
-    { title: "A simple fact", still: require("../../../../assets/library/parts/SELF_DISCLOSURE-2.webp"), segs: [{ a: 52.98, b: 62.35 }, { a: 67.45, b: 80.44 }] },
+    {
+      title: "Put the judgment down",
+      still: require("../../../../assets/library/parts/ACCEPTANCE-0.webp"),
+      segs: [{ a: 0.0, b: 30.45 }],
+    },
+    {
+      title: "Say it to yourself",
+      still: require("../../../../assets/library/parts/ACCEPTANCE-1.webp"),
+      segs: [
+        { a: 30.45, b: 42.67, say: "I stutter" },
+        { a: 42.67, b: 44.95, say: "It is part of how I communicate" },
+        { a: 44.95, b: 48.9, say: "I don't need to fix myself in this moment" },
+        { a: 48.9, b: 51.48, say: "I am okay exactly as I am" },
+      ],
+    },
+    {
+      title: "Let it settle",
+      still: require("../../../../assets/library/parts/ACCEPTANCE-2.webp"),
+      segs: [{ a: 51.48, b: 88.36 }],
+    },
   ],
   VOCAL_WARMUP: [
-    { title: "Your voice is an instrument", still: require("../../../../assets/library/parts/VOCAL_WARMUP-0.webp"), segs: [{ a: 4.44, b: 16.7 }] },
-    { title: "Feel it in your lips", still: require("../../../../assets/library/parts/VOCAL_WARMUP-1.webp"), segs: [{ a: 16.58, b: 38.5 }] },
-    { title: "Hum", still: require("../../../../assets/library/parts/VOCAL_WARMUP-2.webp"), segs: [{ a: 43.77, b: 48.87, hold: require("../../../../assets/library/parts/VOCAL_WARMUP-h20.webp"), say: "mmm" }, { a: 51.92, b: 57.2 }, { a: 57.75, b: 64.06, hold: require("../../../../assets/library/parts/VOCAL_WARMUP-h22.webp"), say: "morning" }] },
-    { title: "Take it with you", still: require("../../../../assets/library/parts/VOCAL_WARMUP-3.webp"), segs: [{ a: 64.11, b: 79.24 }] },
+    {
+      title: "Your voice is an instrument",
+      still: require("../../../../assets/library/parts/VOCAL_WARMUP-0.webp"),
+      segs: [{ a: 0.0, b: 16.62 }],
+    },
+    {
+      title: "Feel it in your lips",
+      still: require("../../../../assets/library/parts/VOCAL_WARMUP-1.webp"),
+      segs: [{ a: 16.62, b: 43.82 }],
+    },
+    {
+      title: "Hum",
+      still: require("../../../../assets/library/parts/VOCAL_WARMUP-2.webp"),
+      segs: [
+        { a: 43.82, b: 50.92, say: "mmm" },
+        { a: 50.92, b: 63.06, say: "morning" },
+      ],
+    },
+    {
+      title: "Take it with you",
+      still: require("../../../../assets/library/parts/VOCAL_WARMUP-3.webp"),
+      segs: [{ a: 63.06, b: 83.34 }],
+    },
   ],
-  FEARED_WORD_APPROACH: [
-    { title: "Words you avoid", still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-0.webp"), segs: [{ a: 2.57, b: 15.6 }] },
-    { title: "Why the fear grows", still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-1.webp"), segs: [{ a: 18.84, b: 32.44 }] },
-    { title: "Pick one word", still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-2.webp"), segs: [{ a: 42.77, b: 50.36, hold: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-h20.webp"), say: "Your word" }, { a: 50.88, b: 56.81, hold: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-h21.webp"), say: "Your word" }, { a: 60.94, b: 67.28, hold: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-h22.webp"), say: "Your word" }] },
-    { title: "One word at a time", still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-3.webp"), segs: [{ a: 67.28, b: 75.45 }] },
+  CANCELLATIONS: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-0.webp"),
+      segs: [{ a: 8.9, b: 36.12 }],
+    },
+    {
+      title: "A second chance",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-1.webp"),
+      segs: [{ a: 36.12, b: 72.66 }],
+    },
+    {
+      title: "Step by step",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-2.webp"),
+      segs: [{ a: 72.66, b: 107.03 }],
+    },
+    {
+      title: "Try it",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-3.webp"),
+      segs: [
+        { a: 107.03, b: 133.07, say: "cat" },
+        { a: 133.07, b: 144.47, say: "I want to go" },
+      ],
+    },
+    {
+      title: "Take your time",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-4.webp"),
+      segs: [{ a: 144.47, b: 168.28 }],
+    },
+    {
+      title: "A little every day",
+      still: require("../../../../assets/library/parts/CANCELLATIONS-5.webp"),
+      segs: [{ a: 168.28, b: 194.6 }],
+    },
   ],
-  ACT_DEFUSION: [
-    { title: "When a thought takes over", still: require("../../../../assets/library/parts/ACT_DEFUSION-0.webp"), segs: [{ a: 9.9, b: 22.88 }, { a: 34.68, b: 39.06 }] },
-    { title: "Give it a name", still: require("../../../../assets/library/parts/ACT_DEFUSION-1.webp"), segs: [{ a: 53.86, b: 69.25, hold: require("../../../../assets/library/parts/ACT_DEFUSION-h10.webp"), ask: { q: "Which one gives you distance?", rows: ["“I will block”", "“I am having the thought that I will block”"], right: 1 } }] },
-    { title: "Watch the train", still: require("../../../../assets/library/parts/ACT_DEFUSION-2.webp"), segs: [{ a: 72.51, b: 89.25 }, { a: 90.36, b: 102.93 }] },
+  CONTINUOUS_PHONATION: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-0.webp"),
+      segs: [{ a: 9.0, b: 36.67 }],
+    },
+    {
+      title: "One sound into the next",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-1.webp"),
+      segs: [{ a: 36.67, b: 77.17 }],
+    },
+    {
+      title: "With gaps",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-2.webp"),
+      segs: [{ a: 77.17, b: 113.24 }],
+    },
+    {
+      title: "In one go",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-3.webp"),
+      segs: [
+        { a: 113.24, b: 144.52, say: "Paper dolls are beautiful" },
+        { a: 144.52, b: 150.78 },
+      ],
+    },
+    {
+      title: "Air is like petrol",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-4.webp"),
+      segs: [
+        {
+          a: 150.78,
+          b: 165.9,
+          ask: {
+            q: "When do you take a new breath?",
+            rows: ["When the air is gone", "A little before that"],
+            right: 1,
+          },
+        },
+        { a: 165.9, b: 178.91 },
+      ],
+    },
+    {
+      title: "Stuck means empty",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-5.webp"),
+      segs: [{ a: 178.91, b: 216.01 }],
+    },
+    {
+      title: "Plan your breath",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-6.webp"),
+      segs: [{ a: 216.01, b: 242.77 }],
+    },
+    {
+      title: "Try it from a book",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-7.webp"),
+      segs: [
+        { a: 242.77, b: 261.0, say: "Today is sports day" },
+        { a: 261.0, b: 263.48, say: "I can't wait" },
+        { a: 263.48, b: 271.57 },
+      ],
+    },
+    {
+      title: "Practice with a book",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-8.webp"),
+      segs: [{ a: 271.57, b: 308.55 }],
+    },
+    {
+      title: "A quarter tank",
+      still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-9.webp"),
+      segs: [{ a: 308.55, b: 330.4 }],
+    },
+  ],
+  EASY_ONSET: [
+    {
+      title: "Hard starts",
+      still: require("../../../../assets/library/parts/EASY_ONSET-0.webp"),
+      segs: [{ a: 0.0, b: 23.18 }],
+    },
+    {
+      title: "A tiny sigh first",
+      still: require("../../../../assets/library/parts/EASY_ONSET-1.webp"),
+      segs: [
+        {
+          a: 23.18,
+          b: 28.59,
+          ask: {
+            q: "What comes first?",
+            rows: ["A little air", "Your voice"],
+            right: 0,
+          },
+        },
+        { a: 28.59, b: 46.39 },
+      ],
+    },
+    {
+      title: "Say it softly",
+      still: require("../../../../assets/library/parts/EASY_ONSET-2.webp"),
+      segs: [
+        { a: 46.39, b: 53.24, say: "apple" },
+        { a: 53.24, b: 69.57, say: "I am" },
+      ],
+    },
+  ],
+  SELF_DISCLOSURE: [
+    {
+      title: "Tell them first",
+      still: require("../../../../assets/library/parts/SELF_DISCLOSURE-0.webp"),
+      segs: [{ a: 0.0, b: 12.12 }],
+    },
+    {
+      title: "It is a fact",
+      still: require("../../../../assets/library/parts/SELF_DISCLOSURE-1.webp"),
+      segs: [{ a: 12.12, b: 40.07 }],
+    },
+    {
+      title: "Your sentence",
+      still: require("../../../../assets/library/parts/SELF_DISCLOSURE-2.webp"),
+      segs: [
+        { a: 40.07, b: 48.9, say: "I sometimes stutter" },
+        { a: 48.9, b: 52.7, say: "That's normal for me" },
+        { a: 52.7, b: 58.09 },
+      ],
+    },
+    {
+      title: "A simple fact",
+      still: require("../../../../assets/library/parts/SELF_DISCLOSURE-3.webp"),
+      segs: [{ a: 58.09, b: 85.71000000000001 }],
+    },
+  ],
+  PASSIVE_AIRFLOW: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-0.webp"),
+      segs: [{ a: 8.3, b: 51.2 }],
+    },
+    {
+      title: "What it is",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-1.webp"),
+      segs: [
+        {
+          a: 51.2,
+          b: 66.4,
+          ask: {
+            q: "What could help?",
+            rows: ["A little air first", "More force"],
+            right: 0,
+          },
+        },
+        { a: 66.4, b: 82.18 },
+      ],
+    },
+    {
+      title: "A small stream of air",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-2.webp"),
+      segs: [
+        { a: 82.18, b: 104.46, say: "ah" },
+        { a: 104.46, b: 113.11 },
+      ],
+    },
+    {
+      title: "One word",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-3.webp"),
+      segs: [
+        { a: 113.11, b: 119.22, say: "apple" },
+        { a: 119.22, b: 124.78 },
+      ],
+    },
+    {
+      title: "A sentence",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-4.webp"),
+      segs: [
+        { a: 124.78, b: 134.18, say: "I want an apple" },
+        { a: 134.18, b: 148.53, say: "Can I open it?" },
+      ],
+    },
+    {
+      title: "Other words",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-5.webp"),
+      segs: [{ a: 148.53, b: 165.15 }],
+    },
+    {
+      title: "Take your time",
+      still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-6.webp"),
+      segs: [{ a: 165.15, b: 196.9 }],
+    },
   ],
   COGNITIVE_RESTRUCTURING: [
-    { title: "Thoughts and stuttering", still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-0.webp"), segs: [{ a: 3.78, b: 20.49 }] },
-    { title: "The cycle", still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-1.webp"), segs: [{ a: 35.81, b: 43.71 }, { a: 43.73, b: 54.25 }] },
-    { title: "Three questions", still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-2.webp"), segs: [{ a: 54.43, b: 74.25 }, { a: 37.55, b: 39.75, hold: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-h21.webp"), ask: { q: "A fact or a guess?", rows: ["A fact", "A guess"], right: 1 } }] },
-    { title: "True, not just happy", still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-3.webp"), segs: [{ a: 74.36, b: 92.12 }, { a: 92.56, b: 98.5 }] },
+    {
+      title: "Thoughts and stuttering",
+      still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-0.webp"),
+      segs: [{ a: 0.0, b: 26.6 }],
+    },
+    {
+      title: "The cycle",
+      still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-1.webp"),
+      segs: [{ a: 26.6, b: 54.42 }],
+    },
+    {
+      title: "Three questions",
+      still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-2.webp"),
+      segs: [
+        {
+          a: 54.42,
+          b: 66.34,
+          ask: {
+            q: "“They'll think I'm stupid.” A fact or a guess?",
+            rows: ["A fact", "A guess"],
+            right: 1,
+          },
+        },
+        { a: 66.34, b: 74.34 },
+      ],
+    },
+    {
+      title: "True, not just happy",
+      still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-3.webp"),
+      segs: [{ a: 74.34, b: 98.35 }],
+    },
+    {
+      title: "Mind and body",
+      still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-4.webp"),
+      segs: [{ a: 98.35, b: 114.64 }],
+    },
   ],
-  VALUES_CLARIFICATION: [
-    { title: "Why do you practice?", still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-0.webp"), segs: [{ a: 2.56, b: 16.29 }, { a: 31.87, b: 36.61 }] },
-    { title: "Picture it", still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-1.webp"), segs: [{ a: 36.62, b: 57.17 }] },
-    { title: "Your why", still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-2.webp"), segs: [{ a: 56.7, b: 69.4, hold: require("../../../../assets/library/parts/VALUES_CLARIFICATION-h20.webp"), ask: { q: "What do you practice for?", rows: ["To connect with people", "To lead", "To be seen"] } }] },
-    { title: "Remember it", still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-3.webp"), segs: [{ a: 69.54, b: 85.5 }, { a: 85.6, b: 91.01 }] },
+  YAWN_SIGH_TECHNIQUE: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-0.webp"),
+      segs: [{ a: 9.39, b: 40.05 }],
+    },
+    {
+      title: "Open your throat",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-1.webp"),
+      segs: [{ a: 40.05, b: 60.23 }],
+    },
+    {
+      title: "Yawn, then sigh",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-2.webp"),
+      segs: [
+        { a: 60.23, b: 85.79, say: "aaah" },
+        { a: 85.79, b: 92.03 },
+      ],
+    },
+    {
+      title: "Once more",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-3.webp"),
+      segs: [
+        { a: 92.03, b: 110.34, say: "aaah" },
+        { a: 110.34, b: 116.26 },
+      ],
+    },
+    {
+      title: "The silent one",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-4.webp"),
+      segs: [{ a: 116.26, b: 132.16 }],
+    },
+    {
+      title: "Why it works",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-5.webp"),
+      segs: [{ a: 132.16, b: 148.4 }],
+    },
+    {
+      title: "Before you speak",
+      still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-6.webp"),
+      segs: [{ a: 148.4, b: 172.2 }],
+    },
   ],
   HIERARCHY_EXPOSURE: [
-    { title: "Why avoiding grows fear", still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-0.webp"), segs: [{ a: 3.62, b: 14.5 }] },
-    { title: "One step at a time", still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-1.webp"), segs: [{ a: 28.64, b: 35.73 }] },
-    { title: "Five rungs", still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-2.webp"), segs: [{ a: 42.91, b: 75.01 }] },
-    { title: "Your first rung", still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-3.webp"), segs: [{ a: 75.14, b: 85.6, hold: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-h30.webp"), ask: { q: "What is your first rung?", rows: ["Read a sentence aloud", "Talk to someone I trust"] } }, { a: 86.03, b: 90.29 }, { a: 91.35, b: 97.22 }] },
+    {
+      title: "Why avoiding grows fear",
+      still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-0.webp"),
+      segs: [{ a: 0.0, b: 15.05 }],
+    },
+    {
+      title: "One step at a time",
+      still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-1.webp"),
+      segs: [{ a: 15.05, b: 43.12 }],
+    },
+    {
+      title: "Five rungs",
+      still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-2.webp"),
+      segs: [{ a: 43.12, b: 75.15 }],
+    },
+    {
+      title: "Your first rung",
+      still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-3.webp"),
+      segs: [
+        {
+          a: 75.15,
+          b: 85.72,
+          ask: {
+            q: "What is your first rung?",
+            rows: ["Read a sentence aloud", "Talk to someone I trust"],
+          },
+        },
+      ],
+    },
+    {
+      title: "Boring is good",
+      still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-4.webp"),
+      segs: [{ a: 85.72, b: 102.5 }],
+    },
+  ],
+  PROLONGED_SPEECH: [
+    {
+      title: "When speech is fast",
+      still: require("../../../../assets/library/parts/PROLONGED_SPEECH-0.webp"),
+      segs: [{ a: 0.0, b: 18.38 }],
+    },
+    {
+      title: "Stretch the vowels",
+      still: require("../../../../assets/library/parts/PROLONGED_SPEECH-1.webp"),
+      segs: [{ a: 18.38, b: 45.97 }],
+    },
+    {
+      title: "Slow motion",
+      still: require("../../../../assets/library/parts/PROLONGED_SPEECH-2.webp"),
+      segs: [{ a: 45.97, b: 57.1, say: "I am speaking slowly" }],
+    },
+    {
+      title: "Then speed up",
+      still: require("../../../../assets/library/parts/PROLONGED_SPEECH-3.webp"),
+      segs: [{ a: 57.1, b: 71.23 }],
+    },
+  ],
+  VALUES_CLARIFICATION: [
+    {
+      title: "Why do you practice?",
+      still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-0.webp"),
+      segs: [{ a: 0.0, b: 15.73 }],
+    },
+    {
+      title: "Find your why",
+      still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-1.webp"),
+      segs: [{ a: 15.73, b: 36.59 }],
+    },
+    {
+      title: "Picture it",
+      still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-2.webp"),
+      segs: [{ a: 36.59, b: 56.74 }],
+    },
+    {
+      title: "Your why",
+      still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-3.webp"),
+      segs: [
+        {
+          a: 56.74,
+          b: 70.0,
+          ask: {
+            q: "What do you practice for?",
+            rows: ["To connect with people", "To lead", "To be seen"],
+          },
+        },
+      ],
+    },
+    {
+      title: "Remember it",
+      still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-4.webp"),
+      segs: [{ a: 70.0, b: 95.8 }],
+    },
+  ],
+  VOLUNTARY_STUTTERING: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-0.webp"),
+      segs: [{ a: 8.9, b: 38.86 }],
+    },
+    {
+      title: "On purpose",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-1.webp"),
+      segs: [{ a: 38.86, b: 64.44 }],
+    },
+    {
+      title: "Make it gentle",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-2.webp"),
+      segs: [{ a: 64.44, b: 104.61 }],
+    },
+    {
+      title: "One word",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-3.webp"),
+      segs: [
+        { a: 104.61, b: 114.79, say: "hello" },
+        { a: 114.79, b: 125.47, say: "hello" },
+        { a: 125.47, b: 131.43 },
+      ],
+    },
+    {
+      title: "A sentence",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-4.webp"),
+      segs: [
+        { a: 131.43, b: 137.67, say: "I want water" },
+        { a: 137.67, b: 140.35, say: "Can I please have that?" },
+      ],
+    },
+    {
+      title: "Stay calm",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-5.webp"),
+      segs: [{ a: 140.35, b: 170.81 }],
+    },
+    {
+      title: "Start small",
+      still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-6.webp"),
+      segs: [{ a: 170.81, b: 195.9 }],
+    },
+  ],
+  LIGHT_ARTICULATORY_CONTACT: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-0.webp"),
+      segs: [{ a: 8.89, b: 43.72 }],
+    },
+    {
+      title: "As light as you can",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-1.webp"),
+      segs: [{ a: 43.72, b: 81.96 }],
+    },
+    {
+      title: "Start with your breath",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-2.webp"),
+      segs: [
+        {
+          a: 81.96,
+          b: 84.13,
+          ask: {
+            q: "What makes a sound light?",
+            rows: ["Your breath", "More force"],
+            right: 0,
+          },
+        },
+        { a: 84.13, b: 132.59 },
+      ],
+    },
+    {
+      title: "Two sounds",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-3.webp"),
+      segs: [{ a: 132.59, b: 161.98 }],
+    },
+    {
+      title: "Your turn",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-4.webp"),
+      segs: [
+        { a: 161.98, b: 188.13, say: "p" },
+        { a: 188.13, b: 205.07, say: "b" },
+      ],
+    },
+    {
+      title: "Tip of the tongue",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-5.webp"),
+      segs: [{ a: 205.07, b: 244.55 }],
+    },
+    {
+      title: "Back of the tongue",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-6.webp"),
+      segs: [{ a: 244.55, b: 292.3 }],
+    },
+    {
+      title: "Words",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-7.webp"),
+      segs: [{ a: 292.3, b: 334.71, say: "paper" }],
+    },
+    {
+      title: "Five words",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-8.webp"),
+      segs: [
+        { a: 334.71, b: 344.66, say: "ball" },
+        { a: 344.66, b: 350.15, say: "tumble" },
+        { a: 350.15, b: 355.8, say: "dog" },
+        { a: 355.8, b: 365.78, say: "cake" },
+        { a: 365.78, b: 372.28 },
+      ],
+    },
+    {
+      title: "What just happened",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-9.webp"),
+      segs: [{ a: 372.28, b: 395.66 }],
+    },
+    {
+      title: "Small phrases",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-10.webp"),
+      segs: [{ a: 395.66, b: 428.21 }],
+    },
+    {
+      title: "One sentence",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-11.webp"),
+      segs: [
+        { a: 428.21, b: 433.46, say: "I have a big black dog" },
+        { a: 433.46, b: 443.14 },
+      ],
+    },
+    {
+      title: "Through the alphabet",
+      still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-12.webp"),
+      segs: [{ a: 443.14, b: 481.6 }],
+    },
+  ],
+  FEARED_WORD_APPROACH: [
+    {
+      title: "Words you avoid",
+      still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-0.webp"),
+      segs: [{ a: 0.0, b: 18.85 }],
+    },
+    {
+      title: "Why the fear grows",
+      still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-1.webp"),
+      segs: [{ a: 18.85, b: 42.88 }],
+    },
+    {
+      title: "Pick one word",
+      still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-2.webp"),
+      segs: [
+        { a: 42.88, b: 50.63, say: "Your word" },
+        { a: 50.63, b: 56.81, say: "Your word" },
+        { a: 56.81, b: 63.0, say: "Your word" },
+        { a: 63.0, b: 67.21 },
+      ],
+    },
+    {
+      title: "One word at a time",
+      still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-3.webp"),
+      segs: [{ a: 67.21, b: 79.03 }],
+    },
+  ],
+  ACT_DEFUSION: [
+    {
+      title: "When a thought takes over",
+      still: require("../../../../assets/library/parts/ACT_DEFUSION-0.webp"),
+      segs: [{ a: 0.0, b: 38.7 }],
+    },
+    {
+      title: "A little distance",
+      still: require("../../../../assets/library/parts/ACT_DEFUSION-1.webp"),
+      segs: [{ a: 38.7, b: 51.14 }],
+    },
+    {
+      title: "Give it a name",
+      still: require("../../../../assets/library/parts/ACT_DEFUSION-2.webp"),
+      segs: [
+        {
+          a: 51.14,
+          b: 65.65,
+          ask: {
+            q: "Which one gives you distance?",
+            rows: [
+              "“I will stutter badly”",
+              "“I am having the thought that I will stutter badly”",
+            ],
+            right: 1,
+          },
+        },
+        { a: 65.65, b: 69.29 },
+      ],
+    },
+    {
+      title: "Watch the train",
+      still: require("../../../../assets/library/parts/ACT_DEFUSION-3.webp"),
+      segs: [{ a: 69.29, b: 96.44 }],
+    },
+    {
+      title: "You decide",
+      still: require("../../../../assets/library/parts/ACT_DEFUSION-4.webp"),
+      segs: [{ a: 96.44, b: 106.3 }],
+    },
+  ],
+  GLOTTAL_FRY: [
+    {
+      title: "Hello",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-0.webp"),
+      segs: [{ a: 8.5, b: 56.26 }],
+    },
+    {
+      title: "A low, creaky voice",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-1.webp"),
+      segs: [{ a: 56.26, b: 99.19 }],
+    },
+    {
+      title: "Find the sound",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-2.webp"),
+      segs: [
+        { a: 99.19, b: 110.21, say: "aaah" },
+        { a: 110.21, b: 126.49, say: "aaah" },
+      ],
+    },
+    {
+      title: "Loose, not tight",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-3.webp"),
+      segs: [{ a: 126.49, b: 160.1 }],
+    },
+    {
+      title: "A little every day",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-4.webp"),
+      segs: [{ a: 160.1, b: 187.81 }],
+    },
+    {
+      title: "It is about relaxing",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-5.webp"),
+      segs: [{ a: 187.81, b: 206.1 }],
+    },
   ],
 };

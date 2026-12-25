@@ -1,9 +1,11 @@
 /**
  * Inter family names per weight. RN needs the concrete family (Android ignores
  * numeric fontWeight), so every typography token pairs a fontFamily with its weight.
- * All seven must be loaded in FontLoader.tsx.
+ * All eight must be loaded in FontLoader.tsx.
  */
 export const fonts = {
+  /** Large words only: too thin for reading text. */
+  light: "Inter_300Light",
   regular: "Inter_400Regular",
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",

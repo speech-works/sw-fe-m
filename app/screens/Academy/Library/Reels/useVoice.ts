@@ -12,7 +12,7 @@ const CLOSE_WAIT = 1000;
 /**
  * Hears THAT you speak, never what: loudness only. The sound file is deleted at once.
  *
- * It only brings the colour back. It never ends your turn: a silent block and
+ * It only makes the words strong. It never ends your turn: a silent block and
  * being finished sound the same, so only a tap goes on.
  */
 export function useVoice(on: boolean, letters: number) {

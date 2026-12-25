@@ -21,6 +21,7 @@ import {
 } from "./components/WaitingGoalCard";
 import { getReachSummary } from "../../api/programGoals";
 import { ReachSummary } from "../../api/programGoals/types";
+import NewVideo from "./components/NewVideo";
 import MoodCheckBanner from "./components/MoodCheckBanner";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
 import {
@@ -206,7 +207,8 @@ const Home = () => {
         tabBarSafe
         contentGap={space.sectionGap}
         hero={
-          <View>
+          <View style={styles.hero}>
+            <View style={styles.name}>
             <Text variant="h3" color="secondary">
               {greeting}
             </Text>
@@ -215,6 +217,8 @@ const Home = () => {
                 {firstName}
               </Text>
             ) : null}
+            </View>
+            <NewVideo />
           </View>
         }
         refreshControl={
@@ -292,6 +296,8 @@ const Home = () => {
 export default Home;
 
 const useStyles = makeStyles((c) => ({
+  hero: { flexDirection: "row", alignItems: "center", gap: space.iconText },
+  name: { flex: 1 },
   cardPlaceholder: {
     height: 260,
     borderRadius: radius.card,

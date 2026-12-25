@@ -1,46 +1,85 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { SharedValue, useAnimatedStyle } from "react-native-reanimated";
-import { fonts, Text, useTheme } from "../../../../design-system";
+import Animated, {
+  SharedValue,
+  useAnimatedStyle,
+} from "react-native-reanimated";
+import { fonts, Text } from "../../../../design-system";
 
-const ONE_WORD = 76;
-const SENTENCE = 44;
+const SHORT = 116;
+const LONG = 44;
+/** An extra bold letter is about this wide, in parts of its size. */
+const LETTER = 0.66;
+
+/** As big as the words fit: one word on one line, a sentence on two or three. */
+export function wordSize(text: string, width: number, height: number) {
+  const longest = Math.max(...text.split(" ").map((w) => w.length));
+  const fits = width / (longest * LETTER);
+  const wanted = text.includes(" ")
+    ? text.length > 24
+      ? LONG
+      : LONG * 1.25
+    : SHORT;
+  return Math.round(
+    Math.min(wanted, fits, height * (text.includes(" ") ? 0.056 : 0.14)),
+  );
+}
 
 interface LitWordProps {
   text: string;
+  size: number;
   /** How loud you are now, 0 to 1. */
   level: SharedValue<number>;
-  /** How much of it is lit, 0 to 1. */
+  /** How far your voice has come, 0 to 1. */
   lit: SharedValue<number>;
-  /** Reduced motion: the letters do not jump. */
+  /** Reduced motion: the letters do not move. */
   still: boolean;
 }
 
-/** One letter: white, and orange as far as your voice has reached. It jumps a little with the loudness. */
-const Letter: React.FC<Omit<LitWordProps, "text"> & { char: string; index: number; count: number; size: number }> = ({
-  char,
-  index,
-  count,
-  size,
-  level,
-  lit,
-  still,
-}) => {
-  const { colors } = useTheme();
-  const jump = useAnimatedStyle(() => ({
+/** One letter: thin while it waits, bold when your voice has reached it. */
+const Letter: React.FC<
+  Omit<LitWordProps, "text"> & { char: string; index: number; count: number }
+> = ({ char, index, count, size, level, lit, still }) => {
+  const lift = useAnimatedStyle(() => ({
     transform: [
-      { translateY: still ? 0 : -level.value * size * 0.2 * (0.6 + 0.4 * Math.sin(index * 1.9 + level.value * 5)) },
+      {
+        translateY: still
+          ? 0
+          : -level.value * size * 0.07 * (0.6 + 0.4 * Math.sin(index * 1.9)),
+      },
     ],
   }));
-  const glow = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, lit.value * count - index)) }));
-  const type = { fontFamily: fonts.extrabold, fontSize: size, lineHeight: size * 1.2, letterSpacing: -size * 0.035 };
+  const bold = useAnimatedStyle(() => ({
+    opacity: Math.max(0, Math.min(1, lit.value * count - index)),
+  }));
+  const thin = useAnimatedStyle(() => ({
+    opacity: 1 - Math.max(0, Math.min(1, lit.value * count - index)),
+  }));
+  const type = {
+    fontSize: size,
+    lineHeight: size * 1.16,
+    letterSpacing: -size * 0.035,
+  };
   return (
-    <Animated.View style={jump}>
-      <Text variant="screenTitle" color="primary" style={type} allowFontScaling={false}>
-        {char}
-      </Text>
-      <Animated.View style={[StyleSheet.absoluteFill, glow]}>
-        <Text variant="screenTitle" color={colors.action.primary} style={type} allowFontScaling={false}>
+    <Animated.View style={lift}>
+      <Animated.View style={bold}>
+        <Text
+          variant="screenTitle"
+          color="primary"
+          style={[type, { fontFamily: fonts.extrabold }]}
+          allowFontScaling={false}
+        >
+          {char}
+        </Text>
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, thin]}>
+        <Text
+          variant="screenTitle"
+          color="primary"
+          center
+          style={[type, { fontFamily: fonts.light }]}
+          allowFontScaling={false}
+        >
           {char}
         </Text>
       </Animated.View>
@@ -48,18 +87,27 @@ const Letter: React.FC<Omit<LitWordProps, "text"> & { char: string; index: numbe
   );
 };
 
-/** What you say, large, lit by your own voice. */
+/** What you say. Your voice makes it strong. */
 export const LitWord: React.FC<LitWordProps> = ({ text, ...voice }) => {
   const words = text.split(" ");
-  const size = words.length > 1 ? SENTENCE : ONE_WORD;
   const count = words.join("").length;
   const starts = words.map((_, i) => words.slice(0, i).join("").length);
   return (
-    <View accessible accessibilityLabel={`Your turn. Say: ${text}`} style={[styles.words, { columnGap: size * 0.26 }]}>
+    <View
+      accessible
+      accessibilityLabel={`Now you. Say: ${text}`}
+      style={[styles.words, { columnGap: voice.size * 0.25 }]}
+    >
       {words.map((word, w) => (
         <View key={w} style={styles.word}>
           {[...word].map((char, c) => (
-            <Letter key={c} char={char} index={starts[w] + c} count={count} size={size} {...voice} />
+            <Letter
+              key={c}
+              char={char}
+              index={starts[w] + c}
+              count={count}
+              {...voice}
+            />
           ))}
         </View>
       ))}
@@ -68,6 +116,6 @@ export const LitWord: React.FC<LitWordProps> = ({ text, ...voice }) => {
 };
 
 const styles = StyleSheet.create({
-  words: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
+  words: { flexDirection: "row", flexWrap: "wrap" },
   word: { flexDirection: "row" },
 });

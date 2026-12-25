@@ -1,6 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { addDays, format, isSameDay, startOfWeek } from "date-fns";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   runOnJS,
@@ -66,6 +66,7 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
   const [minutesComparison, setMinutesComparison] =
     useState<FlowComparisonSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const loadedFor = useRef<string | null>(null);
   // Which day's peek chip is open (null = none). Presentational only.
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
@@ -87,7 +88,9 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
         }
 
         if (!isActive) return;
-        setLoading(true);
+        // Grey only the first time. On a later visit the old numbers stay until
+        // the new ones are here: the grey rows are shorter and would move the page.
+        if (loadedFor.current !== user.id) setLoading(true);
 
         const [dailyResult, weeklyResult] = await Promise.allSettled([
           getDailyActivityStatsForTheWeek(user.id),
@@ -111,6 +114,7 @@ const WorldExplorationGraph: React.FC<WorldExplorationGraphProps> = ({
           console.error("Explore weekly report error:", weeklyResult.reason);
         }
 
+        loadedFor.current = user.id;
         setLoading(false);
       };
 

@@ -67,7 +67,7 @@ export interface PromoCardProps {
 
 /**
  * The single Home promo/nudge card — a flat, solid vivid-accent banner matching the
- * Explore card language (`PracticeGrid` / `LibrarySection`): a `colors.accent` fill,
+ * Explore card language (`PracticeGrid`): a `colors.accent` fill,
  * AA-correct `accentOn` ink, an `h2` title, subtle ink-circle texture,
  * and a dark-island CTA. No illustrations — sleek and content-first. The whole card is
  * the tap target; the CTA pill is a visual affordance.

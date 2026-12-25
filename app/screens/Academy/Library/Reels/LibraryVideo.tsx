@@ -1,8 +1,12 @@
-import { useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
+import {
+  useIsFocused,
+  useNavigation,
+  useRoute,
+} from "@react-navigation/native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityActionEvent,
-  ImageSourcePropType,
+  Image,
   Platform,
   Pressable,
   StatusBar,
@@ -24,19 +28,20 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Video, { VideoRef, ViewType } from "react-native-video";
-import { getPremiumVideoUrl, markTechniqueStage } from "../../../../api/library";
-import PressableScale from "../../../../components/PressableScale";
+import {
+  getPremiumVideoUrl,
+  markTechniqueStage,
+} from "../../../../api/library";
 import {
   Button,
   ErrorState,
+  easing,
   fonts,
   ForceDark,
-  Gradient,
   haptics,
   hitTarget,
   Icon,
   icons,
-  radius,
   size,
   space,
   spacing,
@@ -44,38 +49,47 @@ import {
   spring,
   Text,
   useTheme,
-  withAlpha,
 } from "../../../../design-system";
-import { LibStackNavigationProp, LibStackRouteProp } from "../../../../navigators/stacks/ExploreStack/LibraryStack/types";
+import {
+  LibStackNavigationProp,
+  LibStackRouteProp,
+} from "../../../../navigators/stacks/ExploreStack/LibraryStack/types";
+import { useLibraryWatchedStore } from "../../../../stores/libraryWatched";
 import { PARTS, TALL } from "./cuts";
 import { videoFrame } from "./frame";
-import { GreyOut } from "./GreyOut";
-import { LitWord } from "./LitWord";
+import { PartMarks } from "./PartMarks";
 import { Question } from "./Question";
-import { Room, VideoStill } from "./Room";
+import { ROOMS } from "./rooms";
+import { Room, TopShade, VideoStill } from "./Room";
+import { Turn } from "./Turn";
 import { useVoice } from "./useVoice";
 
 /** The big title of a part, in ms. */
 const TITLE_SHOWN = 2600;
 const SLIDE = 320;
-/** The word is full and the colour is back before the video goes on. */
+/** The words are full before the video goes on. */
 const GO_ON = 420;
 /** Time to see which row was right. */
 const ANSWER_SHOWN = 1500;
 /** No spinner for a wait nobody notices. */
 const SLOW_AFTER = 900;
 const DOCK = 54;
+const LIFT = 460;
+/** Where the soft dark begins, and where your words begin, in parts of the screen. */
+const DUSK = 0.38;
+const WORDS = 0.6;
 
 /** play: the video runs. say and ask: it stopped for you. end: all parts are done. */
 type Mode = "play" | "say" | "ask" | "end";
 
 /**
- * A Library video as short parts you swipe. It stops for you: your voice brings
- * the colour back, or you make a guess. Nothing is scored, nothing is kept, and
+ * A Library video as short parts you swipe. It stops for you: the picture
+ * moves up and your voice makes the words strong, or you make a guess. Nothing is scored, nothing is kept, and
  * only your own tap goes on.
  */
 const LibraryVideoScreen: React.FC = () => {
-  const { techniqueId, tutorialId } = useRoute<LibStackRouteProp<"LibraryVideo">>().params;
+  const { techniqueId, tutorialId } =
+    useRoute<LibStackRouteProp<"LibraryVideo">>().params;
   const navigation = useNavigation<LibStackNavigationProp<"LibraryVideo">>();
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
@@ -83,6 +97,7 @@ const LibraryVideoScreen: React.FC = () => {
   const still = useReducedMotion();
   const isFocused = useIsFocused();
   const parts = PARTS[techniqueId];
+  const markWatched = useLibraryWatchedStore((w) => w.markWatched);
   const page = colors.background.canvas;
   const white = colors.text.primary;
 
@@ -98,6 +113,8 @@ const LibraryVideoScreen: React.FC = () => {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [part, setPart] = useState(0);
+  /** Where the player is in the column. Only a swipe moves it: when one part runs into the next, nothing jumps. */
+  const [slot, setSlot] = useState(0);
   const [cutIndex, setCutIndex] = useState(0);
   const [mode, setMode] = useState<Mode>("play");
   const [picked, setPicked] = useState<number | null>(null);
@@ -108,14 +125,18 @@ const LibraryVideoScreen: React.FC = () => {
   const [done, setDone] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [slow, setSlow] = useState(false);
-  const [cover, setCover] = useState<ImageSourcePropType | null>(null);
   const cut = parts[part].segs[cutIndex];
 
   const drag = useSharedValue(0);
   const base = useSharedValue(0);
+  const played = useSharedValue(0);
+  const near = useSharedValue(0);
+  const [soon, setSoon] = useState(false);
   const veil = useSharedValue(0);
-  const grey = useSharedValue(0);
-  const voice = useVoice(mode === "say" && !done && isFocused, (cut.say ?? "").replace(/ /g, "").length);
+  const voice = useVoice(
+    mode === "say" && !done && isFocused,
+    (cut.say ?? "").replace(/ /g, "").length,
+  );
   const { closed, allowed, lit } = voice;
 
   const load = useCallback(() => {
@@ -134,10 +155,11 @@ const LibraryVideoScreen: React.FC = () => {
   }, []);
   useEffect(() => clearTimer, [clearTimer]);
 
+  /** `flow`: the video is already there and simply keeps running. */
   const run = useCallback(
-    (toPart: number, toCut: number) => {
+    (toPart: number, toCut: number, flow = false) => {
       clearTimer();
-      jumping.current = true;
+      jumping.current = !flow;
       leaving.current = false;
       setMode("play");
       setPicked(null);
@@ -145,11 +167,16 @@ const LibraryVideoScreen: React.FC = () => {
       setMoving(false);
       setDone(false);
       setPart(toPart);
+      setSoon(false);
+      if (toCut === 0) {
+        played.value = 0;
+        near.value = 0;
+      }
       setCutIndex(toCut);
-      player.current?.seek(parts[toPart].segs[toCut].a, 0);
+      if (!flow) player.current?.seek(parts[toPart].segs[toCut].a, 0);
       player.current?.resume();
     },
-    [parts, clearTimer],
+    [parts, clearTimer, played, near],
   );
 
   /** Slide to another part. Its own picture covers the player until the video has arrived there. */
@@ -173,38 +200,46 @@ const LibraryVideoScreen: React.FC = () => {
         if (mine !== turn.current) return;
         sliding.current = false;
         setArrived(false);
-        setCover(null);
         setTitled(true);
+        setSlot(slot + step);
         run(to, 0);
       };
-      drag.value = withTiming(-step * height, { duration: still ? 0 : SLIDE }, () => {
-        base.value = to * height;
-        drag.value = 0;
-        runOnJS(land)();
-      });
+      drag.value = withTiming(
+        -step * height,
+        { duration: still ? 0 : SLIDE },
+        () => {
+          base.value = (slot + step) * height;
+          drag.value = 0;
+          runOnJS(land)();
+        },
+      );
     },
-    [part, parts, drag, base, height, still, run, clearTimer, closed],
+    [part, slot, parts, drag, base, height, still, run, clearTimer, closed],
   );
 
-  const next = useCallback(() => {
-    if (cutIndex < parts[part].segs.length - 1) run(part, cutIndex + 1);
-    else if (part < parts.length - 1) slide(1);
-    else {
-      const holds = parts.flatMap((q) => q.segs).flatMap((q) => (q.hold ? [q.hold] : []));
-      setCover(holds.pop() ?? null);
-      setMode("end");
-      markTechniqueStage(techniqueId, "learn").catch(() => {});
-    }
-  }, [cutIndex, part, parts, run, slide, techniqueId]);
+  /** The video goes on by itself. A new part only shows its title. */
+  const next = useCallback(
+    (flow: boolean) => {
+      if (cutIndex < parts[part].segs.length - 1) run(part, cutIndex + 1, flow);
+      else if (part < parts.length - 1) {
+        setTitled(true);
+        run(part + 1, 0, flow);
+      } else {
+        setMode("end");
+        markWatched(techniqueId);
+        markTechniqueStage(techniqueId, "learn").catch(() => {});
+      }
+    },
+    [cutIndex, part, parts, run, techniqueId, markWatched],
+  );
 
   /** The cut is over: your turn, or straight on. */
   const stop = () => {
     if (!cut.say && !cut.ask) {
-      next();
+      next(true);
       return;
     }
     player.current?.pause();
-    setCover(cut.hold ?? null);
     setMode(cut.say ? "say" : "ask");
   };
 
@@ -219,7 +254,7 @@ const LibraryVideoScreen: React.FC = () => {
     timer.current = setTimeout(
       async () => {
         await closed();
-        if (mine === turn.current) next();
+        if (mine === turn.current) next(false);
       },
       still ? 0 : GO_ON,
     );
@@ -230,23 +265,26 @@ const LibraryVideoScreen: React.FC = () => {
     clearTimer();
     haptics.selection();
     setPicked(i);
-    timer.current = setTimeout(next, ANSWER_SHOWN);
+    timer.current = setTimeout(() => next(false), ANSWER_SHOWN);
   };
 
   const again = () => {
     setTitled(true);
     setArrived(false);
-    setCover(null);
-    base.value = 0;
     run(0, 0);
   };
 
   useEffect(() => {
-    veil.value = withTiming(mode === "play" ? 0 : 1, { duration: 260 });
-    // Without the microphone nothing could bring the colour back, so it stays.
-    const on = mode === "say" && allowed;
-    grey.value = withTiming(on ? 1 : 0, { duration: on ? 420 : 200 });
-  }, [mode, allowed, veil, grey]);
+    veil.value = withTiming(mode === "play" ? 0 : 1, {
+      duration: still ? 0 : LIFT,
+      easing: easing.inOut,
+    });
+  }, [mode, still, veil]);
+
+  // Without the microphone nothing could make the words strong, so they start that way.
+  useEffect(() => {
+    if (mode === "say" && !allowed) lit.value = 1;
+  }, [mode, allowed, lit]);
 
   useEffect(() => {
     if (!arrived) return;
@@ -254,7 +292,12 @@ const LibraryVideoScreen: React.FC = () => {
     return () => clearTimeout(t);
   }, [arrived, part]);
 
-  const waiting = !failed && mode === "play" && !stopped && !moving && (!url || !arrived || buffering);
+  const waiting =
+    !failed &&
+    mode === "play" &&
+    !stopped &&
+    !moving &&
+    (!url || !arrived || buffering);
   useEffect(() => {
     if (!waiting) {
       setSlow(false);
@@ -264,47 +307,103 @@ const LibraryVideoScreen: React.FC = () => {
     return () => clearTimeout(t);
   }, [waiting]);
 
+  const speaking = mode === "say";
   const pan = Gesture.Pan()
     .activeOffsetY([-14, 14])
     .failOffsetX([-24, 24])
     .onUpdate((e) => {
-      drag.value = e.translationY;
+      // On your turn a swipe up goes on in the same video, so the page only gives a little.
+      drag.value =
+        speaking && e.translationY < 0 ? e.translationY * 0.15 : e.translationY;
     })
     .onEnd((e) => {
-      if (e.translationY < -90 || e.velocityY < -700) runOnJS(slide)(1);
+      const up = e.translationY < -90 || e.velocityY < -700;
+      if (up && speaking) {
+        drag.value = withSpring(0, spring.gentle);
+        runOnJS(goOn)();
+      } else if (up) runOnJS(slide)(1);
       else if (e.translationY > 90 || e.velocityY > 700) runOnJS(slide)(-1);
       else drag.value = withSpring(0, spring.gentle);
     });
 
-  const column = useAnimatedStyle(() => ({ transform: [{ translateY: drag.value - base.value }] }));
+  const column = useAnimatedStyle(() => ({
+    transform: [{ translateY: drag.value - base.value }],
+  }));
   const shade = useAnimatedStyle(() => ({ opacity: veil.value }));
-  const dots = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.abs(drag.value) / 60) }));
+  const dots = useAnimatedStyle(() => ({
+    opacity: (1 - Math.min(1, Math.abs(drag.value) / 60)) * (1 - veil.value),
+  }));
 
   const frame = videoFrame(TALL.has(techniqueId), width, height, insets.bottom);
-  const room = <Room techniqueId={techniqueId} frame={frame} width={width} height={height} insets={insets} />;
-  const arrive = still ? FadeIn.duration(160) : FadeInDown.springify().damping(14);
+  /** On your turn the person moves up, so that nothing covers them. A tall video already has them high enough. */
+  const up = Math.max(0, frame.y - insets.top * 0.2);
+  const lift = useAnimatedStyle(() => ({
+    transform: [{ translateY: -up * veil.value }],
+  }));
+  const rising = useAnimatedStyle(() => ({
+    opacity: 0.3 + 0.7 * near.value,
+    transform: [
+      {
+        translateY:
+          (1 - near.value) *
+          (1 - near.value) *
+          (insets.bottom + DOCK + spacing["3xl"]),
+      },
+    ],
+  }));
+  const room = (
+    <Room
+      techniqueId={techniqueId}
+      frame={frame}
+      width={width}
+      height={height}
+      insets={insets}
+    />
+  );
+  const arrive = still
+    ? FadeIn.duration(160)
+    : FadeInDown.springify().damping(14);
   const dock = [styles.dock, { bottom: insets.bottom + DOCK }];
-  const said = [...new Set(parts.flatMap((q) => q.segs).flatMap((q) => (q.say ? [q.say] : [])))];
+  const said = [
+    ...new Set(
+      parts.flatMap((q) => q.segs).flatMap((q) => (q.say ? [q.say] : [])),
+    ),
+  ];
   const long = said.join("").length > 50;
 
-  const neighbour = (i: number) =>
-    parts[i] ? (
+  const after = parts[part].segs[cutIndex + 1];
+  const nextLine =
+    after?.say ??
+    (after ? parts[part].title : (parts[part + 1]?.title ?? "Your words"));
+
+  const neighbour = (step: 1 | -1) => {
+    const i = part + step;
+    return parts[i] ? (
       <View
-        key={i}
+        key={slot + step}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.part, { top: i * height, width, height, backgroundColor: page }]}
+        style={[
+          styles.part,
+          { top: (slot + step) * height, width, height, backgroundColor: page },
+        ]}
       >
         <VideoStill source={parts[i].still} frame={frame} />
         {room}
+        <TopShade height={insets.top + 110} />
         <PartTitle text={parts[i].title} bottom={insets.bottom} />
       </View>
     ) : null;
+  };
 
   if (failed) {
     return (
       <View style={[styles.screen, styles.middle, { backgroundColor: page }]}>
-        <ErrorState title="The video did not load" message="Check your connection and try again." onRetry={load} />
+        <ErrorState
+          title="The video did not load"
+          message="Check your connection and try again."
+          onRetry={load}
+        />
         <BackButton top={insets.top} onPress={navigation.goBack} />
       </View>
     );
@@ -315,7 +414,7 @@ const LibraryVideoScreen: React.FC = () => {
       {isFocused ? <StatusBar barStyle="light-content" /> : null}
       <GestureDetector gesture={pan}>
         <Animated.View style={[{ width, height }, column]}>
-          {neighbour(part - 1)}
+          {neighbour(-1)}
           <Pressable
             // While it is your turn, a screen reader must reach the word and the buttons inside.
             accessible={mode === "play"}
@@ -328,17 +427,30 @@ const LibraryVideoScreen: React.FC = () => {
             onPress={() => {
               if (mode === "play") setStopped((v) => !v);
             }}
-            style={[styles.part, { top: part * height, width, height, backgroundColor: page }]}
+            style={[
+              styles.part,
+              { top: slot * height, width, height, backgroundColor: page },
+            ]}
           >
-            <View style={[StyleSheet.absoluteFill, styles.isolated]}>
+            <Animated.View style={[{ width, height }, lift]}>
               {url ? (
                 <Video
                   ref={player}
                   source={{ uri: url, type: "m3u8" }}
-                  style={[styles.layer, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
+                  style={[
+                    styles.layer,
+                    {
+                      left: frame.x,
+                      top: frame.y,
+                      width: frame.width,
+                      height: frame.height,
+                    },
+                  ]}
                   resizeMode="cover"
                   // On Android only this view can move, be clipped and be coloured like the others.
-                  viewType={Platform.OS === "android" ? ViewType.TEXTURE : undefined}
+                  viewType={
+                    Platform.OS === "android" ? ViewType.TEXTURE : undefined
+                  }
                   paused={mode !== "play" || stopped || moving || !isFocused}
                   ignoreSilentSwitch="ignore"
                   progressUpdateInterval={50}
@@ -349,45 +461,80 @@ const LibraryVideoScreen: React.FC = () => {
                     if (mode === "play" && !sliding.current) stop();
                   }}
                   onProgress={({ currentTime: t }) => {
-                    if (mode !== "play" || sliding.current || t < cut.a - 0.5 || t > cut.b + 1.2) return;
+                    if (
+                      mode !== "play" ||
+                      sliding.current ||
+                      t < cut.a - 0.5 ||
+                      t > cut.b + 1.2
+                    )
+                      return;
                     if (jumping.current && t > cut.a + 0.06) {
                       jumping.current = false;
                       setArrived(true);
-                      setCover(null);
                     }
-                    if (!jumping.current && t >= cut.b - 0.05) stop();
+                    if (jumping.current) return;
+                    const from = parts[part].segs[0].a;
+                    const to = parts[part].segs[parts[part].segs.length - 1].b;
+                    played.value = withTiming(
+                      Math.min(1, (t - from) / (to - from)),
+                      { duration: 80 },
+                    );
+                    const last = parts[part].segs[parts[part].segs.length - 1];
+                    setSoon(to - t < 5 && !last.say && !last.ask);
+                    near.value = withTiming(
+                      Math.max(0, Math.min(1, (t - to + 5) / 5)),
+                      { duration: 90 },
+                    );
+                    if (t >= cut.b - 0.05) stop();
                   }}
                 />
               ) : null}
-              {arrived ? null : <VideoStill source={parts[part].still} frame={frame} />}
-              {cover ? (
-                <Animated.View
-                  key={String(cover)}
-                  pointerEvents="none"
-                  entering={FadeIn.duration(90)}
-                  exiting={FadeOut.duration(140)}
-                  style={StyleSheet.absoluteFill}
-                >
-                  <VideoStill source={cover} frame={frame} />
-                </Animated.View>
-              ) : null}
+              {arrived ? null : (
+                <VideoStill source={parts[part].still} frame={frame} />
+              )}
               {room}
-              <GreyOut on={grey} lit={lit} width={width} height={height} />
-            </View>
+            </Animated.View>
+            <TopShade height={insets.top + 110} />
 
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shade]}>
-              <Gradient
-                colors={[withAlpha(page, 0.06), withAlpha(page, 0.12), withAlpha(page, 0.9), page]}
-                locations={[0, 0.48, 0.76, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0, y: 1 }}
-                style={StyleSheet.absoluteFill}
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, shade]}
+            >
+              <Image
+                source={ROOMS[techniqueId].dusk}
+                resizeMode="stretch"
+                style={[
+                  styles.layer,
+                  {
+                    left: 0,
+                    top: height * DUSK,
+                    width,
+                    height: height * (1 - DUSK),
+                  },
+                ]}
+                fadeDuration={0}
               />
             </Animated.View>
 
             {titled && mode === "play" ? (
-              <Animated.View pointerEvents="none" exiting={FadeOut.duration(260)} style={StyleSheet.absoluteFill}>
+              <Animated.View
+                pointerEvents="none"
+                exiting={FadeOut.duration(260)}
+                style={StyleSheet.absoluteFill}
+              >
                 <PartTitle text={parts[part].title} bottom={insets.bottom} />
+              </Animated.View>
+            ) : null}
+
+            {soon && mode === "play" && parts[part + 1] ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, still ? undefined : rising]}
+              >
+                <PartTitle
+                  text={parts[part + 1].title}
+                  bottom={insets.bottom}
+                />
               </Animated.View>
             ) : null}
 
@@ -405,37 +552,58 @@ const LibraryVideoScreen: React.FC = () => {
             {mode === "say" ? (
               <Animated.View
                 key={`${part}-${cutIndex}`}
-                entering={arrive}
+                entering={FadeIn.delay(still ? 0 : LIFT / 2).duration(260)}
                 exiting={FadeOut.duration(160)}
-                style={[dock, styles.say]}
+                style={[
+                  styles.turn,
+                  { top: height * WORDS, bottom: insets.bottom + spacing.xs },
+                ]}
               >
-                <LitWord text={cut.say!} level={voice.level} lit={lit} still={still} />
-                <PressableScale
-                  onPress={goOn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go on"
-                  style={[styles.goOn, { backgroundColor: colors.action.primary }]}
-                >
-                  <Icon name={icons.forward} size={28} color={colors.action.onPrimary} />
-                </PressableScale>
+                <Turn
+                  text={cut.say!}
+                  next={nextLine}
+                  level={voice.level}
+                  lit={lit}
+                  still={still}
+                  width={width}
+                  height={height}
+                  onGoOn={goOn}
+                />
               </Animated.View>
             ) : null}
 
             {mode === "ask" && cut.ask ? (
-              <Animated.View entering={arrive} exiting={FadeOut.duration(160)} style={dock}>
+              <Animated.View
+                entering={arrive}
+                exiting={FadeOut.duration(160)}
+                style={dock}
+              >
                 <Question ask={cut.ask} picked={picked} onPick={choose} />
               </Animated.View>
             ) : null}
 
             {mode === "end" ? (
-              <Animated.View entering={FadeIn.duration(260)} style={[dock, styles.end]}>
+              <Animated.View
+                entering={FadeIn.duration(260)}
+                style={[dock, styles.end]}
+              >
                 <View style={styles.said}>
                   {said.map((words, i) => (
                     <Animated.View
                       key={words}
-                      entering={still ? undefined : FadeInDown.delay(120 + i * 70).springify().damping(13)}
+                      entering={
+                        still
+                          ? undefined
+                          : FadeInDown.delay(120 + i * 70)
+                              .springify()
+                              .damping(13)
+                      }
                     >
-                      <Text variant="h1" color={colors.action.primary} style={long ? styles.saidLong : styles.saidShort}>
+                      <Text
+                        variant="h1"
+                        color={colors.action.primary}
+                        style={long ? styles.saidLong : styles.saidShort}
+                      >
                         {words}
                       </Text>
                     </Animated.View>
@@ -445,32 +613,21 @@ const LibraryVideoScreen: React.FC = () => {
               </Animated.View>
             ) : null}
           </Pressable>
-          {neighbour(part + 1)}
+          {neighbour(1)}
         </Animated.View>
       </GestureDetector>
 
       {slow ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle]}>
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.middle]}
+        >
           <Spinner />
         </View>
       ) : null}
 
-      <Animated.View
-        pointerEvents="none"
-        accessible
-        accessibilityLabel={`Part ${part + 1} of ${parts.length}`}
-        style={[styles.dots, { bottom: insets.bottom + 18 }, dots]}
-      >
-        {parts.map((q, i) => (
-          <View
-            key={q.title}
-            style={[
-              styles.dot,
-              i === part && styles.dotNow,
-              { backgroundColor: i <= part ? colors.action.primary : withAlpha(white, 0.4) },
-            ]}
-          />
-        ))}
+      <Animated.View pointerEvents="none" style={[styles.marks, dots]}>
+        <PartMarks count={parts.length} now={part} played={played} />
       </Animated.View>
       <BackButton top={insets.top} onPress={navigation.goBack} />
     </View>
@@ -482,15 +639,24 @@ const PART_ACTIONS = [
   { name: "previousPart", label: "Previous part" },
 ];
 
-const PartTitle: React.FC<{ text: string; bottom: number }> = ({ text, bottom }) => (
-  <View pointerEvents="none" style={[styles.title, { bottom: bottom + DOCK + spacing.md }]}>
+const PartTitle: React.FC<{ text: string; bottom: number }> = ({
+  text,
+  bottom,
+}) => (
+  <View
+    pointerEvents="none"
+    style={[styles.title, { bottom: bottom + DOCK + spacing.md }]}
+  >
     <Text variant="screenTitle" color="primary" style={styles.titleText}>
       {text}
     </Text>
   </View>
 );
 
-const BackButton: React.FC<{ top: number; onPress: () => void }> = ({ top, onPress }) => {
+const BackButton: React.FC<{ top: number; onPress: () => void }> = ({
+  top,
+  onPress,
+}) => {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -521,27 +687,32 @@ const styles = StyleSheet.create({
   screen: { flex: 1, overflow: "hidden" },
   middle: { alignItems: "center", justifyContent: "center" },
   layer: { position: "absolute" },
-  isolated: { isolation: "isolate" },
+  turn: { position: "absolute", left: spacing.xl, right: spacing.xl },
   part: { position: "absolute", left: 0, overflow: "hidden" },
   dock: { position: "absolute", left: spacing.xl, right: spacing.xl },
-  say: { alignItems: "center" },
-  goOn: {
-    width: 64,
-    height: 64,
-    marginTop: spacing.lg,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   end: { gap: spacing["2xl"] },
   said: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md },
-  saidShort: { fontFamily: fonts.extrabold, fontSize: 32, lineHeight: 40, letterSpacing: -1 },
-  saidLong: { fontFamily: fonts.extrabold, fontSize: 22, lineHeight: 32, letterSpacing: -0.5 },
+  saidShort: {
+    fontFamily: fonts.extrabold,
+    fontSize: 32,
+    lineHeight: 40,
+    letterSpacing: -1,
+  },
+  saidLong: {
+    fontFamily: fonts.extrabold,
+    fontSize: 22,
+    lineHeight: 32,
+    letterSpacing: -0.5,
+  },
   title: { position: "absolute", left: spacing.xl, right: spacing["5xl"] },
   titleText: { fontFamily: fonts.extrabold, letterSpacing: -1.2 },
-  dots: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: spacing.sm },
-  dot: { width: 7, height: 7, borderRadius: radius.full },
-  dotNow: { width: 24 },
+  marks: {
+    position: "absolute",
+    right: spacing.md,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+  },
   back: {
     position: "absolute",
     left: space.screenX,

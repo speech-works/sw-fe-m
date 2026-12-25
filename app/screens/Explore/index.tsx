@@ -11,7 +11,7 @@ import { useSessionStore } from "../../stores/session";
 import { useUserStore } from "../../stores/user";
 import { SchemeStatusBar, useTheme, useMotion, useNavBarInset, spacing, space, radius, size, PageHeader } from "../../design-system";
 import { purchasesAvailable } from "../../services/purchases";
-import LibrarySection from "./components/LibrarySection";
+import LibraryRow from "./components/LibraryRow";
 import PracticeGrid from "./components/PracticeGrid";
 import ProgramsEntryCard from "./components/ProgramsEntryCard";
 import ReachEntryRow from "./components/ReachEntryRow";
@@ -174,9 +174,9 @@ const Explore = () => {
             </Animated.View>
           ) : null}
 
-          {/* Inline Library Section */}
+          {/* The Library videos themselves */}
           <Animated.View entering={m.stagger(canSell ? 3 : 2)} style={styles.section}>
-            <LibrarySection onLayoutCapture={() => {}} />
+            <LibraryRow />
           </Animated.View>
         </Pressable>
       </ScrollView>
