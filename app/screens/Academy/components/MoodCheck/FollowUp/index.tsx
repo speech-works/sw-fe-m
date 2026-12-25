@@ -45,6 +45,8 @@ import ExpressYourself, {
 } from "./components/ExpressYourself";
 import { getPracticeSuggestions } from "../../../../../api/recommendations";
 import { PracticeSuggestion } from "../../../../../api/recommendations/types";
+import { BREATHING_TECHNIQUE_ID } from "../../../../../constants/breathing";
+import { NeedsPage } from "./NeedsPage";
 import SyncLoader from "../../../../../components/SyncLoader";
 
 import { MoodAvatarLive } from "../MoodAvatar";
@@ -190,7 +192,7 @@ const FollowUp = () => {
     PracticeSuggestion[]
   >([]);
   const [isLoadingRecommendations, setIsLoadingRecommendations] =
-    useState(false);
+    useState(true);
   const [expressionType, setExpressionType] =
     useState<EXPRESSION_TYPE_ENUM | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -459,6 +461,23 @@ const FollowUp = () => {
     }
   };
 
+  const openSuggestion = (rec: PracticeSuggestion) => {
+    const config = getActivityConfig(rec);
+    navigation.navigate({
+      name: config.action as any,
+      params: config.action === "TechniquePage" ? {
+        ...config.params,
+        techniqueName: rec.title,
+        stage: "TUTORIAL",
+        from: "MOOD_CHECK"
+      } : {
+        ...config.params,
+        mood: config.action === "MeditationPractice" ? mood : undefined,
+        from: "MOOD_CHECK"
+      }
+    });
+  };
+
   useEffect(() => {
     const onBackPress = () => {
       requestNavigateHome();
@@ -488,8 +507,20 @@ const FollowUp = () => {
     setPendingSheet(null);
   };
 
+  const low = mood === MoodType.SAD || mood === MoodType.ANGRY;
+
   return (
     <>
+      {low && submitted ? (
+        <NeedsPage
+          pageColor={colors.accent[accentKey]}
+          loading={isLoadingRecommendations}
+          suggestions={recommendations}
+          onPick={openSuggestion}
+          onBreathe={() => navigation.navigate("BreathingPractice", { id: BREATHING_TECHNIQUE_ID.RESET, from: "MOOD_CHECK" } as any)}
+          onLeave={navigateToHome}
+        />
+      ) : (
       <ScreenView style={styles.screenView}>
         <SchemeStatusBar />
         {/* Dark canvas background */}
@@ -578,21 +609,7 @@ const FollowUp = () => {
                           activeOpacity={0.9}
                           accessibilityRole="button"
                           accessibilityLabel={rec.title}
-                          onPress={() => {
-                            navigation.navigate({
-                              name: config.action as any,
-                              params: config.action === "TechniquePage" ? {
-                                ...config.params,
-                                techniqueName: rec.title,
-                                stage: "TUTORIAL",
-                                from: "MOOD_CHECK"
-                              } : {
-                                ...config.params,
-                                mood: config.action === "MeditationPractice" ? mood : undefined,
-                                from: "MOOD_CHECK"
-                              }
-                            });
-                          }}
+                          onPress={() => openSuggestion(rec)}
                         >
                           <Gradient
                             token={config.gradientToken}
@@ -711,6 +728,7 @@ const FollowUp = () => {
           </CustomScrollView>
         </View>
       </ScreenView>
+      )}
 
       <ExpressYourself
         moodType={mood}
