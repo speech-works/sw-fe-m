@@ -13,6 +13,7 @@ export const ASYNC_KEYS_NAME = {
   SW_ZSTORE_ONBOARDING: "SW_ZSTORE_ONBOARDING",
   // Which of the two later start questions were already asked.
   SW_ZSTORE_START_ASKED: "SW_ZSTORE_START_ASKED",
+  SW_ZSTORE_UNSENT_PRACTICES: "SW_ZSTORE_UNSENT_PRACTICES",
   // Which Library videos were watched to the end.
   SW_ZSTORE_LIBRARY_WATCHED: "SW_ZSTORE_LIBRARY_WATCHED",
   SW_ZSTORE_TRENDS: "SW_ZSTORE_TRENDS",

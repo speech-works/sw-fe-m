@@ -13,7 +13,9 @@ import { EVENT_NAMES } from "../../stores/events/constants";
 import { isOutOfEnergy } from "../../util/functions/energy";
 import { dispatchCustomEvent } from "../../util/functions/events";
 import { useCelebrationStore } from "../../stores/celebration";
+import { useUnsentPracticesStore } from "../../stores/unsentPractices";
 import { useUserStore } from "../../stores/user";
+import { gotNoAnswer } from "../../util/functions/sendUnsentPractices";
 
 interface CreateActivitySessionReq {
   sessionId?: string; // Optional: backend handles auto-session creation
@@ -181,6 +183,7 @@ export async function completePracticeActivity({
   reframe,
   reframes,
   completionNotes,
+  needsAnswer = false,
 }: UpdateActivityReq & {
   /** Fluency tools actually activated during this activity (DAF/Chorus/...). */
   toolsUsed?: ToolType[];
@@ -190,16 +193,17 @@ export async function completePracticeActivity({
   reframes?: ReframeReply[];
   /** Drills only: what the person wrote in the box. Saved with the step. */
   completionNotes?: string;
+  /** Calls only: the server decides whether it counts, so it cannot be sent later. */
+  needsAnswer?: boolean;
 }): Promise<PracticeActivity> {
+  const requestBody: any = {
+    userId,
+  };
   try {
     // Snapshot pre-completion XP/level so DonePractice can diff a fresh
     // /users/me and celebrate a level-up (XP is awarded server-side). Bound to
     // this activity's id so only THIS completion's success screen can consume it.
     useCelebrationStore.getState().capture(id);
-
-    const requestBody: any = {
-      userId,
-    };
 
     if (packId) requestBody.packId = packId;
     if (moduleId) requestBody.moduleId = moduleId;
@@ -230,6 +234,11 @@ export async function completePracticeActivity({
     // flow gets it with no per-caller wiring.
     return response.data;
   } catch (error) {
+    if (!needsAnswer && gotNoAnswer(error)) {
+      // No internet. The practice is done: keep it on the phone and send it later.
+      useUnsentPracticesStore.getState().keep(id, requestBody);
+      return { id, status: "COMPLETED", completedAt: new Date() } as PracticeActivity;
+    }
     console.error("Error completing practice activity:", error);
     throw error;
   }

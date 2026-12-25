@@ -8,6 +8,8 @@ import { sendLateAnswers } from "../../util/functions/sendLateAnswers";
 import { useSendLateAnswers } from "../useSendLateAnswers";
 
 jest.mock("../../api/onboarding", () => ({ submitOnboardingAnswers: jest.fn() }));
+// Its own test: sendUnsentPractices.test.ts.
+jest.mock("../../util/functions/sendUnsentPractices", () => ({ sendUnsentPractices: jest.fn() }));
 const submit = submitOnboardingAnswers as jest.Mock;
 const asked = () => useStartAskedStore.getState();
 const offline = () => submit.mockRejectedValueOnce(new Error("offline"));

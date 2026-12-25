@@ -22,6 +22,7 @@ import {
 import Reminder from "../Reminder";
 import { MOMENTS, START_KEYS, type Moment } from "../../../../../constants/startQuestions";
 import { useStartAskedStore } from "../../../../../stores/startAsked";
+import { useUnsentPracticesStore } from "../../../../../stores/unsentPractices";
 import { sendLateAnswers } from "../../../../../util/functions/sendLateAnswers";
 import { StepBox } from "./StepBox";
 import { phoneTime, setDailyReminder } from "./setDailyReminder";
@@ -181,8 +182,11 @@ const DonePractice = ({
   const hasReminder = useReminderStore((s) =>
     s.reminders.some((r) => r.active && !isSpentOneTime(r, Date.now())),
   );
+  const doneId = activityId ?? completedId;
+  /** Finished without internet and still on the phone. The line goes when it is sent. */
+  const unsent = useUnsentPracticesStore((s) => !!doneId && doneId in s.unsent);
   const openedCall = useCelebrationStore(
-    (s) => openedByThis(s.callOpenedBy, activityId ?? completedId),
+    (s) => openedByThis(s.callOpenedBy, doneId),
   );
   // The situation Home suggests. Without it the call screen picks one itself.
   const callSituation = useRef<string | undefined>(undefined);
@@ -218,6 +222,8 @@ const DonePractice = ({
       from !== "MOOD_CHECK" &&
       !hasReminder &&
       !openedCall &&
+      // One thing at a time: without internet, asked after the next practice.
+      !unsent &&
       useStartAskedStore.persist.hasHydrated() &&
       !useStartAskedStore.getState().moment,
   );
@@ -298,6 +304,10 @@ const DonePractice = ({
             {isAborted ? (
               <Text variant="body" color="secondary" center>
                 {`Every effort is a step forward. You can always return to your ${practiceName} when you feel ready.`}
+              </Text>
+            ) : unsent ? (
+              <Text variant="body" color="secondary" center>
+                No internet. Your practice is saved. Connect today so it counts for today.
               </Text>
             ) : null}
           </View>

@@ -368,6 +368,7 @@ const PhoneCall = () => {
         userId,
         packId: packContext?.packId,
         moduleId: packContext?.moduleId,
+        needsAnswer: true,
       });
 
       updateActivity(activityId, {

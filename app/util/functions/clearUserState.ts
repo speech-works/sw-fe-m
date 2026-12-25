@@ -58,6 +58,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       { useActivityStore },
       { useReminderStore },
       { useStartAskedStore },
+      { useUnsentPracticesStore },
       { useLibraryWatchedStore },
       { useOnboardingDraftStore },
       { useOnboardingNudgeStore },
@@ -74,6 +75,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       import("../../stores/activity"),
       import("../../stores/reminders"),
       import("../../stores/startAsked"),
+      import("../../stores/unsentPractices"),
       import("../../stores/libraryWatched"),
       import("../../stores/onboardingDraft"),
       import("../../stores/onboardingNudge"),
@@ -93,6 +95,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       // user's reminders can't fire for the next account on a shared device.
       ["reminders", () => useReminderStore.getState().removeAll()],
       ["startAsked", () => useStartAskedStore.getState().reset()],
+      ["unsentPractices", () => useUnsentPracticesStore.getState().reset()],
       ["libraryWatched", () => useLibraryWatchedStore.getState().reset()],
       // Act-1 answers are health-adjacent and live on-device before signup;
       // they must not survive a logout on a shared phone.

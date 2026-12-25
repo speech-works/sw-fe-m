@@ -94,7 +94,8 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
         Delete your account?
       </Text>
       <Text variant="bodySm" color="secondary" center style={styles.body}>
-        Erases your recordings, progress, and history. This can't be undone.
+        This deletes your practice, recordings, calls and the programs you
+        bought. It cannot be undone. Restore Purchases cannot bring them back.
       </Text>
 
       {renewal ? (
