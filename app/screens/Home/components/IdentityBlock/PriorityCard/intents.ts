@@ -130,14 +130,6 @@ export const PRIORITY_CARD_INTENTS: Record<
   /** A bare tab, no stack, no params. */
   BUDDY: (nav) => nav.navigate("Root", { screen: ROUTE_NAMES.COMMUNITY }),
 
-  /**
-   * Registered in BOTH HomeStack and ExploreStack. From Home the bare name
-   * resolves within the Home stack, which is what the Level card already relies
-   * on, so it is deliberately NOT routed through Explore.
-   */
-  PROGRESS: (nav, params) =>
-    nav.navigate("ProgressDetail", { scrollTo: params?.scrollTo ?? "growth" }),
-
   /** Root-level siblings of the tab navigator. */
   AVATAR_STUDIO: (nav) => nav.navigate("AvatarStudio"),
 

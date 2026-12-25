@@ -126,7 +126,7 @@ const framePath = () => {
  * ring: no blob, the figure cut by a circle (the inside of Home's level ring). Every hat and hair in the kit clears the
  * circle (founder pin, 24 Dec 2026; the tallest, the cowboy hat, by 6 units), and the body runs on past its lower arc, so
  * the bottom never shows, also while the figure breathes. Measure all hats and hair again before changing it.
- * edge (option mock only, not used by any screen): no blob, no frame; the box's own bottom edge ends the body.
+ * edge (the card at the top of Settings): no blob, no frame; the box's own bottom edge ends the body.
  */
 export const RING = { cx: 160, cy: 150, r: 164 };
 export const EDGE_BOX = { x: -10, y: -30, s: 340 };

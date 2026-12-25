@@ -39,11 +39,14 @@ export function PlannedDayPicker({
   value,
   onChange,
   bare = false,
+  centered = false,
 }: {
   value: string;
   onChange: (day: string) => void;
   /** Just the picker, with no label or panel, for a card that says it already. */
   bare?: boolean;
+  /** With `bare`: in the middle, under a centred question. */
+  centered?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const [androidOpen, setAndroidOpen] = useState(false);
@@ -52,7 +55,7 @@ export function PlannedDayPicker({
   latest.setDate(latest.getDate() + MAX_PLAN_DAYS);
 
   return (
-    <View style={bare ? styles.bare : [styles.root, { backgroundColor: colors.surface.controlOnPage }]}>
+    <View style={bare ? (centered ? styles.centered : styles.bare) : [styles.root, { backgroundColor: colors.surface.controlOnPage }]}>
       {bare ? null : (
         <Text variant="bodySm" color="secondary" style={styles.label}>
           Which day? You get a reminder that morning.
@@ -112,6 +115,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginLeft: Platform.OS === "ios" ? -spacing.md : 0,
   },
+  centered: { flexDirection: "row", justifyContent: "center" },
   label: { flex: 1 },
   androidButton: {
     paddingHorizontal: spacing.md,

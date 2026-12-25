@@ -8,6 +8,11 @@ import PracticeComposer from "../screens/PracticeComposer";
 import Resources from "../screens/Resources";
 import ShareMomentScreen from "../screens/ShareMoment";
 import AvatarStudio from "../screens/AvatarStudio";
+import ComingUp from "../screens/HardMoments/ComingUp";
+import KindWords from "../screens/HardMoments/KindWords";
+import OwnCall from "../screens/HardMoments/OwnCall";
+import WhatHappened from "../screens/HardMoments/WhatHappened";
+import PhoneCall from "../screens/Academy/DailyPractice/pages/Exposure/PhoneCall";
 import { navigationRef } from "../util/functions/navigation";
 // The Pip lab: dev builds open it from the dev menu. A release build made with EXPO_PUBLIC_PIP_LAB=1 (speed checks on a real phone)
 // opens it at start. Normal release builds do not register it.
@@ -65,6 +70,13 @@ export default function AppNavigator() {
       {/* The avatar editor — root-registered so Home's identity card (and later
           Settings) reach it by name from any stack. */}
       <Stack.Screen name="AvatarStudio" component={AvatarStudio} />
+      {/* Hard moments: opened from Explore and from Home's card. */}
+      <Stack.Screen name="ComingUp" component={ComingUp} />
+      <Stack.Screen name="WhatHappened" component={WhatHappened} />
+      <Stack.Screen name="KindWords" component={KindWords} />
+      <Stack.Screen name="OwnCall" component={OwnCall} />
+      {/* A screen of its own, so it never meets a call page left open in Explore. */}
+      <Stack.Screen name="OwnCallPhone" component={PhoneCall} options={{ gestureEnabled: false }} />
     </Stack.Navigator>
     {/* A page from the Home folder fills the phone while its screen opens under it. */}
     <PageCoverHost />

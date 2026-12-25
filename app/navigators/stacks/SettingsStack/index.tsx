@@ -1,6 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
-import ProgressDetail from "../../../screens/Academy/ProgressDetail";
 import Settings from "../../../screens/Settings";
 import Preferences from "../../../screens/Settings/pages/Preferences";
 import Privacy from "../../../screens/Settings/pages/Privacy";
@@ -24,7 +23,6 @@ export default function SettingsStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name={STACK_ROOT_ROUTE_NAMES.SETTINGS} component={Settings} />
-      <Stack.Screen name="ProgressDetail" component={ProgressDetail} />
       <Stack.Screen name="Preferences" component={Preferences} />
       <Stack.Screen name="Privacy" component={Privacy} />
       <Stack.Screen name="HelpSupport" component={Support} />

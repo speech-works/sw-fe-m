@@ -19,7 +19,6 @@ export const ASYNC_KEYS_NAME = {
   SW_ZSTORE_TRENDS: "SW_ZSTORE_TRENDS",
   SW_ZSTORE_PACKS: "SW_ZSTORE_PACKS",
   SW_ZSTORE_IMPACT_ASSESSMENT: "SW_ZSTORE_IMPACT_ASSESSMENT",
-  SW_ZSTORE_PROGRESS_REPORT: "SW_ZSTORE_PROGRESS_REPORT",
   // No longer written. Listed so a logout still wipes what an older version left.
   SW_ZSTORE_STAMINA_NOTIFICATION: "SW_ZSTORE_STAMINA_NOTIFICATION",
   SW_ZSTORE_TOOL_CONSENT: "SW_ZSTORE_TOOL_CONSENT",
@@ -30,6 +29,8 @@ export const ASYNC_KEYS_NAME = {
   SW_MIRROR_REFLECTION_ROTATION: "@mirrorReflection:lastUsedIndices",
   // Mirror Work prompts already used to OPEN a session (for fresh-opener rotation).
   SW_MIRROR_PROMPT_SEEN: "@mirrorPrompts:seenOpeners",
+  // The Progress report was removed on 25 Dec 2026. Kept so log out still wipes what older versions saved.
+  SW_ZSTORE_PROGRESS_REPORT: "SW_ZSTORE_PROGRESS_REPORT",
   // Avatar Studio work-in-progress (survives an app kill mid-edit; cleared on save).
   SW_ZSTORE_AVATAR_DRAFT: "SW_ZSTORE_AVATAR_DRAFT",
   // Act-1 answers held on-device before an account exists. Health-adjacent, so

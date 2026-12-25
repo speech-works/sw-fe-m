@@ -79,7 +79,8 @@ export const TextField = React.forwardRef<TextInput, TextFieldProps>(
             alignSelf: multiline ? "stretch" : undefined,
             fontFamily: fonts.regular,
             fontSize: 16,
-            lineHeight: 22,
+            // On one line, iOS cuts the tail of a "y" or "g" when a line height is set.
+            lineHeight: multiline ? 22 : undefined,
             color: colors.text.primary,
             padding: 0,
           }}

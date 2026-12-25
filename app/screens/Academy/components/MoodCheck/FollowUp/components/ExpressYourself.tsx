@@ -6,7 +6,6 @@ import { MoodType } from "../../../../../../api/moodCheck/types";
 import { RecordingSourceType } from "../../../../../../api/recordings/types";
 import { useRecordedVoice } from "../../../../../../hooks/useRecordedVoice";
 import { useMoodCheckStore } from "../../../../../../stores/mood";
-import { useProgressReportStore } from "../../../../../../stores/progressReport";
 import { useUserStore } from "../../../../../../stores/user";
 import {
   useTheme,
@@ -74,7 +73,6 @@ const ExpressYourself = ({
   const { colors } = useTheme();
   const { user } = useUserStore();
   const setMood = useMoodCheckStore((state) => state.setMood);
-  const fetchReport = useProgressReportStore((state) => state.fetchReport);
   const {
     voiceRecordingUri,
     setVoiceRecordingUri,
@@ -146,7 +144,6 @@ const ExpressYourself = ({
       }
 
       setMood(moodType);
-      await fetchReport(user.id, "weekly", true);
       onSubmit();
     } catch (error) {
       console.error("❌ Failed to submit mood expression:", error);

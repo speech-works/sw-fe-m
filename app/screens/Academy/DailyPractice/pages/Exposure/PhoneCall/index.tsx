@@ -59,6 +59,8 @@ import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
 import CallReflection from "./CallReflection";
+import { RealOne, type OwnCallParam } from "../../../../../HardMoments/OwnCall";
+import { OWN_CALL_ID } from "../../../../../../constants/ownCall";
 
 const goHomeSoon = () => void setTimeout(goHome, 0);
 
@@ -112,6 +114,8 @@ const PhoneCall = () => {
   const route = useRoute<PhoneCallEDPStackRouteProp<"PhoneCallScreen">>();
   const { packContext, practiceActivity, from, scenarioId, pickScenario } =
     (route.params as any) || {};
+  /** Their own call, in their words. Those stay out of the name, which analytics gets. */
+  const ownCall: OwnCallParam | undefined = (route.params as any)?.ownCall;
   /** Opened from a program day. The call there is fixed to the day's scenario. */
   const inProgram = !!packContext?.packId;
 
@@ -120,6 +124,12 @@ const PhoneCall = () => {
   const [selectedScenario, setSelectedScenario] = useState<
     PhoneCallScenario | undefined
   >(() => {
+    if (ownCall)
+      return {
+        id: OWN_CALL_ID,
+        name: "Your own call",
+        phoneCallData: { agentName: "Anna", agentDesignation: "", icon: "phone" },
+      } as unknown as PhoneCallScenario;
     const ep = practiceActivity?.exposurePractice;
     if (ep?.type === ExposurePracticeType.PHONE_CALL_SIMULATION && ep.phoneCallData) {
       return {
@@ -222,7 +232,7 @@ const PhoneCall = () => {
   const quietRef = useRef(false);
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
-    if (inProgram || callLive) return;
+    if (inProgram || ownCall || callLive) return;
     setIsModalVisible(true);
   };
 
@@ -504,6 +514,7 @@ const PhoneCall = () => {
   };
 
   useEffect(() => {
+    if (ownCall) return;
     const fetchScenarios = async () => {
       try {
         const data = await getPhoneCallScenarios();
@@ -604,6 +615,20 @@ const PhoneCall = () => {
         />
       );
     }
+    if (ownCall) {
+      return (
+        <RealOne
+          ownCall={ownCall}
+          onAgain={() => {
+            setIsDone(false);
+            setReportActivityId(null);
+            setReportDismissed(false);
+            hasDialledRef.current = false;
+            setHasDialled(false);
+          }}
+        />
+      );
+    }
     // A program day has its own ending, so it asks nothing here.
     if (reportActivityId && !inProgram && !reflectionDone) {
       return (
@@ -666,8 +691,8 @@ const PhoneCall = () => {
             scenarioId={selectedScenario?.id}
             agentName={selectedScenario?.phoneCallData?.agentName}
             agentDesignation={selectedScenario?.phoneCallData?.agentDesignation}
-            situation={selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
-            onPickSituation={inProgram ? undefined : openScenarioPicker}
+            situation={ownCall?.text ?? selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
+            onPickSituation={inProgram || ownCall ? undefined : openScenarioPicker}
             onBack={handleHeaderBack}
             topRight={<WalletChip refreshKey={walletRefreshKey} packId={packContext?.packId} />}
             notice={

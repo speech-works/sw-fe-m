@@ -1,6 +1,5 @@
 import axiosClient from "../axiosClient";
 import {
-  LifetimeReportResponse,
   WeeklyReportResponse,
   WeeklyStatsResponse,
 } from "./types";
@@ -34,20 +33,6 @@ export async function getWeeklyReport(
     return response.data;
   } catch (error) {
     console.error("Error fetching weekly report:", error);
-    throw error;
-  }
-}
-
-export async function getLifetimeReport(
-  _userId?: string,
-): Promise<LifetimeReportResponse> {
-  try {
-    const response = await axiosClient.get<LifetimeReportResponse>(
-      "/report/me/lifetime-report",
-    );
-    return response.data;
-  } catch (error) {
-    console.error("Error fetching lifetime report:", error);
     throw error;
   }
 }

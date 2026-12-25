@@ -2,13 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import * as Application from "expo-application";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
-import Reanimated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Reanimated from "react-native-reanimated";
 import { getAllSessionsOfUser } from "../../api";
 import { AuthContext } from "../../contexts/AuthContext";
 import { useUserStore } from "../../stores/user";
@@ -19,7 +13,6 @@ import {
   size,
   useTheme,
   useMotion,
-  easing,
   spacing,
   radius,
   Page,
@@ -31,7 +24,7 @@ import {
   Icon,
   IconName,
 } from "../../design-system";
-import { AvatarButton } from "../../components/AvatarButton";
+import { ProfileCard } from "./components/ProfileCard";
 import FullProfile from "./components/FullProfile";
 import EditProfile, { EditProfileHandle } from "./components/EditProfile";
 import DeleteAccountModal from "./components/DeleteAccountModal";
@@ -42,12 +35,10 @@ import {
   selectNotificationsNeedAttention,
 } from "../../stores/notificationPermission";
 import { showSuccessBottomSheet } from "../../util/functions/bottomSheet";
-import { useOnScreen } from "../../design-system/useOnScreen";
 
 const Settings = () => {
   const { colors } = useTheme();
   const m = useMotion();
-  const onScreen = useOnScreen();   // endless loops only while this can be seen
   const navigation = useNavigation<any>();
   const { logout, deleteAccount } = useContext(AuthContext);
   const { user, fetchUser } = useUserStore();
@@ -70,28 +61,6 @@ const Settings = () => {
   // screen behind a live Modal).
   const [pendingAvatarNav, setPendingAvatarNav] = useState(false);
   const editRef = useRef<EditProfileHandle>(null);
-
-  // Ambient avatar float — a slow, gentle rise/fall (8s round trip). Disabled entirely
-  // under reduced motion (ambient loops are the first thing that should go quiet).
-  const FLOAT_PERIOD = 4000; // half-cycle (ms); bespoke ambient period, separate from UI motion
-  const floatY = useSharedValue(0);
-
-  useEffect(() => {
-    if (m.reduced || !onScreen) {
-      floatY.value = 0;
-      return;
-    }
-    floatY.value = withRepeat(
-      withTiming(-6, { duration: FLOAT_PERIOD, easing: easing.loop }),
-      -1,
-      true, // yoyo: 0 → -6 → 0
-    );
-    return () => cancelAnimation(floatY);
-  }, [m.reduced, onScreen, floatY]);
-
-  const avatarFloatStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: floatY.value }],
-  }));
 
   // Sign-out has to succeed locally no matter what the server says, and must
   // not WAIT on the server either. logout() (AuthContext) clears the session at
@@ -161,12 +130,6 @@ const Settings = () => {
         text: "Reminders",
         desc: "Manage your practice notifications",
         onClick: () => navigation.navigate("Reminders"),
-      },
-      {
-        icon: "bar-chart-2",
-        text: "Progress report",
-        desc: "Check your speaking progress and trends",
-        onClick: () => navigation.navigate("ProgressDetail"),
       },
     ],
     // Both of these used to start with "Help", one row apart, and neither name
@@ -244,36 +207,8 @@ const Settings = () => {
   return (
     <>
       <Page title="Settings" description="Manage your profile and preferences." tabBarSafe>
-        {/* Identity hero — flat surface, orange accents (no redundant chrome) */}
-        <Reanimated.View
-          entering={m.stagger(0)}
-          style={[styles.profileSection, { backgroundColor: colors.surface.elevated }]}
-        >
-          <Reanimated.View style={[styles.avatarWrap, avatarFloatStyle]}>
-            <AvatarButton
-              size={88}
-              level={levelStage?.level || user?.level || 1}
-              onPress={() => navigation.navigate("AvatarStudio")}
-            />
-          </Reanimated.View>
-
-          <Text variant="h2" numberOfLines={1} style={styles.name}>
-            {user?.name}
-          </Text>
-          <Text variant="bodySm" color="secondary">
-            Member since{" "}
-            {user?.createdAt
-              ? new Date(user.createdAt).getFullYear()
-              : new Date().getFullYear()}
-          </Text>
-
-          <Button
-            label="View Profile"
-            variant="primary"
-            rightIcon="chevron-right"
-            onPress={onViewProfile}
-            style={styles.viewProfileButton}
-          />
+        <Reanimated.View entering={m.stagger(0)}>
+          <ProfileCard level={levelStage?.level || user?.level || 1} onPress={onViewProfile} />
         </Reanimated.View>
 
         {/* Menu */}
@@ -414,24 +349,6 @@ const Settings = () => {
 };
 
 const styles = StyleSheet.create({
-  profileSection: {
-    borderRadius: radius.card,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing["3xl"],
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  avatarWrap: {
-    marginBottom: spacing.xs,
-  },
-  name: {
-    textAlign: "center",
-    maxWidth: "100%",
-  },
-  viewProfileButton: {
-    width: "100%",
-    marginTop: spacing.sm,
-  },
   group: {
     borderRadius: radius.card,
     overflow: "hidden",
