@@ -1475,6 +1475,7 @@ const ProgramsScreen = () => {
   };
 
   // ── WHAT THE CATALOGUE HALF HOLDS ─────────────────────────────────────────
+  const support = offers?.crisisSupport ?? offers?.supportCard;
   const browseBody = (
     <>
       {/*
@@ -1490,9 +1491,7 @@ const ProgramsScreen = () => {
       */}
       {/* In crisis the backend ranks nothing and sends a helpline; it takes
           the hero slot so the top of the shop is support, not a product. */}
-      {offers?.crisisSupport ? (
-        <CrisisSupportCard resource={offers.crisisSupport} />
-      ) : null}
+      {support ? <CrisisSupportCard resource={support} /> : null}
 
       {!hasSignal ? (
         <RecHeroCard

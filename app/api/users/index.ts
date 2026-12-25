@@ -344,6 +344,8 @@ export interface Offers {
    * helpline where a recommendation would have gone.
    */
   crisisSupport?: CrisisResource | null;
+  /** For 7 days after crisis help: a card on top of Programs. Nothing else changes, Home least of all. */
+  supportCard?: CrisisResource | null;
   /** Ranked best-first by the backend. Render in the order given. */
   items: OfferItem[];
   /**
