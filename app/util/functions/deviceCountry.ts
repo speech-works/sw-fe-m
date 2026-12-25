@@ -1,19 +1,33 @@
 import * as Localization from "expo-localization";
 import { updateMyUser, type User } from "../../api/users";
+import { countryOfTimeZone } from "./timeZoneCountry";
 
 const COUNTRY_CODE_RE = /^[A-Za-z]{2}$/;
 
+/** The Region setting, or undefined when the OS gives nothing usable. */
+function regionSetting(): string | undefined {
+  const region = Localization.getLocales()?.[0]?.regionCode;
+  return region && COUNTRY_CODE_RE.test(region) ? region.toUpperCase() : undefined;
+}
+
 /**
- * The device's Region setting (iOS Language & Region, Android Region), as an
- * upper-case ISO 3166-1 alpha-2 code. Undefined when the OS gives nothing
- * usable. Picks the crisis helpline, so it never throws.
+ * The country the phone is in, as an upper-case ISO 3166-1 alpha-2 code. It
+ * picks the helpline and the emergency number, so it never throws.
+ *
+ * The time zone comes first (founder, 25 Dec 2026). Most Android phones have no
+ * Region setting: there the region is the language's, and a phone in India set
+ * to "English (United States)" got 988 and 911. The region decides only when
+ * the zone names no place.
  */
 export function getDeviceCountry(): string | undefined {
   try {
-    const region = Localization.getLocales()?.[0]?.regionCode;
-    return region && COUNTRY_CODE_RE.test(region)
-      ? region.toUpperCase()
-      : undefined;
+    const here = countryOfTimeZone(Localization.getCalendars()?.[0]?.timeZone);
+    if (here) return here;
+  } catch {
+    // Fall through to the region.
+  }
+  try {
+    return regionSetting();
   } catch {
     return undefined;
   }
@@ -24,7 +38,7 @@ export function getDeviceCountry(): string | undefined {
 let syncedForUserId: string | null = null;
 
 /**
- * Once per session: store the device region as User.countryCode when it
+ * Once per session: store the phone's country as User.countryCode when it
  * differs from what the server has. GET /crisis-resources resolves the
  * helpline from that stored value, and nothing else ever writes it.
  *

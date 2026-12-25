@@ -1,6 +1,8 @@
 const mockGetLocales = jest.fn();
+const mockGetCalendars = jest.fn();
 jest.mock("expo-localization", () => ({
   getLocales: () => mockGetLocales(),
+  getCalendars: () => mockGetCalendars(),
 }));
 
 const mockUpdateMyUser = jest.fn();
@@ -27,11 +29,47 @@ const region = (regionCode: string | null) =>
 beforeEach(() => {
   jest.clearAllMocks();
   resetDeviceCountrySync();
+  mockGetCalendars.mockReturnValue([{ timeZone: "UTC" }]);
   mockUpdateMyUser.mockResolvedValue({});
   mockGet.mockResolvedValue({ data: {} });
 });
 
+const zone = (timeZone: string | null) => mockGetCalendars.mockReturnValue([{ timeZone }]);
+
 describe("getDeviceCountry", () => {
+  it.each([
+    ["Asia/Kolkata", "IN"],
+    ["Asia/Calcutta", "IN"],
+    ["Europe/London", "GB"],
+    ["Europe/Belfast", "GB"],
+    ["Europe/Dublin", "IE"],
+    ["America/Los_Angeles", "US"],
+    ["US/Eastern", "US"],
+    ["America/Toronto", "CA"],
+    ["America/Montreal", "CA"],
+    ["Australia/Sydney", "AU"],
+    ["Pacific/Auckland", "NZ"],
+    ["Europe/Paris", "FR"],
+  ])("a phone in %s is in %s, whatever its language says", (timeZone, country) => {
+    zone(timeZone);
+    region(country === "US" ? "IN" : "US");
+    expect(getDeviceCountry()).toBe(country);
+  });
+
+  it.each(["UTC", "GMT", "Etc/GMT-5", "EST", "", null])("uses the region when the zone is %p", (timeZone) => {
+    zone(timeZone);
+    region("AU");
+    expect(getDeviceCountry()).toBe("AU");
+  });
+
+  it("uses the region when the time zone call fails", () => {
+    mockGetCalendars.mockImplementation(() => {
+      throw new Error("native module missing");
+    });
+    region("NZ");
+    expect(getDeviceCountry()).toBe("NZ");
+  });
+
   it("returns the device region upper-cased", () => {
     region("gb");
     expect(getDeviceCountry()).toBe("GB");

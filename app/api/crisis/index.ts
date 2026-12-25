@@ -39,10 +39,10 @@ export const NEUTRAL_CRISIS_RESOURCE: CrisisResource = {
 export async function getCrisisResource(
   country?: string,
 ): Promise<CrisisResource> {
-  // Falls back to the device region, so the right helpline shows before the
+  // Falls back to the phone's country, so the right helpline shows before the
   // countryCode sync has landed on the server, or if it failed. The server
-  // lets this param win over the stored value; both come from the device
-  // region, so they agree.
+  // lets this param win over the stored value; both come from the phone, so
+  // they agree.
   const resolved = country ?? getDeviceCountry();
   const response = await axiosClient.get("/crisis-resources", {
     params: resolved ? { country: resolved } : undefined,
@@ -86,4 +86,14 @@ export function useCrisisResource(): CrisisResource {
     };
   }, []);
   return resource;
+}
+
+/**
+ * A helpline the server picked from the stored country. That can be an old one
+ * (the sync has not landed yet, or it failed): then the phone's own country wins.
+ */
+export function useLocalHelpline(fromServer: CrisisResource): CrisisResource {
+  const local = useCrisisResource();
+  const here = getDeviceCountry();
+  return !here || fromServer.countryCode === here ? fromServer : local;
 }

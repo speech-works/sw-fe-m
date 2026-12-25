@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from "react-native";
 
-import { CrisisResource, crisisActionLabel, crisisActionUrl } from "../api/crisis";
+import { CrisisResource, crisisActionLabel, crisisActionUrl, useLocalHelpline } from "../api/crisis";
 import { Button, Text, TextLink, icons, radius, space, spacing, useTheme } from "../design-system";
 import { DEFAULT_MANIFEST, type AvatarManifest } from "../types/avatar";
 import { handleLinkPress } from "../util/functions/externalLinks";
@@ -28,9 +28,10 @@ const LISTENER: AvatarManifest = {
  * assessment marks someone in crisis. It names no state and makes no claim
  * about the person.
  */
-const CrisisSupportCard = ({ resource, style }: { resource: CrisisResource; style?: StyleProp<ViewStyle> }) => {
+const CrisisSupportCard = ({ resource: fromServer, style }: { resource: CrisisResource; style?: StyleProp<ViewStyle> }) => {
   const { colors } = useTheme();
   const width = useWindowDimensions().width - space.screenX * 2;
+  const resource = useLocalHelpline(fromServer);
   const { emergencyNumber } = resource;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface.elevated }, style]}>
