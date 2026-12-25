@@ -16,10 +16,10 @@ const COLUMNS = 10;
 const LOOP_MS = 2000;
 const LOOPS = 3;
 
-const W = 76;
-const H = 87;
-const TILE = { left: 3.6, top: 16.3, size: 68.8, radius: 21.7 };
-const PLAY = 27;
+const W = 56;
+const H = 64;
+const TILE = { left: 2.7, top: 12, size: 50.9, radius: 16 };
+const PLAY = 20;
 
 interface LeaningTeacherProps {
   sheet: ImageSourcePropType;
@@ -81,7 +81,7 @@ const LeaningTeacher: React.FC<LeaningTeacherProps> = ({ sheet, isNew }) => {
         </Animated.View>
       </View>
       <View style={[styles.play, { backgroundColor: colors.surface.inverse }]}>
-        <Icon name={icons.play} size={13} color={colors.text.onInverse} />
+        <Icon name={icons.play} size={10} color={colors.text.onInverse} />
       </View>
     </View>
   );
@@ -91,7 +91,7 @@ export default LeaningTeacher;
 
 const styles = StyleSheet.create({
   // The head may reach a little above the greeting without pushing the page down.
-  box: { width: W, height: H, marginTop: -8, marginBottom: -14 },
+  box: { width: W, height: H, marginTop: -6, marginBottom: -10 },
   tile: {
     position: "absolute",
     left: TILE.left,
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   play: {
     position: "absolute",
     left: (W - PLAY) / 2,
-    top: 53,
+    top: 39,
     width: PLAY,
     height: PLAY,
     borderRadius: PLAY / 2,
