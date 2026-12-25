@@ -3,6 +3,7 @@ import { PARTS, SHORT_NAME } from "../cuts";
 import { opensLine } from "../opensLine";
 import { videoFrame } from "../frame";
 import { ROOMS } from "../rooms";
+import { lastWords } from "../lastWords";
 import { homeReel, rowReels } from "../useReels";
 import { createVoiceMeter } from "../voiceMeter";
 
@@ -74,7 +75,7 @@ describe("the cuts", () => {
       expect(ROOMS[id]?.foot).toBeTruthy();
       expect(ROOMS[id]?.dusk).toBeTruthy();
       expect(COVERS[id]?.cover).toBeTruthy();
-      expect(COVERS[id]?.face).toBeTruthy();
+      expect(COVERS[id]?.avatar).toBeTruthy();
     }
   });
 
@@ -146,5 +147,17 @@ describe("the ways in", () => {
   it("puts the newest first on Explore and the next one last", () => {
     expect(rowReels(reels).map((r) => r.techniqueId)).toEqual(["C", "B", "A", "D"]);
     expect(rowReels(reels, 2).map((r) => r.techniqueId)).toEqual(["C", "B", "D"]);
+  });
+});
+
+describe("the end", () => {
+  it("shows one thing you said, never two in one line", () => {
+    expect(lastWords(PARTS.CANCELLATIONS)).toBe("I want to go");
+    expect(lastWords(PARTS.LIGHT_ARTICULATORY_CONTACT)).toBe("I have a big black dog");
+  });
+
+  it("shows no words when there were none, or when you chose your own", () => {
+    expect(lastWords(PARTS.IDENTIFICATION)).toBe("");
+    expect(lastWords(PARTS.FEARED_WORD_APPROACH)).toBe("");
   });
 });

@@ -11,6 +11,9 @@ export type Ask = { q: string; rows: string[]; right?: number };
 export type Cut = { a: number; b: number; say?: string; ask?: Ask };
 export type Part = { title: string; still: ImageSourcePropType; segs: Cut[] };
 
+/** You choose this word yourself. */
+export const YOUR_WORD = "Your word";
+
 export const SHORT_NAME: Record<string, string> = {
   IDENTIFICATION: "Identification",
   ACCEPTANCE: "Acceptance",
@@ -685,9 +688,9 @@ export const PARTS: Record<string, Part[]> = {
       title: "Pick one word",
       still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-2.webp"),
       segs: [
-        { a: 42.88, b: 50.63, say: "Your word" },
-        { a: 50.63, b: 56.81, say: "Your word" },
-        { a: 56.81, b: 63.0, say: "Your word" },
+        { a: 42.88, b: 50.63, say: YOUR_WORD },
+        { a: 50.63, b: 56.81, say: YOUR_WORD },
+        { a: 56.81, b: 63.0, say: YOUR_WORD },
         { a: 63.0, b: 67.21 },
       ],
     },

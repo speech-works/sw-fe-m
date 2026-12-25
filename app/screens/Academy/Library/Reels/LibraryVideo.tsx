@@ -54,6 +54,9 @@ import {
   LibStackNavigationProp,
   LibStackRouteProp,
 } from "../../../../navigators/stacks/ExploreStack/LibraryStack/types";
+import { GreyOut } from "./GreyOut";
+import { lastWords } from "./lastWords";
+import { wordSize } from "./LitWord";
 import { useLibraryWatchedStore } from "../../../../stores/libraryWatched";
 import { PARTS, TALL } from "./cuts";
 import { videoFrame } from "./frame";
@@ -84,7 +87,7 @@ type Mode = "play" | "say" | "ask" | "end";
 
 /**
  * A Library video as short parts you swipe. It stops for you: the picture
- * moves up and your voice makes the words strong, or you make a guess. Nothing is scored, nothing is kept, and
+ * moves up and your voice brings back its colour and makes the words strong, or you make a guess. Nothing is scored, nothing is kept, and
  * only your own tap goes on.
  */
 const LibraryVideoScreen: React.FC = () => {
@@ -133,6 +136,7 @@ const LibraryVideoScreen: React.FC = () => {
   const near = useSharedValue(0);
   const [soon, setSoon] = useState(false);
   const veil = useSharedValue(0);
+  const grey = useSharedValue(0);
   const voice = useVoice(
     mode === "say" && !done && isFocused,
     (cut.say ?? "").replace(/ /g, "").length,
@@ -196,7 +200,7 @@ const LibraryVideoScreen: React.FC = () => {
       player.current?.pause();
       const land = async () => {
         await closed();
-        // The screen was left, or "Again" was tapped.
+        // The screen was left, or the video plays again.
         if (mine !== turn.current) return;
         sliding.current = false;
         setArrived(false);
@@ -281,10 +285,12 @@ const LibraryVideoScreen: React.FC = () => {
     });
   }, [mode, still, veil]);
 
-  // Without the microphone nothing could make the words strong, so they start that way.
+  // The colour leaves on your turn and your voice brings it back. Without the microphone nothing could, so it stays.
   useEffect(() => {
     if (mode === "say" && !allowed) lit.value = 1;
-  }, [mode, allowed, lit]);
+    const on = mode === "say" && allowed;
+    grey.value = withTiming(on ? 1 : 0, { duration: on ? LIFT : 200 });
+  }, [mode, allowed, lit, grey]);
 
   useEffect(() => {
     if (!arrived) return;
@@ -364,12 +370,8 @@ const LibraryVideoScreen: React.FC = () => {
     ? FadeIn.duration(160)
     : FadeInDown.springify().damping(14);
   const dock = [styles.dock, { bottom: insets.bottom + DOCK }];
-  const said = [
-    ...new Set(
-      parts.flatMap((q) => q.segs).flatMap((q) => (q.say ? [q.say] : [])),
-    ),
-  ];
-  const long = said.join("").length > 50;
+  const best = lastWords(parts);
+  const bestSize = wordSize(best, width - spacing.xl * 2, height);
 
   const after = parts[part].segs[cutIndex + 1];
   const nextLine =
@@ -432,7 +434,7 @@ const LibraryVideoScreen: React.FC = () => {
               { top: slot * height, width, height, backgroundColor: page },
             ]}
           >
-            <Animated.View style={[{ width, height }, lift]}>
+            <Animated.View style={[{ width, height }, styles.isolated, lift]}>
               {url ? (
                 <Video
                   ref={player}
@@ -493,6 +495,7 @@ const LibraryVideoScreen: React.FC = () => {
                 <VideoStill source={parts[part].still} frame={frame} />
               )}
               {room}
+              <GreyOut on={grey} lit={lit} width={width} height={height} />
             </Animated.View>
             <TopShade height={insets.top + 110} />
 
@@ -587,28 +590,28 @@ const LibraryVideoScreen: React.FC = () => {
                 entering={FadeIn.duration(260)}
                 style={[dock, styles.end]}
               >
-                <View style={styles.said}>
-                  {said.map((words, i) => (
-                    <Animated.View
-                      key={words}
-                      entering={
-                        still
-                          ? undefined
-                          : FadeInDown.delay(120 + i * 70)
-                              .springify()
-                              .damping(13)
-                      }
+                {best ? (
+                  <View>
+                    <Text variant="title" color="accent" style={styles.your}>
+                      Your words
+                    </Text>
+                    <Text
+                      variant="screenTitle"
+                      color="primary"
+                      allowFontScaling={false}
+                      style={[
+                        styles.best,
+                        {
+                          fontSize: bestSize,
+                          lineHeight: bestSize * 1.16,
+                          letterSpacing: -bestSize * 0.035,
+                        },
+                      ]}
                     >
-                      <Text
-                        variant="h1"
-                        color={colors.action.primary}
-                        style={long ? styles.saidLong : styles.saidShort}
-                      >
-                        {words}
-                      </Text>
-                    </Animated.View>
-                  ))}
-                </View>
+                      {best}
+                    </Text>
+                  </View>
+                ) : null}
                 <Button label="Again" onPress={again} />
               </Animated.View>
             ) : null}
@@ -688,22 +691,12 @@ const styles = StyleSheet.create({
   middle: { alignItems: "center", justifyContent: "center" },
   layer: { position: "absolute" },
   turn: { position: "absolute", left: spacing.xl, right: spacing.xl },
+  isolated: { isolation: "isolate" },
   part: { position: "absolute", left: 0, overflow: "hidden" },
   dock: { position: "absolute", left: spacing.xl, right: spacing.xl },
   end: { gap: spacing["2xl"] },
-  said: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md },
-  saidShort: {
-    fontFamily: fonts.extrabold,
-    fontSize: 32,
-    lineHeight: 40,
-    letterSpacing: -1,
-  },
-  saidLong: {
-    fontFamily: fonts.extrabold,
-    fontSize: 22,
-    lineHeight: 32,
-    letterSpacing: -0.5,
-  },
+  your: { marginBottom: spacing.xs },
+  best: { fontFamily: fonts.extrabold },
   title: { position: "absolute", left: spacing.xl, right: spacing["5xl"] },
   titleText: { fontFamily: fonts.extrabold, letterSpacing: -1.2 },
   marks: {
