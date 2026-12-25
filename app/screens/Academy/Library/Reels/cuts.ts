@@ -2,13 +2,16 @@
  * The Library videos as parts, in seconds of the video.
  * The whole video plays: every cut starts exactly where the one before it ends.
  * Only the logo at the very start and end is left out. At `b` the video stops
- * when there is something to `say` or `ask`, always in a real pause.
+ * when there is something to `say`, `do` or `ask`, always in a real pause.
  */
 import { ImageSourcePropType } from "react-native";
 
 /** `right` is missing when every answer is fine. */
 export type Ask = { q: string; rows: string[]; right?: number };
-export type Cut = { a: number; b: number; say?: string; ask?: Ask };
+/** `say` is said aloud, `do` is silent. `cue` is how, in a few words after "Now you". */
+export type Step = { say?: string; do?: string; cue?: string };
+/** `then`: more steps on the same picture, one after the other. */
+export type Cut = Step & { a: number; b: number; ask?: Ask; then?: Step[] };
 export type Part = { title: string; still: ImageSourcePropType; segs: Cut[] };
 
 /** You choose this word yourself. */
@@ -59,18 +62,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "What it is",
       still: require("../../../../assets/library/parts/IDENTIFICATION-1.webp"),
-      segs: [
-        {
-          a: 33.38,
-          b: 60.94,
-          ask: {
-            q: "What comes first?",
-            rows: ["Fix it", "Notice it"],
-            right: 1,
-          },
-        },
-        { a: 60.94, b: 65.99 },
-      ],
+      segs: [{ a: 33.38, b: 65.99 }],
     },
     {
       title: "Three kinds",
@@ -102,29 +94,32 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Put the judgment down",
       still: require("../../../../assets/library/parts/ACCEPTANCE-0.webp"),
-      segs: [{ a: 0.0, b: 30.45 }],
+      segs: [{ a: 0, b: 30.45 }],
     },
     {
       title: "Say it to yourself",
       still: require("../../../../assets/library/parts/ACCEPTANCE-1.webp"),
       segs: [
-        { a: 30.45, b: 42.67, say: "I stutter" },
-        { a: 42.67, b: 44.95, say: "It is part of how I communicate" },
-        { a: 44.95, b: 48.9, say: "I don't need to fix myself in this moment" },
-        { a: 48.9, b: 51.48, say: "I am okay exactly as I am" },
+        { a: 30.45, b: 42.55, say: "I stutter" },
+        { a: 42.55, b: 44.95, say: "It is part of how I communicate" },
+        { a: 44.95, b: 48.8, say: "I don't need to fix myself in this moment" },
+        { a: 48.8, b: 51.48, say: "I am okay exactly as I am" },
       ],
     },
     {
       title: "Let it settle",
       still: require("../../../../assets/library/parts/ACCEPTANCE-2.webp"),
-      segs: [{ a: 51.48, b: 88.36 }],
+      segs: [
+        { a: 51.48, b: 53.6, say: "I stutter. I am okay exactly as I am." },
+        { a: 53.6, b: 88.36 },
+      ],
     },
   ],
   VOCAL_WARMUP: [
     {
       title: "Your voice is an instrument",
       still: require("../../../../assets/library/parts/VOCAL_WARMUP-0.webp"),
-      segs: [{ a: 0.0, b: 16.62 }],
+      segs: [{ a: 0, b: 16.62 }],
     },
     {
       title: "Feel it in your lips",
@@ -135,14 +130,14 @@ export const PARTS: Record<string, Part[]> = {
       title: "Hum",
       still: require("../../../../assets/library/parts/VOCAL_WARMUP-2.webp"),
       segs: [
-        { a: 43.82, b: 50.92, say: "mmm" },
-        { a: 50.92, b: 63.06, say: "morning" },
+        { a: 43.82, b: 57.2, say: "mmm", cue: "feel it in your lips" },
+        { a: 57.2, b: 67.3, say: "mmmorning" },
       ],
     },
     {
       title: "Take it with you",
       still: require("../../../../assets/library/parts/VOCAL_WARMUP-3.webp"),
-      segs: [{ a: 63.06, b: 83.34 }],
+      segs: [{ a: 67.3, b: 83.34 }],
     },
   ],
   CANCELLATIONS: [
@@ -165,8 +160,16 @@ export const PARTS: Record<string, Part[]> = {
       title: "Try it",
       still: require("../../../../assets/library/parts/CANCELLATIONS-3.webp"),
       segs: [
-        { a: 107.03, b: 133.07, say: "cat" },
-        { a: 133.07, b: 144.47, say: "I want to go" },
+        {
+          a: 107.03,
+          b: 133.4,
+          say: "c-c-cat",
+          then: [
+            { do: "Pause. Breathe. Let go." },
+            { say: "cat", cue: "loosely" },
+          ],
+        },
+        { a: 133.4, b: 144.47, say: "I want to go" },
       ],
     },
     {
@@ -184,7 +187,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Hello",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-0.webp"),
-      segs: [{ a: 9.0, b: 36.67 }],
+      segs: [{ a: 9, b: 36.67 }],
     },
     {
       title: "One sound into the next",
@@ -199,112 +202,82 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "In one go",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-3.webp"),
-      segs: [
-        { a: 113.24, b: 144.52, say: "Paper dolls are beautiful" },
-        { a: 144.52, b: 150.78 },
-      ],
+      segs: [{ a: 113.24, b: 150.78 }],
     },
     {
       title: "Air is like petrol",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-4.webp"),
-      segs: [
-        {
-          a: 150.78,
-          b: 165.9,
-          ask: {
-            q: "When do you take a new breath?",
-            rows: ["When the air is gone", "A little before that"],
-            right: 1,
-          },
-        },
-        { a: 165.9, b: 178.91 },
-      ],
+      segs: [{ a: 150.78, b: 180 }],
     },
     {
-      title: "Stuck means empty",
+      title: "Let the air move",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-5.webp"),
-      segs: [{ a: 178.91, b: 216.01 }],
+      segs: [{ a: 180, b: 216.9 }],
     },
     {
       title: "Plan your breath",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-6.webp"),
-      segs: [{ a: 216.01, b: 242.77 }],
+      segs: [{ a: 216.9, b: 243.6 }],
     },
     {
-      title: "Try it from a book",
+      title: "A line from a book",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-7.webp"),
-      segs: [
-        { a: 242.77, b: 261.0, say: "Today is sports day" },
-        { a: 261.0, b: 263.48, say: "I can't wait" },
-        { a: 263.48, b: 271.57 },
-      ],
+      segs: [{ a: 243.6, b: 272.25 }],
     },
     {
       title: "Practice with a book",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-8.webp"),
-      segs: [{ a: 271.57, b: 308.55 }],
+      segs: [{ a: 272.25, b: 309.1 }],
     },
     {
       title: "A quarter tank",
       still: require("../../../../assets/library/parts/CONTINUOUS_PHONATION-9.webp"),
-      segs: [{ a: 308.55, b: 330.4 }],
+      segs: [{ a: 309.1, b: 330.4 }],
     },
   ],
   EASY_ONSET: [
     {
       title: "Hard starts",
       still: require("../../../../assets/library/parts/EASY_ONSET-0.webp"),
-      segs: [{ a: 0.0, b: 23.18 }],
+      segs: [{ a: 0, b: 23.18 }],
     },
     {
       title: "A tiny sigh first",
       still: require("../../../../assets/library/parts/EASY_ONSET-1.webp"),
-      segs: [
-        {
-          a: 23.18,
-          b: 28.59,
-          ask: {
-            q: "What comes first?",
-            rows: ["A little air", "Your voice"],
-            right: 0,
-          },
-        },
-        { a: 28.59, b: 46.39 },
-      ],
+      segs: [{ a: 23.18, b: 46.39 }],
     },
     {
-      title: "Say it softly",
+      title: "Start it softly",
       still: require("../../../../assets/library/parts/EASY_ONSET-2.webp"),
-      segs: [
-        { a: 46.39, b: 53.24, say: "apple" },
-        { a: 53.24, b: 69.57, say: "I am" },
-      ],
+      segs: [{ a: 46.39, b: 69.57, say: "apple", cue: "a little air first" }],
     },
   ],
   SELF_DISCLOSURE: [
     {
       title: "Tell them first",
       still: require("../../../../assets/library/parts/SELF_DISCLOSURE-0.webp"),
-      segs: [{ a: 0.0, b: 12.12 }],
+      segs: [{ a: 0, b: 12.12 }],
     },
     {
       title: "It is a fact",
       still: require("../../../../assets/library/parts/SELF_DISCLOSURE-1.webp"),
-      segs: [{ a: 12.12, b: 40.07 }],
+      segs: [{ a: 12.12, b: 41.33 }],
     },
     {
       title: "Your sentence",
       still: require("../../../../assets/library/parts/SELF_DISCLOSURE-2.webp"),
       segs: [
-        { a: 40.07, b: 48.9, say: "I sometimes stutter" },
-        { a: 48.9, b: 52.7, say: "That's normal for me" },
-        { a: 52.7, b: 58.09 },
+        {
+          a: 41.33,
+          b: 57.7,
+          say: "Just so you know, I sometimes stutter. If I take a second on a word, that's normal for me.",
+        },
       ],
     },
     {
       title: "A simple fact",
       still: require("../../../../assets/library/parts/SELF_DISCLOSURE-3.webp"),
-      segs: [{ a: 58.09, b: 85.71000000000001 }],
+      segs: [{ a: 57.7, b: 85.71 }],
     },
   ],
   PASSIVE_AIRFLOW: [
@@ -316,18 +289,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "What it is",
       still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-1.webp"),
-      segs: [
-        {
-          a: 51.2,
-          b: 66.4,
-          ask: {
-            q: "What could help?",
-            rows: ["A little air first", "More force"],
-            right: 0,
-          },
-        },
-        { a: 66.4, b: 82.18 },
-      ],
+      segs: [{ a: 51.2, b: 82.18 }],
     },
     {
       title: "A small stream of air",
@@ -348,10 +310,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "A sentence",
       still: require("../../../../assets/library/parts/PASSIVE_AIRFLOW-4.webp"),
-      segs: [
-        { a: 124.78, b: 134.18, say: "I want an apple" },
-        { a: 134.18, b: 148.53, say: "Can I open it?" },
-      ],
+      segs: [{ a: 124.78, b: 148.53 }],
     },
     {
       title: "Other words",
@@ -368,7 +327,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Thoughts and stuttering",
       still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-0.webp"),
-      segs: [{ a: 0.0, b: 26.6 }],
+      segs: [{ a: 0, b: 26.6 }],
     },
     {
       title: "The cycle",
@@ -378,28 +337,17 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Three questions",
       still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-2.webp"),
-      segs: [
-        {
-          a: 54.42,
-          b: 66.34,
-          ask: {
-            q: "“They'll think I'm stupid.” A fact or a guess?",
-            rows: ["A fact", "A guess"],
-            right: 1,
-          },
-        },
-        { a: 66.34, b: 74.34 },
-      ],
+      segs: [{ a: 54.42, b: 74.3 }],
     },
     {
-      title: "True, not just happy",
+      title: "Balanced and true",
       still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-3.webp"),
-      segs: [{ a: 74.34, b: 98.35 }],
+      segs: [{ a: 74.3, b: 98.25 }],
     },
     {
       title: "Mind and body",
       still: require("../../../../assets/library/parts/COGNITIVE_RESTRUCTURING-4.webp"),
-      segs: [{ a: 98.35, b: 114.64 }],
+      segs: [{ a: 98.25, b: 114.64 }],
     },
   ],
   YAWN_SIGH_TECHNIQUE: [
@@ -416,16 +364,13 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Yawn, then sigh",
       still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-2.webp"),
-      segs: [
-        { a: 60.23, b: 85.79, say: "aaah" },
-        { a: 85.79, b: 92.03 },
-      ],
+      segs: [{ a: 60.23, b: 92, say: "aaah" }],
     },
     {
       title: "Once more",
       still: require("../../../../assets/library/parts/YAWN_SIGH_TECHNIQUE-3.webp"),
       segs: [
-        { a: 92.03, b: 110.34, say: "aaah" },
+        { a: 92, b: 110.34, say: "aaah" },
         { a: 110.34, b: 116.26 },
       ],
     },
@@ -449,7 +394,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Why avoiding grows fear",
       still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-0.webp"),
-      segs: [{ a: 0.0, b: 15.05 }],
+      segs: [{ a: 0, b: 15.05 }],
     },
     {
       title: "One step at a time",
@@ -459,33 +404,24 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Five rungs",
       still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-2.webp"),
-      segs: [{ a: 43.12, b: 75.15 }],
+      segs: [{ a: 43.12, b: 74.7 }],
     },
     {
       title: "Your first rung",
       still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-3.webp"),
-      segs: [
-        {
-          a: 75.15,
-          b: 85.72,
-          ask: {
-            q: "What is your first rung?",
-            rows: ["Read a sentence aloud", "Talk to someone I trust"],
-          },
-        },
-      ],
+      segs: [{ a: 74.7, b: 85.4 }],
     },
     {
       title: "Boring is good",
       still: require("../../../../assets/library/parts/HIERARCHY_EXPOSURE-4.webp"),
-      segs: [{ a: 85.72, b: 102.5 }],
+      segs: [{ a: 85.4, b: 102.5 }],
     },
   ],
   PROLONGED_SPEECH: [
     {
       title: "When speech is fast",
       still: require("../../../../assets/library/parts/PROLONGED_SPEECH-0.webp"),
-      segs: [{ a: 0.0, b: 18.38 }],
+      segs: [{ a: 0, b: 18.38 }],
     },
     {
       title: "Stretch the vowels",
@@ -495,19 +431,19 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Slow motion",
       still: require("../../../../assets/library/parts/PROLONGED_SPEECH-2.webp"),
-      segs: [{ a: 45.97, b: 57.1, say: "I am speaking slowly" }],
+      segs: [{ a: 45.97, b: 57.7 }],
     },
     {
       title: "Then speed up",
       still: require("../../../../assets/library/parts/PROLONGED_SPEECH-3.webp"),
-      segs: [{ a: 57.1, b: 71.23 }],
+      segs: [{ a: 57.7, b: 71.23 }],
     },
   ],
   VALUES_CLARIFICATION: [
     {
       title: "Why do you practice?",
       still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-0.webp"),
-      segs: [{ a: 0.0, b: 15.73 }],
+      segs: [{ a: 0, b: 15.73 }],
     },
     {
       title: "Find your why",
@@ -520,12 +456,12 @@ export const PARTS: Record<string, Part[]> = {
       segs: [{ a: 36.59, b: 56.74 }],
     },
     {
-      title: "Your why",
+      title: "What matters to you",
       still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-3.webp"),
       segs: [
         {
           a: 56.74,
-          b: 70.0,
+          b: 71.3,
           ask: {
             q: "What do you practice for?",
             rows: ["To connect with people", "To lead", "To be seen"],
@@ -536,7 +472,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Remember it",
       still: require("../../../../assets/library/parts/VALUES_CLARIFICATION-4.webp"),
-      segs: [{ a: 70.0, b: 95.8 }],
+      segs: [{ a: 71.3, b: 95.8 }],
     },
   ],
   VOLUNTARY_STUTTERING: [
@@ -559,18 +495,15 @@ export const PARTS: Record<string, Part[]> = {
       title: "One word",
       still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-3.webp"),
       segs: [
-        { a: 104.61, b: 114.79, say: "hello" },
-        { a: 114.79, b: 125.47, say: "hello" },
+        { a: 104.61, b: 120.5, say: "h-h-hello", cue: "soft and relaxed" },
+        { a: 120.5, b: 125.47, say: "hhhhello" },
         { a: 125.47, b: 131.43 },
       ],
     },
     {
       title: "A sentence",
       still: require("../../../../assets/library/parts/VOLUNTARY_STUTTERING-4.webp"),
-      segs: [
-        { a: 131.43, b: 137.67, say: "I want water" },
-        { a: 137.67, b: 140.35, say: "Can I please have that?" },
-      ],
+      segs: [{ a: 131.43, b: 140.35 }],
     },
     {
       title: "Stay calm",
@@ -597,18 +530,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Start with your breath",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-2.webp"),
-      segs: [
-        {
-          a: 81.96,
-          b: 84.13,
-          ask: {
-            q: "What makes a sound light?",
-            rows: ["Your breath", "More force"],
-            right: 0,
-          },
-        },
-        { a: 84.13, b: 132.59 },
-      ],
+      segs: [{ a: 81.96, b: 132.59 }],
     },
     {
       title: "Two sounds",
@@ -626,20 +548,23 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Tip of the tongue",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-5.webp"),
-      segs: [{ a: 205.07, b: 244.55 }],
+      segs: [{ a: 205.07, b: 244.35, say: "t, d" }],
     },
     {
       title: "Back of the tongue",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-6.webp"),
-      segs: [{ a: 244.55, b: 292.3 }],
+      segs: [
+        { a: 244.35, b: 281.1, say: "k, g" },
+        { a: 281.1, b: 292.3 },
+      ],
     },
     {
       title: "Words",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-7.webp"),
-      segs: [{ a: 292.3, b: 334.71, say: "paper" }],
+      segs: [{ a: 292.3, b: 334.71 }],
     },
     {
-      title: "Five words",
+      title: "More words",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-8.webp"),
       segs: [
         { a: 334.71, b: 344.66, say: "ball" },
@@ -650,7 +575,7 @@ export const PARTS: Record<string, Part[]> = {
       ],
     },
     {
-      title: "What just happened",
+      title: "Three things together",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-9.webp"),
       segs: [{ a: 372.28, b: 395.66 }],
     },
@@ -662,10 +587,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "One sentence",
       still: require("../../../../assets/library/parts/LIGHT_ARTICULATORY_CONTACT-11.webp"),
-      segs: [
-        { a: 428.21, b: 433.46, say: "I have a big black dog" },
-        { a: 433.46, b: 443.14 },
-      ],
+      segs: [{ a: 428.21, b: 443.14 }],
     },
     {
       title: "Through the alphabet",
@@ -677,34 +599,34 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Words you avoid",
       still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-0.webp"),
-      segs: [{ a: 0.0, b: 18.85 }],
+      segs: [{ a: 0, b: 18.85 }],
     },
     {
       title: "Why the fear grows",
       still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-1.webp"),
-      segs: [{ a: 18.85, b: 42.88 }],
+      segs: [{ a: 18.85, b: 42.8 }],
     },
     {
       title: "Pick one word",
       still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-2.webp"),
       segs: [
-        { a: 42.88, b: 50.63, say: YOUR_WORD },
-        { a: 50.63, b: 56.81, say: YOUR_WORD },
-        { a: 56.81, b: 63.0, say: YOUR_WORD },
-        { a: 63.0, b: 67.21 },
+        { a: 42.8, b: 50.63, say: YOUR_WORD },
+        { a: 50.63, b: 57.4, say: YOUR_WORD, cue: "with a soft start" },
+        { a: 57.4, b: 60.7, say: YOUR_WORD, cue: "ease out if you block" },
+        { a: 60.7, b: 67.35, say: YOUR_WORD, cue: "let it come as it comes" },
       ],
     },
     {
       title: "One word at a time",
       still: require("../../../../assets/library/parts/FEARED_WORD_APPROACH-3.webp"),
-      segs: [{ a: 67.21, b: 79.03 }],
+      segs: [{ a: 67.35, b: 79.03 }],
     },
   ],
   ACT_DEFUSION: [
     {
       title: "When a thought takes over",
       still: require("../../../../assets/library/parts/ACT_DEFUSION-0.webp"),
-      segs: [{ a: 0.0, b: 38.7 }],
+      segs: [{ a: 0, b: 38.7 }],
     },
     {
       title: "A little distance",
@@ -714,38 +636,29 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Give it a name",
       still: require("../../../../assets/library/parts/ACT_DEFUSION-2.webp"),
-      segs: [
-        {
-          a: 51.14,
-          b: 65.65,
-          ask: {
-            q: "Which one gives you distance?",
-            rows: [
-              "“I will stutter badly”",
-              "“I am having the thought that I will stutter badly”",
-            ],
-            right: 1,
-          },
-        },
-        { a: 65.65, b: 69.29 },
-      ],
+      segs: [{ a: 51.14, b: 69.29 }],
     },
     {
       title: "Watch the train",
       still: require("../../../../assets/library/parts/ACT_DEFUSION-3.webp"),
-      segs: [{ a: 69.29, b: 96.44 }],
+      segs: [{ a: 69.29, b: 96.6 }],
     },
     {
       title: "You decide",
       still: require("../../../../assets/library/parts/ACT_DEFUSION-4.webp"),
-      segs: [{ a: 96.44, b: 106.3 }],
+      segs: [{ a: 96.6, b: 106.3 }],
     },
   ],
   GLOTTAL_FRY: [
     {
       title: "Hello",
       still: require("../../../../assets/library/parts/GLOTTAL_FRY-0.webp"),
-      segs: [{ a: 8.5, b: 56.26 }],
+      segs: [{ a: 8.5, b: 36.4 }],
+    },
+    {
+      title: "What it can help with",
+      still: require("../../../../assets/library/parts/GLOTTAL_FRY-0b.webp"),
+      segs: [{ a: 36.4, b: 56.26 }],
     },
     {
       title: "A low, creaky voice",
@@ -757,23 +670,123 @@ export const PARTS: Record<string, Part[]> = {
       still: require("../../../../assets/library/parts/GLOTTAL_FRY-2.webp"),
       segs: [
         { a: 99.19, b: 110.21, say: "aaah" },
-        { a: 110.21, b: 126.49, say: "aaah" },
+        { a: 110.21, b: 126.49 },
       ],
     },
     {
       title: "Loose, not tight",
       still: require("../../../../assets/library/parts/GLOTTAL_FRY-3.webp"),
-      segs: [{ a: 126.49, b: 160.1 }],
+      segs: [{ a: 126.49, b: 163.1, say: "aaah" }],
     },
     {
       title: "A little every day",
       still: require("../../../../assets/library/parts/GLOTTAL_FRY-4.webp"),
-      segs: [{ a: 160.1, b: 187.81 }],
+      segs: [{ a: 163.1, b: 187.81 }],
     },
     {
       title: "It is about relaxing",
       still: require("../../../../assets/library/parts/GLOTTAL_FRY-5.webp"),
       segs: [{ a: 187.81, b: 206.1 }],
     },
+  ],
+};
+
+/**
+ * Places where the next idea came too soon: [from, to, more seconds]. Nobody
+ * speaks there, so the video runs slower and the silence gets longer.
+ */
+export const CALM: Record<string, [number, number, number][]> = {
+  IDENTIFICATION: [
+    [46.63, 46.84, 0.9],
+    [83.01, 83.4, 1.2],
+    [109.41, 109.48, 1.5],
+    [178.55, 179, 1.2],
+  ],
+  ACCEPTANCE: [
+    [30.39, 30.48, 1.2],
+    [55.49, 55.82, 2.5],
+  ],
+  VOCAL_WARMUP: [[33.05, 33.68, 1]],
+  CANCELLATIONS: [
+    [44.79, 45.28, 1.2],
+    [82.87, 83.08, 1.2],
+    [98.75, 99.38, 1.2],
+    [120.05, 120.8, 1.2],
+    [179.25, 179.52, 1],
+  ],
+  CONTINUOUS_PHONATION: [
+    [67.67, 67.9, 1.2],
+    [128.03, 128.24, 1],
+    [141.03, 141.42, 1.2],
+    [203.19, 203.48, 1.2],
+    [242.49, 242.8, 1],
+  ],
+  EASY_ONSET: [
+    [23.05, 23.24, 1],
+    [46.03, 46.44, 1.2],
+  ],
+  PASSIVE_AIRFLOW: [
+    [75.71, 76.18, 1.2],
+    [112.63, 113.26, 1],
+    [142.55, 143.06, 1],
+    [173.13, 173.54, 1.5],
+  ],
+  COGNITIVE_RESTRUCTURING: [
+    [69.95, 71.78, 1.5],
+    [98.19, 98.26, 1],
+  ],
+  YAWN_SIGH_TECHNIQUE: [
+    [60.07, 60.72, 1.5],
+    [125.93, 126.26, 0.8],
+    [155.77, 156.5, 1],
+    [162.95, 163.64, 1],
+  ],
+  HIERARCHY_EXPOSURE: [
+    [6.07, 7.38, 1.5],
+    [29.65, 29.86, 1.2],
+    [42.95, 43.12, 1.2],
+    [89.99, 90.26, 1],
+  ],
+  PROLONGED_SPEECH: [
+    [30.85, 30.96, 1.2],
+    [39.05, 39.54, 1.2],
+    [60.49, 60.62, 1],
+  ],
+  VALUES_CLARIFICATION: [
+    [11.01, 11.64, 1.5],
+    [44.37, 45.44, 2],
+    [90.87, 92.26, 2],
+  ],
+  VOLUNTARY_STUTTERING: [
+    [69.59, 70.04, 1.2],
+    [84.39, 84.56, 1.5],
+    [96.89, 97.3, 1.5],
+    [131.35, 131.48, 1],
+  ],
+  LIGHT_ARTICULATORY_CONTACT: [
+    [71.75, 71.82, 1.2],
+    [88.15, 88.58, 1],
+    [142.41, 142.62, 1],
+    [150.13, 150.32, 1.8],
+    [228.77, 228.88, 1],
+    [253.17, 253.3, 1.5],
+    [292.13, 292.34, 1],
+    [325.93, 326.04, 1],
+    [380.17, 380.36, 1.2],
+  ],
+  FEARED_WORD_APPROACH: [
+    [18.45, 18.9, 1],
+    [46.05, 46.58, 2],
+    [70.29, 70.64, 1],
+  ],
+  ACT_DEFUSION: [
+    [51.05, 51.22, 1],
+    [82.91, 83.26, 2],
+  ],
+  GLOTTAL_FRY: [
+    [44.49, 44.68, 1],
+    [75.81, 76.12, 1.2],
+    [91.17, 91.54, 1.2],
+    [103.79, 103.86, 1.8],
   ],
 };

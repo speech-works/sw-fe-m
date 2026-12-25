@@ -4,15 +4,43 @@ export interface Frame {
   y: number;
   width: number;
   height: number;
-  /** Where the video ends and the floor picture begins. */
-  floor: number;
 }
 
-/** A tall video fills the screen from the top. A 4:5 one stands on the floor, with its own wall above. */
-export function videoFrame(tall: boolean, width: number, height: number, bottomInset: number): Frame {
-  const lowest = height - bottomInset - 60;
-  const videoHeight = tall ? Math.max((width * 16) / 9, height * 0.8) : (width * 1.25) / 0.8;
-  const videoWidth = videoHeight * (tall ? 9 / 16 : 0.8);
-  const floor = tall ? Math.min(videoHeight, lowest) : lowest;
-  return { x: (width - videoWidth) / 2, y: tall ? 0 : floor - videoHeight, width: videoWidth, height: videoHeight, floor };
+/** Wider than this and the captions or the name card, which are in the picture, reach the edge. */
+const WIDEST = 1.18;
+/** Nobody sees a picture that is this much taller than it was. */
+const TALLER = 1.06;
+
+/**
+ * Real video down to the last row of the screen, so that nothing has to be added below it.
+ * A tall video fills the screen. The name card is nearer to its side, so less is cut off on the left.
+ * A 4:5 one stands on the bottom of the screen, with its own wall above.
+ */
+export function videoFrame(
+  tall: boolean,
+  width: number,
+  height: number,
+): Frame {
+  if (tall) {
+    const videoWidth = Math.min(
+      width * WIDEST,
+      Math.max(width, (height * 9) / 16),
+    );
+    const own = (videoWidth * 16) / 9;
+    return {
+      x: (width - videoWidth) * 0.42,
+      y: 0,
+      width: videoWidth,
+      height: Math.max(own, Math.min(own * TALLER, height)),
+    };
+  }
+  // The wall above it is 620 for a video 1280 high.
+  const videoHeight = Math.max(width * 1.65, height / 1.45);
+  const videoWidth = videoHeight * 0.8;
+  return {
+    x: (width - videoWidth) / 2,
+    y: height - videoHeight,
+    width: videoWidth,
+    height: videoHeight,
+  };
 }

@@ -4,6 +4,8 @@ import { Part, YOUR_WORD } from "./cuts";
 export const lastWords = (parts: Part[]) =>
   parts
     .flatMap((p) => p.segs)
+    .flatMap((s) => [s, ...(s.then ?? [])])
     .map((s) => s.say ?? "")
-    .filter((words) => words !== YOUR_WORD)
+    // "..." waits for words of your own, so alone it says nothing.
+    .filter((words) => words !== YOUR_WORD && !words.endsWith("..."))
     .reduce((best, words) => (words.length > best.length ? words : best), "");

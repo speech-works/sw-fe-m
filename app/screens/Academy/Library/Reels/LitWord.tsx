@@ -8,6 +8,7 @@ import { fonts, Text } from "../../../../design-system";
 
 const SHORT = 116;
 const LONG = 44;
+const LONGEST = 34;
 /** An extra bold letter is about this wide, in parts of its size. */
 const LETTER = 0.66;
 
@@ -16,9 +17,11 @@ export function wordSize(text: string, width: number, height: number) {
   const longest = Math.max(...text.split(" ").map((w) => w.length));
   const fits = width / (longest * LETTER);
   const wanted = text.includes(" ")
-    ? text.length > 24
-      ? LONG
-      : LONG * 1.25
+    ? text.length > 40
+      ? LONGEST
+      : text.length > 24
+        ? LONG
+        : LONG * 1.25
     : SHORT;
   return Math.round(
     Math.min(wanted, fits, height * (text.includes(" ") ? 0.056 : 0.14)),
@@ -27,6 +30,8 @@ export function wordSize(text: string, width: number, height: number) {
 
 interface LitWordProps {
   text: string;
+  /** Something to do, not to say. */
+  silent?: boolean;
   size: number;
   /** How loud you are now, 0 to 1. */
   level: SharedValue<number>;
@@ -38,7 +43,11 @@ interface LitWordProps {
 
 /** One letter: thin while it waits, bold when your voice has reached it. */
 const Letter: React.FC<
-  Omit<LitWordProps, "text"> & { char: string; index: number; count: number }
+  Omit<LitWordProps, "text" | "silent"> & {
+    char: string;
+    index: number;
+    count: number;
+  }
 > = ({ char, index, count, size, level, lit, still }) => {
   const lift = useAnimatedStyle(() => ({
     transform: [
@@ -88,14 +97,18 @@ const Letter: React.FC<
 };
 
 /** What you say. Your voice makes it strong. */
-export const LitWord: React.FC<LitWordProps> = ({ text, ...voice }) => {
+export const LitWord: React.FC<LitWordProps> = ({
+  text,
+  silent = false,
+  ...voice
+}) => {
   const words = text.split(" ");
   const count = words.join("").length;
   const starts = words.map((_, i) => words.slice(0, i).join("").length);
   return (
     <View
       accessible
-      accessibilityLabel={`Now you. Say: ${text}`}
+      accessibilityLabel={silent ? `Now you. ${text}` : `Now you. Say: ${text}`}
       style={[styles.words, { columnGap: voice.size * 0.25 }]}
     >
       {words.map((word, w) => (

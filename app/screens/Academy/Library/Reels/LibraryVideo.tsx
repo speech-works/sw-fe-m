@@ -58,7 +58,8 @@ import { GreyOut } from "./GreyOut";
 import { lastWords } from "./lastWords";
 import { wordSize } from "./LitWord";
 import { useLibraryWatchedStore } from "../../../../stores/libraryWatched";
-import { PARTS, TALL } from "./cuts";
+import { calmRate } from "./calmRate";
+import { CALM, PARTS, Step, TALL } from "./cuts";
 import { videoFrame } from "./frame";
 import { PartMarks } from "./PartMarks";
 import { Question } from "./Question";
@@ -76,6 +77,8 @@ const GO_ON = 420;
 const ANSWER_SHOWN = 1500;
 /** No spinner for a wait nobody notices. */
 const SLOW_AFTER = 900;
+/** A silent step: the colour comes back by itself in this time, as long as one slow breath. */
+const BREATH = 6000;
 const DOCK = 54;
 const LIFT = 460;
 /** Where the soft dark begins, and where your words begin, in parts of the screen. */
@@ -134,6 +137,11 @@ const LibraryVideoScreen: React.FC = () => {
   const [buffering, setBuffering] = useState(false);
   const [slow, setSlow] = useState(false);
   const cut = parts[part].segs[cutIndex];
+  /** Some stops have more than one step on the same picture. */
+  const [stepIndex, setStepIndex] = useState(0);
+  const step: Step = stepIndex === 0 ? cut : cut.then![stepIndex - 1];
+  const words = step.say ?? step.do ?? "";
+  const [rate, setRate] = useState(1);
 
   const drag = useSharedValue(0);
   const base = useSharedValue(0);
@@ -143,8 +151,8 @@ const LibraryVideoScreen: React.FC = () => {
   const veil = useSharedValue(0);
   const grey = useSharedValue(0);
   const voice = useVoice(
-    mode === "say" && !done && isFocused,
-    (cut.say ?? "").replace(/ /g, "").length,
+    mode === "say" && !!step.say && !done && isFocused,
+    words.replace(/ /g, "").length,
   );
   const { closed, allowed, lit } = voice;
 
@@ -182,6 +190,8 @@ const LibraryVideoScreen: React.FC = () => {
         near.value = 0;
       }
       setCutIndex(toCut);
+      setStepIndex(0);
+      setRate(1);
       if (!flow) player.current?.seek(parts[toPart].segs[toCut].a, 0);
       player.current?.resume();
     },
@@ -244,12 +254,12 @@ const LibraryVideoScreen: React.FC = () => {
 
   /** The cut is over: your turn, or straight on. */
   const stop = () => {
-    if (!cut.say && !cut.ask) {
+    if (!cut.say && !cut.do && !cut.ask) {
       next(true);
       return;
     }
     player.current?.pause();
-    setMode(cut.say ? "say" : "ask");
+    setMode(cut.ask ? "ask" : "say");
   };
 
   const goOn = () => {
@@ -263,7 +273,12 @@ const LibraryVideoScreen: React.FC = () => {
     timer.current = setTimeout(
       async () => {
         await closed();
-        if (mine === turn.current) next(false);
+        if (mine !== turn.current) return;
+        if (stepIndex < (cut.then?.length ?? 0)) {
+          leaving.current = false;
+          setDone(false);
+          setStepIndex(stepIndex + 1);
+        } else next(false);
       },
       still ? 0 : GO_ON,
     );
@@ -297,11 +312,14 @@ const LibraryVideoScreen: React.FC = () => {
   // The colour leaves on your turn and your voice brings it back. Without the microphone nothing could, so it stays.
   // It also leaves at the end, until you play again.
   useEffect(() => {
-    if (mode === "say" && !allowed) lit.value = 1;
+    if (mode === "say" && step.do) {
+      lit.value = 0;
+      lit.value = withTiming(1, { duration: BREATH, easing: easing.inOut });
+    } else if (mode === "say" && !allowed) lit.value = 1;
     if (mode === "end") lit.value = 0;
-    const on = (mode === "say" && allowed) || mode === "end";
+    const on = (mode === "say" && (allowed || !!step.do)) || mode === "end";
     grey.value = withTiming(on ? 1 : 0, { duration: on ? LIFT : 200 });
-  }, [mode, allowed, lit, grey]);
+  }, [mode, allowed, lit, grey, step.do, stepIndex]);
 
   useEffect(() => {
     if (!arrived) return;
@@ -351,7 +369,8 @@ const LibraryVideoScreen: React.FC = () => {
     opacity: (1 - Math.min(1, Math.abs(drag.value) / 60)) * (1 - veil.value),
   }));
 
-  const frame = videoFrame(TALL.has(techniqueId), width, height, insets.bottom);
+  const tall = TALL.has(techniqueId);
+  const frame = videoFrame(tall, width, height);
   /** On your turn the person moves up, so that nothing covers them. A tall video already has them high enough. */
   const up = Math.max(0, frame.y - insets.top * 0.2);
   const lift = useAnimatedStyle(() => ({
@@ -372,7 +391,6 @@ const LibraryVideoScreen: React.FC = () => {
     <Room
       techniqueId={techniqueId}
       frame={frame}
-      width={width}
       height={height}
       insets={insets}
     />
@@ -382,9 +400,10 @@ const LibraryVideoScreen: React.FC = () => {
     : FadeInDown.springify().damping(14);
   const dock = [styles.dock, { bottom: insets.bottom + DOCK }];
 
-  const after = parts[part].segs[cutIndex + 1];
+  const after = cut.then?.[stepIndex] ?? parts[part].segs[cutIndex + 1];
   const nextLine =
     after?.say ??
+    after?.do ??
     (after ? parts[part].title : (parts[part + 1]?.title ?? "Your words"));
 
   const neighbour = (step: 1 | -1) => {
@@ -402,7 +421,7 @@ const LibraryVideoScreen: React.FC = () => {
         <VideoStill source={parts[i].still} frame={frame} />
         {room}
         <TopShade height={insets.top + 110} />
-        <PartTitle text={parts[i].title} bottom={insets.bottom} />
+        <PartTitle text={parts[i].title} bottom={insets.bottom} low={tall} />
       </View>
     ) : null;
   };
@@ -458,11 +477,12 @@ const LibraryVideoScreen: React.FC = () => {
                       height: frame.height,
                     },
                   ]}
-                  resizeMode="cover"
+                  resizeMode="stretch"
                   // On Android only this view can move, be clipped and be coloured like the others.
                   viewType={
                     Platform.OS === "android" ? ViewType.TEXTURE : undefined
                   }
+                  rate={rate}
                   paused={mode !== "play" || stopped || moving || !isFocused}
                   ignoreSilentSwitch="ignore"
                   progressUpdateInterval={50}
@@ -492,11 +512,12 @@ const LibraryVideoScreen: React.FC = () => {
                       { duration: 80 },
                     );
                     const last = parts[part].segs[parts[part].segs.length - 1];
-                    setSoon(to - t < 5 && !last.say && !last.ask);
+                    setSoon(to - t < 5 && !last.say && !last.do && !last.ask);
                     near.value = withTiming(
                       Math.max(0, Math.min(1, (t - to + 5) / 5)),
                       { duration: 90 },
                     );
+                    setRate(calmRate(CALM[techniqueId], t));
                     if (t >= cut.b - 0.05) stop();
                   }}
                 />
@@ -535,7 +556,11 @@ const LibraryVideoScreen: React.FC = () => {
                 exiting={FadeOut.duration(260)}
                 style={StyleSheet.absoluteFill}
               >
-                <PartTitle text={parts[part].title} bottom={insets.bottom} />
+                <PartTitle
+                  text={parts[part].title}
+                  bottom={insets.bottom}
+                  low={tall}
+                />
               </Animated.View>
             ) : null}
 
@@ -547,6 +572,7 @@ const LibraryVideoScreen: React.FC = () => {
                 <PartTitle
                   text={parts[part + 1].title}
                   bottom={insets.bottom}
+                  low={tall}
                 />
               </Animated.View>
             ) : null}
@@ -564,7 +590,7 @@ const LibraryVideoScreen: React.FC = () => {
 
             {mode === "say" ? (
               <Animated.View
-                key={`${part}-${cutIndex}`}
+                key={`${part}-${cutIndex}-${stepIndex}`}
                 entering={FadeIn.delay(still ? 0 : LIFT / 2).duration(260)}
                 exiting={FadeOut.duration(160)}
                 style={[
@@ -573,7 +599,9 @@ const LibraryVideoScreen: React.FC = () => {
                 ]}
               >
                 <Turn
-                  text={cut.say!}
+                  text={words}
+                  cue={step.cue}
+                  silent={!step.say}
                   next={nextLine}
                   level={voice.level}
                   lit={lit}
@@ -680,15 +708,27 @@ const PART_ACTIONS = [
   { name: "previousPart", label: "Previous part" },
 ];
 
-const PartTitle: React.FC<{ text: string; bottom: number }> = ({
+/** `low`: one smaller line at the very bottom, under captions that are in the picture itself. */
+const PartTitle: React.FC<{ text: string; bottom: number; low: boolean }> = ({
   text,
   bottom,
+  low,
 }) => (
   <View
     pointerEvents="none"
-    style={[styles.title, { bottom: bottom + DOCK + spacing.md }]}
+    style={[
+      styles.title,
+      low
+        ? { bottom: Math.max(bottom - spacing.xs, spacing.sm) }
+        : { bottom: bottom + DOCK + spacing.md },
+    ]}
   >
-    <Text variant="screenTitle" color="primary" style={styles.titleText}>
+    <Text
+      variant={low ? "h2" : "screenTitle"}
+      color="primary"
+      numberOfLines={low ? 1 : undefined}
+      style={low ? undefined : styles.titleText}
+    >
       {text}
     </Text>
   </View>

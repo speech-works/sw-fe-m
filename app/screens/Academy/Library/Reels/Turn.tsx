@@ -18,6 +18,10 @@ import { LitWord, wordSize } from "./LitWord";
 
 interface TurnProps {
   text: string;
+  /** How to do it, in a few words. */
+  cue?: string;
+  /** Nothing to say aloud. */
+  silent?: boolean;
   /** What comes after it: the next words, or the next part. */
   next: string;
   /** How loud you are now, 0 to 1. */
@@ -34,6 +38,8 @@ interface TurnProps {
 /** Your turn: the words in a quiet space of their own. Only the line below, or a swipe, goes on. */
 export const Turn: React.FC<TurnProps> = ({
   text,
+  cue,
+  silent = false,
   next,
   level,
   lit,
@@ -55,9 +61,15 @@ export const Turn: React.FC<TurnProps> = ({
       <View>
         <Text variant="title" color="accent" style={styles.you}>
           Now you
+          {cue ? (
+            <Text variant="title" color="primary">
+              {`, ${cue}`}
+            </Text>
+          ) : null}
         </Text>
         <LitWord
           text={text}
+          silent={silent}
           size={wordSize(text, width - spacing.xl * 2, height)}
           level={level}
           lit={lit}

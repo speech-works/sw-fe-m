@@ -11,6 +11,7 @@ export const VideoStill: React.FC<{
 }> = ({ source, frame }) => (
   <Image
     source={source}
+    resizeMode="stretch"
     style={[
       styles.layer,
       { left: frame.x, top: frame.y, width: frame.width, height: frame.height },
@@ -34,18 +35,39 @@ export const TopShade: React.FC<{ height: number }> = ({ height }) => {
   );
 };
 
+/**
+ * The picture below starts on the video's own last rows, already out of focus,
+ * so no edge shows where the video ends. Sizes for a video 1024 wide.
+ */
+const FOOT = { wide: { over: 40, below: 300 }, tall: { over: 96, below: 600 } };
+
+/** Place from the top, and how dark. It grows slowly and never gets black, so the room goes on to the end of the screen. */
+const DARKER = [
+  [0, 0],
+  [0.2, 0.05],
+  [0.4, 0.2],
+  [0.6, 0.42],
+  [0.8, 0.6],
+  [1, 0.72],
+] as const;
+
 /** What is around the video, so that it looks full screen on every phone. */
 export const Room: React.FC<{
   techniqueId: string;
   frame: Frame;
-  width: number;
+  /** Of the screen. */
   height: number;
   insets: { top: number; bottom: number };
-}> = ({ techniqueId, frame, width, height, insets }) => {
+}> = ({ techniqueId, frame, height, insets }) => {
   const page = useTheme().colors.background.canvas;
   const room = ROOMS[techniqueId];
   // The wall pictures were made for a video 1024 wide.
   const k = frame.width / 1024;
+  const foot = room.top ? FOOT.wide : FOOT.tall;
+  /** Real video down to the last row: nothing to add. */
+  const filled = frame.y + frame.height >= height - 1;
+  /** The captions of a tall video are in the picture, so the dark stays below them. */
+  const dark = insets.bottom + (room.top ? 190 : 60);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {room.fix ? (
@@ -78,35 +100,34 @@ export const Room: React.FC<{
           fadeDuration={0}
         />
       ) : null}
-      <Image
-        source={room.foot}
-        resizeMode="stretch"
-        style={[
-          styles.layer,
-          {
-            left: 0,
-            top: frame.floor - 56,
-            width,
-            height: height - frame.floor + 56,
-          },
-        ]}
-        fadeDuration={0}
-      />
+      {filled ? null : (
+        <Image
+          source={room.foot}
+          resizeMode="stretch"
+          style={[
+            styles.layer,
+            {
+              left: frame.x,
+              top: frame.y + frame.height - foot.over * k,
+              width: frame.width,
+              height: (foot.over + foot.below) * k,
+            },
+          ]}
+          fadeDuration={0}
+        />
+      )}
       <Gradient
-        colors={[
-          withAlpha(page, 0),
-          withAlpha(page, 0.3),
-          withAlpha(page, 0.78),
-          withAlpha(page, 0.95),
-          page,
-        ]}
-        locations={[0, 0.3, 0.55, 0.75, 1]}
+        colors={
+          DARKER.map(([, dark]) => withAlpha(page, dark)) as [
+            string,
+            string,
+            ...string[],
+          ]
+        }
+        locations={DARKER.map(([at]) => at) as [number, number, ...number[]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={[
-          styles.layer,
-          { left: 0, right: 0, bottom: 0, height: insets.bottom + 210 },
-        ]}
+        style={[styles.layer, { left: 0, right: 0, bottom: 0, height: dark }]}
       />
     </View>
   );
