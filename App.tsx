@@ -30,7 +30,6 @@ const SHOW_DS_PREVIEW = false;
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { SECURE_KEYS_NAME } from "./app/constants/secureStorageKeys";
-import { useMoodCheckStore } from "./app/stores/mood";
 import { useReminderStore } from "./app/stores/reminders";
 import { useUserStore } from "./app/stores/user";
 import { configurePurchases } from "./app/services/purchases";
@@ -51,8 +50,6 @@ import {
 import { useAnalyticsConsentStore } from "./app/stores/analyticsConsent";
 import { useHapticsStore } from "./app/stores/haptics";
 import { setHapticsEnabled } from "./app/design-system/haptics";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ASYNC_KEYS_NAME } from "./app/constants/asyncStorageKeys";
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PipMomentHost } from "./app/components/Pip";
@@ -184,22 +181,6 @@ const App: React.FC = () => {
     // No-ops until PAYMENTS_ENABLED + a real RevenueCat key are set; safe to
     // call unconditionally at boot (configurePurchases() self-guards).
     configurePurchases();
-  }, []);
-
-  useEffect(() => {
-    // reset mood log on frontend
-    useMoodCheckStore.getState().checkAndResetIfNeeded();
-
-    // Clear mood check local storage every time the app loads
-    const clearMoodStorage = async () => {
-      try {
-        await AsyncStorage.removeItem(ASYNC_KEYS_NAME.SW_ZSTORE_MOOD_CHECK);
-        console.log("Mood check local storage cleared on app load");
-      } catch (e) {
-        console.error("Failed to clear mood check storage", e);
-      }
-    };
-    clearMoodStorage();
   }, []);
 
   const rescheduleAllActiveNotifications = useReminderStore(

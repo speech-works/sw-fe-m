@@ -242,7 +242,9 @@ const LibraryVideoScreen: React.FC = () => {
       if (cutIndex < parts[part].segs.length - 1) run(part, cutIndex + 1, flow);
       else if (part < parts.length - 1) {
         setTitled(true);
-        run(part + 1, 0, flow);
+        // A passage that is left out: jump over it.
+        const gap = parts[part + 1].segs[0].a > parts[part].segs[cutIndex].b;
+        run(part + 1, 0, flow && !gap);
       } else {
         setMode("end");
         markWatched(techniqueId);

@@ -1,7 +1,8 @@
 /**
  * The Library videos as parts, in seconds of the video.
  * The whole video plays: every cut starts exactly where the one before it ends.
- * Only the logo at the very start and end is left out. At `b` the video stops
+ * Only the logo at the very start and end is left out, and in Identification
+ * a passage that was recorded twice (133 to 148 s). At `b` the video stops
  * when there is something to `say`, `do` or `ask`, always in a real pause.
  */
 import { ImageSourcePropType } from "react-native";
@@ -77,7 +78,7 @@ export const PARTS: Record<string, Part[]> = {
     {
       title: "Look and listen",
       still: require("../../../../assets/library/parts/IDENTIFICATION-4.webp"),
-      segs: [{ a: 133.46, b: 171.25 }],
+      segs: [{ a: 148.3, b: 171.25 }],
     },
     {
       title: "Why it helps",

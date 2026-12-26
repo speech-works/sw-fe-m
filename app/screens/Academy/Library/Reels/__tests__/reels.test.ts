@@ -108,9 +108,13 @@ describe("the cuts", () => {
 
   it.each(videos)(
     "%s plays whole: nothing is left out between two parts",
-    (_, parts) => {
+    (id, parts) => {
       const cuts = parts.flatMap((p) => p.segs);
-      cuts.slice(1).forEach((cut, i) => expect(cut.a).toBe(cuts[i].b));
+      const gaps = cuts
+        .slice(1)
+        .flatMap((cut, i) => (cut.a === cuts[i].b ? [] : [[cuts[i].b, cut.a]]));
+      // Recorded twice, so the first take is skipped.
+      expect(gaps).toEqual(id === "IDENTIFICATION" ? [[133.46, 148.3]] : []);
       // Only the logo at the start is skipped.
       expect(cuts[0].a).toBeLessThan(10);
     },
