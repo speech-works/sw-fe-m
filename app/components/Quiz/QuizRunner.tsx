@@ -33,16 +33,13 @@ import { QuizFooterState, quizFooterAction } from "./quizFooter";
  * One question at a time, with a progress bar and a footer button. Knows
  * nothing about where its questions came from or what happens afterwards.
  *
- * Extracted from the library's QuizPage so a paid program day can ask a
- * question without dragging that screen's world along with it. QuizPage
- * fetches by technique id, is typed to the library navigator and hard-navigates
- * to a summary screen that only exists in that stack, so reusing it inside a
- * pack module was never possible. The part worth sharing was always the view.
+ * The host (today a paid program day) fetches the questions and decides what
+ * happens at the end. This is only the view.
  *
  * TWO MODES, AND THE DIFFERENCE MATTERS.
  *
- * The library quiz collects answers and explains them all at the end, on its
- * summary screen. Set `revealExplanation` and this instead explains each answer
+ * By default it only collects answers, for a host that explains them at the
+ * end. Set `revealExplanation` and this instead explains each answer
  * the moment it is given, before moving on. That is what a program day needs:
  * every option carries an explanation, including the wrong ones, and the moment
  * a user has just committed to an answer is the one moment they will actually

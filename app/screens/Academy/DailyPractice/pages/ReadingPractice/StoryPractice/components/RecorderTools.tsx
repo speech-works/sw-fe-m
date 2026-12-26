@@ -20,12 +20,12 @@ import {
 /**
  * The DAF / Guide / Tempo tool row for the recording dock — the single source of truth,
  * injected into `SmartRecorder` via its `renderTools` prop. Previously this block was
- * copy-pasted, byte-identical, into every reading/fun/library practice page; drift between
+ * copy-pasted, byte-identical, into every reading and fun practice page; drift between
  * copies was inevitable, so it now lives here once.
  *
  * `focusMode` is optional: when a page passes it (reading/fun pages), an un-expanded state
- * renders the compact "Tools" pill; pages without focus mode (Library PracticePage) simply
- * omit it and always get the expanded row.
+ * renders the compact "Tools" pill; pages without focus mode omit it
+ * and always get the expanded row.
  */
 interface RecorderToolsProps {
   /** The selected tool id — drives which pill shows its active highlight.

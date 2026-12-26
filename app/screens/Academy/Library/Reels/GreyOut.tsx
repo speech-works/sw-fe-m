@@ -1,6 +1,9 @@
 import React from "react";
 import { Platform, StyleSheet } from "react-native";
-import Animated, { SharedValue, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  SharedValue,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { Gradient, useTheme, withAlpha } from "../../../../design-system";
 
 const SOFT = 120;
@@ -26,7 +29,11 @@ export const GreyOut: React.FC<GreyOutProps> = ({ on, lit, width, height }) => {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.sheet, { width: width + SOFT, height, mixBlendMode: "saturation" }, move]}
+      style={[
+        styles.sheet,
+        { width: width + SOFT, height, mixBlendMode: "saturation" },
+        move,
+      ]}
     >
       <Gradient
         colors={[withAlpha(page, 0), page, page]}
@@ -39,4 +46,6 @@ export const GreyOut: React.FC<GreyOutProps> = ({ on, lit, width, height }) => {
   );
 };
 
-const styles = StyleSheet.create({ sheet: { position: "absolute", left: 0, top: 0 } });
+const styles = StyleSheet.create({
+  sheet: { position: "absolute", left: 0, top: 0 },
+});

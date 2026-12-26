@@ -1,26 +1,5 @@
 import axiosClient from "../axiosClient";
-import { parseTechniquesToLibrary } from "./helper";
-import {
-    Library,
-    QuizQuestion,
-    TECHNIQUES_ENUM,
-    TechniquePracticeResponse,
-    Tutorial,
-} from "./types";
-
-/**
- * Technique-relevant Practice content. READ_ALOUD techniques return reading
- * items chosen for the sound/complexity they drill; cognitive/acceptance
- * techniques return a REFLECTION prompt instead of a word list.
- */
-export async function getTechniquePractice(
-  techniqueId: string,
-): Promise<TechniquePracticeResponse> {
-  const response = await axiosClient.get(
-    `/library/techniques/${techniqueId}/practice`,
-  );
-  return response.data;
-}
+import { Tutorial } from "./types";
 
 export type TechniqueStage = "learn" | "practice" | "test";
 
@@ -30,16 +9,6 @@ export interface TechniqueProgress {
   practiceCompleted: boolean;
   quizCompleted: boolean;
   quizScore: number | null;
-}
-
-/** The current user's Learn/Practice/Test completion for a technique. */
-export async function getTechniqueProgress(
-  techniqueId: string,
-): Promise<TechniqueProgress> {
-  const response = await axiosClient.get(
-    `/library/techniques/${techniqueId}/progress`,
-  );
-  return response.data;
 }
 
 /** Mark a stage complete (idempotent). Test accepts an optional quiz score. */
@@ -55,31 +24,8 @@ export async function markTechniqueStage(
   return response.data;
 }
 
-/**
- * Fetches all techniques and parses them into the Library structure.
- * * RECOMMENDED UPDATE: Add `includeTutorial: true` to params
- * to fetch tutorial data (like isFree, id) all at once.
- */
-export async function getLibraryDetails(): Promise<Library[]> {
-  try {
-    const response = await axiosClient.get(`/library/techniques`, {
-      params: {
-        includeCategory: true,
-        includeTutorial: true,
-      },
-    });
-    const techniques = response.data;
-    console.log("Fetched Techniques Data:", techniques);
-    // Your helper may need to be updated to parse the new tutorial data
-    return parseTechniquesToLibrary({ techniques });
-  } catch (error) {
-    console.error("There was a problem with the get library api call:", error);
-    throw error;
-  }
-}
-
 export async function getTutorialByTechnique(
-  techniqueId: TECHNIQUES_ENUM
+  techniqueId: string
 ): Promise<Tutorial> {
   try {
     const response = await axiosClient.get(
@@ -97,29 +43,15 @@ export async function getTutorialByTechnique(
   }
 }
 
-export async function getQuizByTechnique(
-  techniqueId: TECHNIQUES_ENUM
-): Promise<QuizQuestion[]> {
-  try {
-    console.log("🌐 API: Fetching quiz for techniqueId:", techniqueId);
-    const response = await axiosClient.get(`/library/quiz-questions`, {
-      params: {
-        techniqueId,
-      },
-    });
-    const quiz = response.data;
-    console.log("🌐 API: Quiz response received:", quiz);
-    console.log("🌐 API: Response type:", typeof quiz);
-    console.log("🌐 API: Is array?", Array.isArray(quiz));
-    console.log("🌐 API: Length:", quiz?.length);
-    return quiz;
-  } catch (error) {
-    console.error(
-      "There was a problem with the getQuizByTechnique api call:",
-      error
-    );
-    throw error;
-  }
+/** The tutorial id a Library video opens with, for a caller that may only know the technique. */
+export async function resolveTutorialId(
+  techniqueId: string,
+  tutorialId?: string,
+): Promise<string> {
+  if (tutorialId) return tutorialId;
+  const tutorial = await getTutorialByTechnique(techniqueId);
+  if (!tutorial?.id) throw new Error(`No tutorial for ${techniqueId}`);
+  return tutorial.id;
 }
 
 // -----------------------------------------------------
@@ -146,29 +78,6 @@ export async function getPremiumVideoUrl(
       error
     );
     // This will throw a 403 "Forbidden" error if the user is not premium
-    throw error;
-  }
-}
-
-/**
- * Fetches a secure, public URL for a *free glimpse* video.
- * This does not require authentication.
- * @param tutorialId The unique ID (UUID) of the tutorial.
- * @returns An object containing the secure videoUrl for the glimpse.
- */
-export async function getGlimpseVideoUrl(
-  tutorialId: string
-): Promise<{ videoUrl: string }> {
-  try {
-    const response = await axiosClient.get(
-      `/library/tutorials/${tutorialId}/glimpse-url`
-    );
-    return response.data; // e.g., { videoUrl: "https://s3.signed..." }
-  } catch (error) {
-    console.error(
-      "There was a problem with the getGlimpseVideoUrl api call:",
-      error
-    );
     throw error;
   }
 }

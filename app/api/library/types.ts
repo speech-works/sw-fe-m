@@ -1,10 +1,3 @@
-import { DifficultyLevel } from "../dailyPractice/types";
-
-export enum EXERCISE_ITEM_TYPE_ENUM {
-  WORD = "WORD",
-  SENTENCE = "SENTENCE",
-}
-
 export enum TECHNIQUE_LEVEL_ENUM {
   BEGINNER = "BEGINNER",
   INTERMEDIATE = "INTERMEDIATE",
@@ -53,36 +46,6 @@ export enum TECHNIQUES_ENUM {
   FEARED_WORD_APPROACH = "FEARED_WORD_APPROACH",
 }
 
-
-export type PracticeMode = "READ_ALOUD" | "REFLECTION";
-
-/** One reading item served for a technique's Practice tab. */
-export interface TechniquePracticeItem {
-  id: string;
-  type: string;
-  text: string;
-  difficulty: DifficultyLevel;
-  dominantPhoneme?: string | null;
-}
-
-/**
- * What the Practice tab is for a technique. READ_ALOUD returns technique
- * -relevant reading items; REFLECTION returns a single prompt instead of a
- * word drill (cognitive/acceptance techniques).
- */
-export interface TechniquePracticeResponse {
-  mode: PracticeMode;
-  items: TechniquePracticeItem[];
-  reflectionPrompt?: string;
-  note?: string;
-}
-
-export type TransformedTechnique = Omit<Technique, "category">;
-export type Library = {
-  category: string;
-  techniques: Array<TransformedTechnique>;
-};
-
 export interface TechniqueCategory {
   id: TECHNIQUE_CATEGORIES_ENUM;
   name: string;
@@ -97,24 +60,6 @@ export interface Technique {
   category: TechniqueCategory;
   tutorial?: Tutorial; // Will be present when includeTutorial: true
   hasFree: boolean; // Indicates if the technique has a free tutorial
-}
-
-export interface QuizQuestion {
-  id: string;
-  text: string;
-  options: Array<QuizQuestionOption>;
-  technique: Technique;
-}
-
-export interface QuizQuestionOption {
-  text: string;
-  isCorrect: boolean;
-  explanation?: string;
-}
-
-export interface FinalAnswer {
-  question: QuizQuestion;
-  yourAnswer: QuizQuestionOption;
 }
 
 export interface Tutorial {

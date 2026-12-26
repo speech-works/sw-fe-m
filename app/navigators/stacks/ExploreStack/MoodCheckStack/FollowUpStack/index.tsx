@@ -16,8 +16,8 @@ import Briefing from "../../../../../screens/Academy/DailyPractice/pages/FunPrac
 import CVExercise from "../../../../../screens/Academy/DailyPractice/pages/FunPractice/CharacterVoice/CVExercise";
 import FunPracticeStackNavigator from "../../DailyPracticeStack/FunPracticeStack";
 import RoleplayFDPStackNavigator from "../../DailyPracticeStack/FunPracticeStack/RoleplayPracticeStack";
-import TechniquePage from "../../../../../screens/Academy/Library/TechniquePage";
-import SummaryPage from "../../../../../screens/Academy/Library/TechniquePage/SummaryPage";
+import LibraryVideo from "../../../../../screens/Academy/Library/Reels/LibraryVideo";
+import { backGoesHome } from "./backGoesHome";
 import { MoodFUStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<MoodFUStackParamList>();
@@ -89,8 +89,11 @@ export default function MoodFUStackNavigator({
         component={CVExercise}
         options={{ gestureEnabled: false }}
       />
-      <Stack.Screen name="TechniquePage" component={TechniquePage} />
-      <Stack.Screen name="SummaryPage" component={SummaryPage} />
+      <Stack.Screen
+        name="LibraryVideo"
+        component={LibraryVideo}
+        listeners={backGoesHome}
+      />
     </Stack.Navigator>
   );
 }

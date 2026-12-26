@@ -18,7 +18,7 @@ import DonePractice from "../../../components/DonePractice";
 // Tools
 import Metronome, {
   useMetronome,
-} from "../../../../Library/TechniquePage/components/Metronome";
+} from "../../../../Tools/Metronome";
 import { DAFTool, useDAF } from "../../../../Tools/DAF";
 import { useToolGuardrails } from "../../../../../../hooks/useToolGuardrails";
 import ToolConsentModal from "../../../../../../components/ToolConsentModal";

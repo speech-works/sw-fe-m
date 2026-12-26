@@ -1,6 +1,7 @@
 import { RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { MoodType } from "../../../../../api/moodCheck/types";
+import { LibStackParamList } from "../../LibraryStack/types";
 
 export type MoodFUStackParamList = {
   FollowUp: { mood: MoodType };
@@ -25,20 +26,7 @@ export type MoodFUStackParamList = {
     description?: string;
   };
   CVExercise: { id: string; from?: "HOME" | "EXPLORE" | "MOOD_CHECK" };
-  TechniquePage: {
-    techniqueId: string;
-    techniqueName: string;
-    techniqueDesc: string;
-    techniqueLevel: string;
-    stage: "TUTORIAL" | "EXERCISE";
-    from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
-  };
-  SummaryPage: {
-    techniqueId: string;
-    techniqueName: string;
-    finalAnswers: Array<any>;
-    from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
-  };
+  LibraryVideo: LibStackParamList["LibraryVideo"];
 };
 
 export type MoodFUStackNavigationProp<T extends keyof MoodFUStackParamList> =

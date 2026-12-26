@@ -1,15 +1,17 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { LibraryReel } from "../../../../api/library/reels";
 import {
   ErrorState,
-  IconButton,
+  haptics,
   icons,
   Page,
   space,
   spacing,
   Spinner,
+  TabDock,
+  TabDockItem,
 } from "../../../../design-system";
 import {
   LibStackNavigationProp,
@@ -21,6 +23,13 @@ import { ReelTile } from "./ReelTile";
 import { useReels } from "./useReels";
 
 const COLUMNS = 3;
+const VIDEOS = "videos";
+const PRACTICE = "practice";
+
+const TABS: TabDockItem[] = [
+  { key: VIDEOS, label: "Videos", icon: icons.play },
+  { key: PRACTICE, label: "Practice", icon: icons.spokeUp },
+];
 
 /** The Library: every video that has opened, and the day the next one opens. */
 const Reels = () => {
@@ -28,6 +37,8 @@ const Reels = () => {
   const { from } = useRoute<LibStackRouteProp<"Library">>().params ?? {};
   const { width } = useWindowDimensions();
   const { reels, failed, load } = useReels();
+  const [kind, setKind] = useState(VIDEOS);
+  const practice = kind === PRACTICE;
 
   const goBack = () => {
     if (from === "HOME") navigation.navigate("Home" as never);
@@ -40,11 +51,12 @@ const Reels = () => {
     track(ANALYTICS_EVENTS.LIBRARY_TECHNIQUE_STARTED, {
       techniqueId: reel.techniqueId,
       techniqueName: reel.name,
-      mode: "TUTORIAL",
+      mode: practice ? "EXERCISE" : "TUTORIAL",
     });
     navigation.navigate("LibraryVideo", {
       techniqueId: reel.techniqueId,
       tutorialId: reel.tutorialId,
+      practice,
     });
   };
 
@@ -53,38 +65,46 @@ const Reels = () => {
   );
 
   return (
-    <Page
-      title="Library"
-      onBack={goBack}
-      right={
-        <IconButton
-          name={icons.menu}
-          onPress={() => navigation.navigate("AllTechniques")}
-          accessibilityLabel="All techniques"
-        />
-      }
-    >
+    <>
+      <Page
+        title={practice ? "Practice" : "Library"}
+        onBack={goBack}
+        tabBarSafe
+      >
+        {reels ? (
+          <View style={styles.grid}>
+            {reels.map((reel) => (
+              <ReelTile
+                key={reel.techniqueId}
+                reel={reel}
+                width={tile}
+                onOpen={open}
+              />
+            ))}
+          </View>
+        ) : failed ? (
+          <ErrorState
+            title="The Library did not load"
+            message="Check your connection and try again."
+            onRetry={load}
+          />
+        ) : (
+          <Spinner />
+        )}
+      </Page>
       {reels ? (
-        <View style={styles.grid}>
-          {reels.map((reel) => (
-            <ReelTile
-              key={reel.techniqueId}
-              reel={reel}
-              width={tile}
-              onOpen={open}
-            />
-          ))}
-        </View>
-      ) : failed ? (
-        <ErrorState
-          title="The Library did not load"
-          message="Check your connection and try again."
-          onRetry={load}
+        <TabDock
+          items={TABS}
+          activeKey={kind}
+          onSelect={(key) => {
+            haptics.selection();
+            setKind(key);
+          }}
+          fitContent
+          accessibilityLabel="Library tabs"
         />
-      ) : (
-        <Spinner />
-      )}
-    </Page>
+      ) : null}
+    </>
   );
 };
 

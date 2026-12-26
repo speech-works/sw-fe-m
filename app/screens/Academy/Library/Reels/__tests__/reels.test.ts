@@ -1,10 +1,9 @@
-import { calmRate } from "../calmRate";
 import { COVERS } from "../covers";
-import { CALM, PARTS, SHORT_NAME } from "../cuts";
+import { PARTS, SHORT_NAME, YOUR_WORD } from "../cuts";
 import { opensLine } from "../opensLine";
 import { videoFrame } from "../frame";
 import { ROOMS } from "../rooms";
-import { lastWords } from "../lastWords";
+import { justPractice, lastWords, stepsOf } from "../steps";
 import { homeReel, rowReels } from "../useReels";
 import { createVoiceMeter } from "../voiceMeter";
 
@@ -120,67 +119,96 @@ describe("the cuts", () => {
     },
   );
 
-  // In these the teacher only explains or shows, so the video never stops.
-  const NO_TURN = [
-    "ACT_DEFUSION",
-    "COGNITIVE_RESTRUCTURING",
-    "CONTINUOUS_PHONATION",
-    "HIERARCHY_EXPOSURE",
-    "IDENTIFICATION",
-    "PROLONGED_SPEECH",
-  ];
+  const allSteps = videos.flatMap(([id, parts]) =>
+    parts
+      .flatMap((p) => p.segs)
+      .flatMap((c) =>
+        [c, ...(c.then ?? [])].map((step) => ({ id, b: c.b, step })),
+      ),
+  );
 
-  it("stops only in the videos where the teacher hands over to you", () => {
-    const none = videos.filter(
-      ([, parts]) =>
-        !parts.some((p) => p.segs.some((c) => c.say || c.do || c.ask)),
-    );
-    expect(none.map(([id]) => id).sort()).toEqual(NO_TURN);
+  it("gives you something to do in every video", () => {
+    for (const [, parts] of videos)
+      expect(
+        parts.flatMap((p) => p.segs).filter((c) => stepsOf(c, {}).length)
+          .length,
+      ).toBeGreaterThanOrEqual(2);
   });
 
-  it("never stops for something silent alone", () => {
-    const cuts = videos.flatMap(([, parts]) => parts.flatMap((p) => p.segs));
-    expect(cuts.some((c) => c.do)).toBe(false);
+  it("never asks you to let a thought pass: that is no reason to stop a video", () => {
+    expect(
+      allSteps.some(({ step }) => /thought pass/i.test(step.do ?? "")),
+    ).toBe(false);
+  });
+
+  it("only uses a pick that was asked for before, with words for every row", () => {
+    for (const [, parts] of videos) {
+      const rows: Record<string, number> = {};
+      for (const step of parts
+        .flatMap((p) => p.segs)
+        .flatMap((c) => [c, ...(c.then ?? [])])) {
+        if (step.of) {
+          expect(rows[step.of]).toBeGreaterThan(1);
+          expect((step.says ?? step.cues)!.length).toBe(rows[step.of]);
+        }
+        if (step.ask?.keep) rows[step.ask.keep] = step.ask.rows.length;
+      }
+    }
+  });
+
+  it("has two to four answers for every question", () => {
+    for (const { step } of allSteps)
+      if (step.ask) {
+        expect(step.ask.rows.length).toBeGreaterThanOrEqual(2);
+        expect(step.ask.rows.length).toBeLessThanOrEqual(4);
+      }
+  });
+
+  it("offers a way out when you only try something", () => {
+    for (const { step } of allSteps)
+      if (step.find) expect(step.find).toContain("Not sure");
+  });
+
+  it("writes no em dash on the screen", () => {
+    expect(JSON.stringify(PARTS)).not.toMatch(/\u2014/);
   });
 
   it.each(videos)("%s can be played to the end", (_, parts) => {
     const cuts = parts.flatMap((p) => p.segs);
     for (const cut of cuts) {
       expect(cut.b).toBeGreaterThan(cut.a);
-      expect(
-        [cut.say, cut.do, cut.ask].filter(Boolean).length,
-      ).toBeLessThanOrEqual(1);
-      for (const step of cut.then ?? []) expect(!!step.say).toBe(!step.do);
-      if (cut.ask?.right !== undefined)
-        expect(cut.ask.rows[cut.ask.right]).toBeTruthy();
+      if (cut.from !== undefined) {
+        expect(cut.from).toBeGreaterThan(cut.a);
+        expect(cut.from).toBeLessThan(cut.b - 2);
+      }
+      for (const step of [cut, ...(cut.then ?? [])])
+        expect(
+          [step.say, step.do, step.ask].filter(Boolean).length,
+        ).toBeLessThanOrEqual(1);
     }
     expect(new Set(parts.map((p) => p.title)).size).toBe(parts.length);
   });
 });
 
-describe("the silences that last longer", () => {
-  it.each(Object.entries(CALM))(
-    "%s: each lies inside one piece of video, away from a stop",
-    (id, calm) => {
-      const cuts = PARTS[id].flatMap((p) => p.segs);
-      for (const [from, to, more] of calm) {
-        expect(to - from).toBeGreaterThan(0.05);
-        expect(to - from).toBeLessThan(2.5);
-        expect(more).toBeLessThanOrEqual(2.5);
-        const stops = cuts.filter((c) => c.say || c.do || c.ask);
-        expect(stops.some((c) => c.b > from - 0.2 && c.b < to + 0.2)).toBe(
-          false,
-        );
-      }
-    },
-  );
-
-  it("runs slower only there, and never so slow that it looks broken", () => {
-    expect(calmRate([[10, 11, 1]], 9.9)).toBe(1);
-    expect(calmRate([[10, 11, 1]], 10.5)).toBe(0.5);
-    expect(calmRate([[10, 11, 1]], 11)).toBe(1);
-    expect(calmRate([[10, 10.3, 2]], 10.1)).toBe(0.35);
-    expect(calmRate(undefined, 5)).toBe(1);
+describe("just practice", () => {
+  it.each(Object.entries(PARTS))("%s has a short version", (_, whole) => {
+    const parts = justPractice(whole);
+    expect(parts[0].title).toBe("Just practice");
+    const cuts = parts.flatMap((p) => p.segs);
+    // Every piece ends with something to do, and starts close to it.
+    for (const cut of cuts) {
+      expect(
+        cut.then?.length || cut.say || cut.do || cut.ask || cut.says,
+      ).toBeTruthy();
+      expect(cut.b - cut.a).toBeLessThan(18);
+    }
+    cuts
+      .slice(1)
+      .forEach((cut, i) => expect(cut.a).toBeGreaterThanOrEqual(cuts[i].b));
+    // What a later step uses is asked here too.
+    const steps = cuts.flatMap((c) => [c, ...(c.then ?? [])]);
+    const kept = steps.map((step) => step.ask?.keep);
+    for (const step of steps) if (step.of) expect(kept).toContain(step.of);
   });
 });
 
@@ -261,14 +289,43 @@ describe("the ways in", () => {
   });
 });
 
-describe("the end", () => {
-  it("shows one thing you said, never two in one line", () => {
-    expect(lastWords(PARTS.CANCELLATIONS)).toBe("I want to go");
-    expect(lastWords(PARTS.LIGHT_ARTICULATORY_CONTACT)).toBe("tumble");
+describe("your words", () => {
+  const at = (id: string, b: number) =>
+    PARTS[id].flatMap((p) => p.segs).find((c) => c.b === b)!;
+
+  it("come back later, and stay open when you passed the question", () => {
+    const cut = at("FEARED_WORD_APPROACH", 50.63);
+    expect(stepsOf(cut, { word: 0 })[0].say).toBe("Your name");
+    expect(stepsOf(cut, {})[0].say).toBe(YOUR_WORD);
   });
 
-  it("shows no words when there were none, or when you chose your own", () => {
-    expect(lastWords(PARTS.IDENTIFICATION)).toBe("");
-    expect(lastWords(PARTS.FEARED_WORD_APPROACH)).toBe("");
+  it("leave out a stop that has nothing to say without your pick", () => {
+    const cut = at("VALUES_CLARIFICATION", 91.5);
+    expect(stepsOf(cut, {})).toHaveLength(0);
+    expect(stepsOf(cut, { why: 0 })[0].say).toBe(
+      "I practice to connect with people",
+    );
+  });
+
+  it("are one thing at the end, never two in one line", () => {
+    expect(lastWords("CANCELLATIONS", PARTS.CANCELLATIONS, {}).words).toBe(
+      "cat",
+    );
+    expect(
+      lastWords("FEARED_WORD_APPROACH", PARTS.FEARED_WORD_APPROACH, {}).words,
+    ).toBe("");
+    expect(
+      lastWords("HIERARCHY_EXPOSURE", PARTS.HIERARCHY_EXPOSURE, { rung: 2 }),
+    ).toEqual({ name: "Your first rung", words: "Read aloud, alone" });
+  });
+
+  it("use the same rungs in the question and at the end", () => {
+    const { rows } = at("HIERARCHY_EXPOSURE", 47.2).ask!;
+    rows.forEach((row, rung) =>
+      expect(
+        lastWords("HIERARCHY_EXPOSURE", PARTS.HIERARCHY_EXPOSURE, { rung })
+          .words,
+      ).toBe(row),
+    );
   });
 });

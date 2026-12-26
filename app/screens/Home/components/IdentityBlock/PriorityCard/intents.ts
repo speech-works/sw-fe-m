@@ -25,9 +25,9 @@ import { ROUTE_NAMES } from "../../../../../constants/routes";
  * existing line rather than writing the short form.
  *
  * ── WHY SOME DESTINATIONS ARE DELIBERATELY ABSENT ───────────────────────────
- * `TechniquePage` needs `stage` and `hasFree` (LibraryStack/types.ts), which are
- * facts about the CONTENT, not about the user's intent. The server has no honest
- * way to supply them, so a card that wants a technique routes to `Library`.
+ * `LibraryVideo` needs a `tutorialId` (LibraryStack/types.ts), and a video may
+ * not be open yet for this person. A card that wants a technique routes to
+ * `Library`, which knows both.
  * ============================================================================
  */
 

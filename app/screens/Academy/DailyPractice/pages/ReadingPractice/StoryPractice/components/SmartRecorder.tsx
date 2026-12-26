@@ -17,7 +17,7 @@ import {
   OnCard,
 } from "../../../../../../../design-system";
 import { useAppBackgrounded } from "../../../../../../../hooks/useAppBackgrounded";
-import ModernWaveform from "../../../../../Library/TechniquePage/components/ModernWaveform";
+import ModernWaveform from "./ModernWaveform";
 import { showPipMoment } from "../../../../../../../components/Pip";
 import { useAudioRecorder } from "./useAudioRecorder";
 
@@ -455,7 +455,7 @@ const useStyles = makeStyles((c, t) => ({
     marginHorizontal: space.screenX,
     // A plain visual gap, NOT a safe-area value (it was mislabelled as one).
     // The nav-bar inset is owned by whichever container anchors this dock to the
-    // window — ReadingStage/PracticePage `deckFloat`, ChatSession `dockFloat` —
+    // window (ReadingStage `deckFloat`, ChatSession `dockFloat`)
     // because this component also renders inside a <Sheet> (MoodCheck's
     // ExpressYourself), which already pads its own bottom. Adding it here too
     // would double-pad that one.

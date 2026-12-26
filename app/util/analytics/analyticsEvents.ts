@@ -123,8 +123,8 @@ export const ANALYTICS_EVENTS = {
     PROFILE_PICTURE_UPDATED: 'profile_picture_updated',
 
     // ── Library ───────────────────────────────────────────────────────
-    LIBRARY_TECHNIQUE_VIEWED: 'library_technique_viewed',   // props: { techniqueId, techniqueName, level }
-    LIBRARY_TECHNIQUE_STARTED: 'library_technique_started',  // props: { techniqueId, techniqueName, mode: TUTORIAL | EXERCISE }
+    LIBRARY_TECHNIQUE_STARTED: 'library_technique_started',  // props: { techniqueId, techniqueName, mode: TUTORIAL }
+    LIBRARY_VIDEO_LEFT: 'library_video_left',  // props: { techniqueId, startMs, waits, waitMs }: is it slow on real phones?
 
     // ── Fluency-aid over-reliance guardrails (DAF/Chorus) ──────────────
     TOOL_CONSENT_SHOWN: 'tool_consent_shown',           // props: { tool }

@@ -44,22 +44,14 @@ type ToggleableTool = {
 type PracticeToolShutdownArgs = {
   /**
    * True once the activity has been submitted and the Done screen is showing.
-   * Optional, for screens with no completion state of their own — the Library
-   * drill page advances through items and is left by navigating back, so
-   * unmount already covers it and this hook has nothing to do there.
+   * Optional, for screens with no completion state of their own.
    */
   practiceComplete?: boolean;
   /**
    * True when the page is still mounted but is no longer what the user is
-   * looking at. Two ways that happens on the Library technique page, and it
-   * leaked audio both ways:
-   *
-   *  - its stages (Learn / Practice / Test) sit side by side in a horizontal
-   *    pager, so moving off Practice unmounts nothing, and the metronome kept
-   *    ticking under the lesson video and the quiz;
-   *  - the screen itself is navigated away from rather than popped (the tab bar,
-   *    and the mood-check entry point's route home), so it stays mounted and the
-   *    tools followed the user onto the Home screen.
+   * looking at: it was navigated away from rather than popped (the tab bar, a
+   * route home), so it stays mounted and the tools would follow the user onto
+   * the next screen.
    */
   inactive?: boolean;
   /**

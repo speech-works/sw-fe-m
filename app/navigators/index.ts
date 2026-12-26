@@ -26,7 +26,12 @@ export type AuthStackRouteProp<T extends keyof AuthStackParamList> = RouteProp<
 
 export type HomeStackParamList = {
   Home: undefined;
-  LibraryVideo: { techniqueId: string; tutorialId: string };
+  LibraryVideo: {
+    techniqueId: string;
+    tutorialId: string;
+    /** Open the short version, with only your turns. */
+    practice?: boolean;
+  };
 };
 
 export type HomeStackNavigationProp<T extends keyof HomeStackParamList> =

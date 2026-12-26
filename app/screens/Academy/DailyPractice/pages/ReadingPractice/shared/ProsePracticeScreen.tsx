@@ -18,7 +18,7 @@ import { PracticeActivityContentType } from "../../../../../../api/practiceActiv
 // Tools
 import Metronome, {
   useMetronome,
-} from "../../../../Library/TechniquePage/components/Metronome"; // Updated import
+} from "../../../../Tools/Metronome";
 import { DAFTool, useDAF } from "../../../../Tools/DAF"; // Updated import
 import { VoiceHover } from "../../../../Tools/VoiceHover";
 import { VoiceHoverConfigPanel } from "../../../../Tools/VoiceHover/VoiceHoverConfigPanel";

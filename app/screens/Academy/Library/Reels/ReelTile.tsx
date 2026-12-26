@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import { LibraryReel } from "../../../../api/library/reels";
 import PressableScale from "../../../../components/PressableScale";
 import { radius, spacing, Text } from "../../../../design-system";
+import { videoAddress } from "./address";
 import { COVERS } from "./covers";
 import { SHORT_NAME } from "./cuts";
 import { opensLine } from "./opensLine";
@@ -21,6 +22,9 @@ export const ReelTile: React.FC<{
   return (
     <PressableScale
       disabled={!!when}
+      onPressIn={() => {
+        videoAddress(reel.tutorialId).catch(() => {});
+      }}
       onPress={() => onOpen(reel)}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!when }}
