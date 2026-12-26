@@ -69,6 +69,7 @@ import {
   programCoverFor,
   type ProgramCover,
 } from "../../util/packs/programCover";
+import { practiceCallsLine } from "../../util/packs/offers";
 import ProgramEvidence from "./ProgramEvidence";
 import { WaitMessage } from "../../components/WaitMessage";
 import {
@@ -468,7 +469,7 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
         title={title}
         matchReason={offer.match?.reason ?? null}
         dayCount={dayCount}
-        credits={offer.creditGrantAmount}
+        callsLine={practiceCallsLine(offer)}
         giftDays={offer.bonusMembershipDays}
         bonusEligible={bonusEligible}
         priceInr={offer.priceInr}
@@ -1130,7 +1131,8 @@ interface PurchaseSheetProps {
   title: string;
   matchReason: string | null;
   dayCount: number | null;
-  credits: number;
+  /** "1 practice call", or null when the program has none. */
+  callsLine: string | null;
   giftDays: number;
   bonusEligible: boolean;
   priceInr: number;
@@ -1163,7 +1165,7 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
   title,
   matchReason,
   dayCount,
-  credits,
+  callsLine,
   giftDays,
   bonusEligible,
   priceInr,
@@ -1294,9 +1296,7 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
           {dayCount ? (
             <CheckRow label={`${dayCount}-day guided arc, one session a day`} />
           ) : null}
-          {credits > 0 ? (
-            <CheckRow label={`${credits} AI practice calls, built in`} />
-          ) : null}
+          {callsLine ? <CheckRow label={callsLine} /> : null}
           {showGift ? (
             <CheckRow label="First month of membership, free" gift />
           ) : null}

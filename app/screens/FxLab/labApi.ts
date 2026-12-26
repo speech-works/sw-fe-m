@@ -75,9 +75,17 @@ const brochure = () => ({
   modules: days.map((d) => ({ id: modId(d.dayIndex), title: d.title, description: d.description, orderIndex: d.orderIndex, dayIndex: d.dayIndex, isMandatory: true, estimatedDurationMin: d.estimatedDurationMin })),
 });
 
+/** Credits and calls per program, as the server's Catalog.ts has them. */
+const LAB_CALLS: Record<string, { credits: number; calls: number }> = {
+  dating_intimacy: { credits: 2, calls: 1 },
+  bouncing_back: { credits: 2, calls: 1 },
+  interview_ready: { credits: 10, calls: 8 },
+  hard_conversations: { credits: 8, calls: 6 },
+};
+
 const offerItem = (key: string, title: string, shelf: string, price: number, blurb: string, owned: boolean, packId: string | null, arc: number | null, match: any = null) => ({
   key, title, shelf, tierProductId: "tier_" + key, priceInr: price, priceUsd: Math.round(price / 8) / 10 * 10, anchorPriceInr: price, anchorPriceUsd: price / 80,
-  anchorTierProductId: null, owned, packId, arcDays: arc, blurb, coverImage: null, isNew: false, creditGrantAmount: 0, bonusMembershipDays: 0, match,
+  anchorTierProductId: null, owned, packId, arcDays: arc, blurb, coverImage: null, isNew: false, creditGrantAmount: LAB_CALLS[key]?.credits ?? 0, practiceCallCount: LAB_CALLS[key]?.calls ?? 0, bonusMembershipDays: 0, match,
 });
 
 const offers = () => ({

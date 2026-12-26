@@ -68,6 +68,8 @@ import {
   programShelfLabel,
   shelfLabel,
   priceNoteFor,
+  practiceCallsLine,
+  practiceCallsRowNote,
 } from "../../util/packs/offers";
 import {
   offerStoreIds,
@@ -325,9 +327,8 @@ const ProgramsScreen = () => {
    */
   const valueParts = (item: OfferItem): string | null => {
     const parts: string[] = [];
-    if (item.creditGrantAmount > 0) {
-      parts.push(`${item.creditGrantAmount} AI practice calls`);
-    }
+    const calls = practiceCallsLine(item);
+    if (calls) parts.push(calls);
     if (item.bonusMembershipDays > 0 && offers?.bonusMembershipEligible) {
       parts.push("first month of membership free");
     }
@@ -346,8 +347,8 @@ const ProgramsScreen = () => {
    * SAME GATES AS `valueParts`, DELIBERATELY DUPLICATED RATHER THAN REUSED.
    * That function joins its parts with "·" for the hero's single line, so it
    * cannot be split back apart safely. What must not diverge is the CONDITIONS,
-   * so they are written identically here: AI calls only when the pack actually
-   * grants them, and the free month only when `bonusMembershipEligible` says
+   * so they are written identically here: practice calls only when the pack has
+   * them (`practiceCallsLine`), and the free month only when `bonusMembershipEligible` says
    * this buyer would really get one. That flag is first-purchase-only, and a
    * chip promising a free month to a repeat buyer is a lie in three words.
    *
@@ -376,9 +377,8 @@ const ProgramsScreen = () => {
   const inclusions = (item: OfferItem): string[] => {
     const lines: string[] = [];
     if (item.arcDays) lines.push(`${item.arcDays}-day guided arc`);
-    if (item.creditGrantAmount > 0) {
-      lines.push(`${item.creditGrantAmount} AI practice calls`);
-    }
+    const calls = practiceCallsLine(item);
+    if (calls) lines.push(calls);
     // Same rule as the chips: not on a card for something already bought.
     if (
       !item.owned &&
@@ -394,9 +394,8 @@ const ProgramsScreen = () => {
     const chips: string[] = [];
     if (item.arcDays) chips.push(`${item.arcDays} days`);
     chips.push(capitalise(programShelfLabel(item).toLowerCase()));
-    if (item.creditGrantAmount > 0) {
-      chips.push(`${item.creditGrantAmount} AI calls`);
-    }
+    const calls = practiceCallsLine(item);
+    if (calls) chips.push(calls);
     /*
      * NOT ON SOMETHING THEY ALREADY BOUGHT. "1 month free" is a reason to
      * purchase, and on an owned card it is either an offer they cannot take or
@@ -772,7 +771,7 @@ const ProgramsScreen = () => {
 
   /**
    * One program in a shelf row: the whole cover, then the title, the price and
-   * the length under it. What else comes with the shelf (the AI calls, the
+   * the length under it. What else comes with the shelf (the practice calls, the
    * free month) is said once, in the row's heading, rather than on every tile.
    */
   const renderCoverTile = (
@@ -825,9 +824,8 @@ const ProgramsScreen = () => {
    * does not include.
    */
   const shelfRowNote = (list: OfferItem[]): string | null => {
-    if (list.every((i) => i.creditGrantAmount > 0)) {
-      return "With AI practice calls";
-    }
+    const calls = practiceCallsRowNote(list);
+    if (calls) return calls;
     if (
       offers?.bonusMembershipEligible &&
       list.every((i) => i.bonusMembershipDays > 0)
@@ -1800,7 +1798,8 @@ const INK_MUTED = 0.72;
  * this reads correctly: the obvious rule — "premium is longer than 7 days" —
  * quietly drags `speech_toolkit` in, which is an 8-day pack on the REGULAR
  * shelf at half the price. `shelf === "deep"` is exactly the two ₹1,999-anchor
- * packs and exactly the two that bundle AI calls, so it is the only axis where
+ * packs and exactly the two built around practice calls (most Standard programs
+ * have one, these have 6 to 8), so it is the only axis where
  * length, price and what-you-get all agree.
  *
  * `small` is deliberately absent. The catalog defines a third shelf and no pack
