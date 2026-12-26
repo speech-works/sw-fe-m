@@ -1,4 +1,4 @@
-import { videoAddress } from "../address";
+import { forgetAddresses, videoAddress } from "../address";
 import { getPremiumVideoUrl } from "../../../../../api/library";
 
 jest.mock("../../../../../api/library", () => ({
@@ -26,6 +26,14 @@ describe("the address of a video", () => {
     await videoAddress("b");
     expect(ask).toHaveBeenCalledTimes(2);
     now.mockRestore();
+  });
+
+  it("is not kept for the next person on this phone", async () => {
+    ask.mockResolvedValueOnce({ videoUrl: "hers" });
+    ask.mockResolvedValueOnce({ videoUrl: "his" });
+    await videoAddress("d");
+    forgetAddresses();
+    expect(await videoAddress("d")).toBe("his");
   });
 
   it("is not remembered when it failed", async () => {
