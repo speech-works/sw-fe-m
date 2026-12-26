@@ -63,12 +63,8 @@ import {
   SETTLE_TIMEOUT_LINE,
   __resetPendingForTests,
   classifyStoreError,
-  clearCreditsPending,
   clearProgramPending,
-  creditsLanded,
-  creditsPending,
   intentConflictFrom,
-  markCreditsPending,
   markProgramPending,
   notifyPurchasesMayHaveChanged,
   onPurchasesMayHaveChanged,
@@ -77,7 +73,6 @@ import {
   offersPaused,
   purchasesPausedFrom,
   FOREIGN_PURCHASES_LINE,
-  MEMBERSHIP_CONFIRMING_LINE,
   OTHER_ACCOUNT,
   OTHER_ACCOUNT_TITLE,
   STORE_CLOCK_SLACK_MS,
@@ -85,7 +80,6 @@ import {
   grantCheckVerdict,
   lastAttempt,
   otherAccountLine,
-  pendingTitle,
   productAttemptKey,
   programAttemptKey,
   showsOtherAccount,
@@ -242,8 +236,7 @@ describe("the new lines", () => {
     );
     for (const line of [
       FOREIGN_PURCHASES_LINE,
-      MEMBERSHIP_CONFIRMING_LINE,
-      PURCHASES_PAUSED_LINE,
+          PURCHASES_PAUSED_LINE,
       UNCLEAR_PROGRAM_LINE,
       UNCLEAR_CREDITS_LINE,
     ]) {
@@ -335,19 +328,6 @@ describe("the session's open payments", () => {
     expect(programPending("other")).toBeNull();
     clearProgramPending("calm-mind");
     expect(programPending("calm-mind")).toBeNull();
-  });
-
-  it("remembers pending credits with their starting balance", () => {
-    markCreditsPending({ kind: "after_charge", startingBalance: 0 });
-    expect(creditsPending()).toEqual({ kind: "after_charge", startingBalance: 0 });
-    clearCreditsPending();
-    expect(creditsPending()).toBeNull();
-  });
-
-  it("counts credits as landed only when the balance rose", () => {
-    expect(creditsLanded(0, 0)).toBe(false);
-    expect(creditsLanded(0, 2)).toBe(true);
-    expect(creditsLanded(null, 0)).toBe(true);
   });
 
   it("tells listeners to re-read, and stops after unsubscribe", () => {
@@ -545,9 +525,8 @@ describe("paid on the other account", () => {
     }
   });
 
-  it("has its own heading and notice; every other wait does not", () => {
+  it("has its own notice; every other wait does not", () => {
     expect(showsOtherAccount("other_account")).toBe(true);
-    expect(pendingTitle("other_account")).toBe(OTHER_ACCOUNT_TITLE);
     for (const kind of [
       "after_charge",
       "store_pending",
@@ -555,15 +534,12 @@ describe("paid on the other account", () => {
       null,
     ] as const) {
       expect(showsOtherAccount(kind)).toBe(false);
-      expect(pendingTitle(kind)).toBeNull();
     }
   });
 
   it("latches like any open payment, so reopening shows it, not Buy", () => {
     markProgramPending("calm-mind", "other_account");
     expect(programPending("calm-mind")).toBe("other_account");
-    markCreditsPending({ kind: "other_account", startingBalance: 0 });
-    expect(creditsPending()?.kind).toBe("other_account");
   });
 
   describe("foreignItemMatchesAttempt: only THIS attempt's purchase counts", () => {

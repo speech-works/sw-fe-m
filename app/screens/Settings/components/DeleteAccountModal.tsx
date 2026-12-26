@@ -10,7 +10,7 @@ import {
   Icon,
 } from "../../../design-system";
 import { useUserStore } from "../../../stores/user";
-import { deleteAccountRenewalNotice } from "../../../util/functions/paywallView";
+import { deleteAccountRenewalNotice } from "../../../util/functions/storeSubscription";
 import {
   manageSubscriptions,
   openStoreSubscriptions,
@@ -55,7 +55,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
   const canDelete = confirmText.trim().toUpperCase() === CONFIRM_WORD;
 
   // Deleting the account does not stop a store plan from billing. Said here,
-  // above the confirm field, with the same way to cancel the plan screen has.
+  // above the confirm field, with the way to cancel.
   const membership = useUserStore((s) => s.user?.membership);
   const renewal = deleteAccountRenewalNotice(membership, Platform.OS);
   const openManage = () => {
@@ -94,7 +94,8 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
         Delete your account?
       </Text>
       <Text variant="bodySm" color="secondary" center style={styles.body}>
-        Erases your recordings, progress, and history. This can't be undone.
+        This deletes your practice, recordings, calls and the programs you
+        bought. It cannot be undone. Restore Purchases cannot bring them back.
       </Text>
 
       {renewal ? (

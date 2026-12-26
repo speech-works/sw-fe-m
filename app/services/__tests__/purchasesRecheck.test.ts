@@ -50,13 +50,11 @@ jest.mock("../../constants/features", () => ({
 const mockGetWallet = jest.fn();
 const mockReconcileWallet = jest.fn();
 const mockCreatePurchaseIntent = jest.fn();
-const mockGetMyUser = jest.fn();
 
 jest.mock("../../api", () => ({
   getWallet: (...args: unknown[]) => mockGetWallet(...args),
   reconcileWallet: (...args: unknown[]) => mockReconcileWallet(...args),
   createPurchaseIntent: (...args: unknown[]) => mockCreatePurchaseIntent(...args),
-  getMyUser: (...args: unknown[]) => mockGetMyUser(...args),
 }));
 
 jest.mock("../../stores/user", () => ({
@@ -68,17 +66,12 @@ jest.mock("../../stores/user", () => ({
 import { readFileSync } from "fs";
 import { join } from "path";
 import {
-  confirmMembershipGrant,
   confirmWalletGrant,
-  pollMembershipUntil,
   pollWalletUntil,
-  recheckMembershipUntil,
   recheckWalletUntil,
 } from "../purchases";
-import { purchaseConfirmed } from "../../util/functions/paywallView";
 import {
   __resetPendingForTests,
-  productAttemptKey,
   programAttemptKey,
   rememberAttempt,
 } from "../purchaseSettlement";
@@ -117,7 +110,6 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockGetWallet.mockReset();
   mockReconcileWallet.mockReset();
-  mockGetMyUser.mockReset();
   jest.spyOn(console, "error").mockImplementation(() => {});
   jest.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -251,98 +243,16 @@ describe("the automatic post-purchase check stays cheap", () => {
 
 /**
  * ---------------------------------------------------------------------------
- * A MEMBERSHIP PURCHASE WAITS FOR THE PLAN, NOT THE ENTITLEMENT
+ * THE BUTTON ITSELF
  *
- * Somebody on a pack's free days already holds the wallet's "membership"
- * entitlement. The paywall used to wait for that entitlement after a purchase,
- * so the wait passed on its first read and said "You're in" before the server
- * had seen the purchase at all.
- * ---------------------------------------------------------------------------
- */
-describe("after a membership purchase, the wait reads the user's plan", () => {
-  const onFreeDays = {
-    id: "user-1",
-    membership: { active: true, until: "x", daysRemaining: 9, plan: null, source: "pack_bonus" },
-  };
-  const onAnnual = {
-    id: "user-1",
-    membership: { active: true, until: "y", daysRemaining: 365, plan: "annual", source: "purchase" },
-  };
-
-  it("keeps waiting through free days, and ends on the plan", async () => {
-    mockGetMyUser
-      .mockResolvedValueOnce(onFreeDays)
-      .mockResolvedValueOnce(onFreeDays)
-      .mockResolvedValue(onAnnual);
-
-    const user = await settled(pollMembershipUntil((m) => purchaseConfirmed(m, "annual"), FAST));
-    expect(user).toEqual(onAnnual);
-    expect(mockGetMyUser).toHaveBeenCalledTimes(3);
-    // Never the wallet: that is the read that ended the wait too early.
-    expect(mockGetWallet).not.toHaveBeenCalled();
-  });
-
-  it("returns null when the plan never arrives", async () => {
-    mockGetMyUser.mockResolvedValue(onFreeDays);
-    expect(
-      await settled(pollMembershipUntil((m) => purchaseConfirmed(m, "monthly"), FAST)),
-    ).toBeNull();
-  });
-
-  it("a failed read is not the end of the wait", async () => {
-    mockGetMyUser.mockRejectedValueOnce(httpError(500)).mockResolvedValue(onAnnual);
-    expect(
-      await settled(pollMembershipUntil((m) => purchaseConfirmed(m, "annual"), FAST)),
-    ).toEqual(onAnnual);
-  });
-
-  it("an explicit membership recheck asks the store once, then reads the plan", async () => {
-    mockReconcileWallet.mockResolvedValue({ ...NOT_OWNED, reconciled: true });
-    mockGetMyUser.mockResolvedValueOnce(onFreeDays).mockResolvedValue(onAnnual);
-    const user = await settled(
-      recheckMembershipUntil((m) => purchaseConfirmed(m, "annual"), FAST),
-    );
-    expect(user).toEqual(onAnnual);
-    expect(mockReconcileWallet).toHaveBeenCalledTimes(1);
-  });
-
-  it("a failed forced pass does not stop the membership recheck", async () => {
-    mockReconcileWallet.mockRejectedValue(httpError(500));
-    mockGetMyUser.mockResolvedValue(onAnnual);
-    expect(
-      await settled(recheckMembershipUntil((m) => purchaseConfirmed(m, "annual"), FAST)),
-    ).toEqual(onAnnual);
-  });
-
-  it("the exhaustion sheet confirms membership on the plan, not the entitlement", () => {
-    const src = prose("app/components/ExhaustionSheet.tsx");
-    expect(src).not.toContain('entitlements.includes("membership")');
-    expect(src).toContain("confirmMembershipGrant");
-    expect(src).toContain('purchaseConfirmed(m, "monthly")');
-  });
-
-  it("the paywall no longer waits on the wallet's membership entitlement", () => {
-    const src = prose("app/screens/Payments/index.tsx");
-    expect(src).not.toContain('entitlements.includes("membership")');
-    expect(src).toContain("pollMembershipUntil");
-  });
-});
-
-/**
- * ---------------------------------------------------------------------------
- * THE TWO BUTTONS THEMSELVES
- *
- * `confirmPurchase` is shared by the automatic check and the tap in both files,
+ * `confirmPurchase` is shared by the automatic check and the tap,
  * so the tap is only forced while it passes the flag. Dropping the flag would
  * silently restore the original bug: same button, same spinner, same sentence,
- * and the store never asked again. Nothing else in either file would fail, so
+ * and the store never asked again. Nothing else in the file would fail, so
  * it is asserted from the source.
  * ---------------------------------------------------------------------------
  */
-const RECHECK_SURFACES = [
-  "app/screens/Programs/ProgramDetail.tsx",
-  "app/components/ExhaustionSheet.tsx",
-];
+const RECHECK_SURFACE = "app/screens/Programs/ProgramDetail.tsx";
 
 const repoRoot = join(__dirname, "..", "..", "..");
 
@@ -362,15 +272,15 @@ const rechecksWith = (file: string): string => {
   return src.slice(call, call + 120);
 };
 
-describe("both 'Check again' buttons force the pass", () => {
-  it.each(RECHECK_SURFACES)("%s tells the store it is a user asking", (file) => {
-    expect(rechecksWith(file)).toContain("userInitiated: true");
+describe("the 'Check again' button forces the pass", () => {
+  it("tells the store it is a user asking", () => {
+    expect(rechecksWith(RECHECK_SURFACE)).toContain("userInitiated: true");
   });
 
-  // Both surfaces go through confirmWalletGrant, which sends a tap with
-  // `userInitiated` to recheckWalletUntil (pinned in the tests above and below).
-  it.each(RECHECK_SURFACES)("%s can reach the forced route at all", (file) => {
-    expect(prose(file)).toMatch(/confirmWalletGrant\(landed, \{\s*userInitiated,/);
+  // It goes through confirmWalletGrant, which sends a tap with `userInitiated`
+  // to recheckWalletUntil (pinned in the tests above and below).
+  it("can reach the forced route at all", () => {
+    expect(prose(RECHECK_SURFACE)).toMatch(/confirmWalletGrant\(landed, \{\s*userInitiated,/);
   });
 });
 
@@ -463,25 +373,6 @@ describe("a pending purchase meets the server's foreign items", () => {
       await settled(recheckWalletUntil(arrived, { ...FAST, attemptKey: ATTEMPT_KEY })),
     ).toBeNull();
   });
-
-  it("the membership recheck matches its own product", async () => {
-    const key = productAttemptKey("sw.membership.annual");
-    rememberAttempt(key, { productId: "sw.membership.annual", startedAt: Date.now() });
-    mockReconcileWallet.mockResolvedValue(
-      reconciled([
-        { productId: "sw.membership.annual", purchasedAt: new Date().toISOString() },
-      ]),
-    );
-    mockGetMyUser.mockResolvedValue({ id: "user-1", membership: null });
-    expect(
-      await settled(
-        recheckMembershipUntil((m) => purchaseConfirmed(m, "annual"), {
-          ...FAST,
-          attemptKey: key,
-        }),
-      ),
-    ).toBe("other_account");
-  });
 });
 
 describe("confirmWalletGrant: the one check every surface runs", () => {
@@ -529,43 +420,5 @@ describe("confirmWalletGrant: the one check every surface runs", () => {
       confirmWalletGrant(arrived, { ...FAST, attemptKey: ATTEMPT_KEY }),
     );
     expect(result).toMatchObject(OWNED);
-  });
-});
-
-describe("confirmMembershipGrant", () => {
-  const key = productAttemptKey("sw.membership.annual");
-  const onAnnual = {
-    id: "user-1",
-    membership: { active: true, until: "y", daysRemaining: 365, plan: "annual", source: "purchase" },
-  };
-  const annualNow = () =>
-    reconciled([{ productId: "sw.membership.annual", purchasedAt: new Date().toISOString() }]);
-
-  beforeEach(() => {
-    __resetPendingForTests();
-    rememberAttempt(key, { productId: "sw.membership.annual", startedAt: Date.now() });
-  });
-
-  it("reads the plan once more after the forced ask, so a repaired plan is found", async () => {
-    mockGetMyUser.mockResolvedValue({ id: "user-1", membership: null });
-    mockReconcileWallet.mockImplementation(async () => {
-      mockGetMyUser.mockResolvedValue(onAnnual);
-      return annualNow();
-    });
-    expect(
-      await settled(
-        confirmMembershipGrant((m) => purchaseConfirmed(m, "annual"), { ...FAST, attemptKey: key }),
-      ),
-    ).toEqual(onAnnual);
-  });
-
-  it("ends as the other account's when the plan never came", async () => {
-    mockGetMyUser.mockResolvedValue({ id: "user-1", membership: null });
-    mockReconcileWallet.mockResolvedValue(annualNow());
-    expect(
-      await settled(
-        confirmMembershipGrant((m) => purchaseConfirmed(m, "annual"), { ...FAST, attemptKey: key }),
-      ),
-    ).toBe("other_account");
   });
 });

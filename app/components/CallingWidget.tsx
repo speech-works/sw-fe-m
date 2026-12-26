@@ -44,6 +44,7 @@ import { normalizeManifest } from "../types/avatar";
 import { CallStage, type StageLine } from "./CallStage";
 import { callerLook } from "./CallStage/callerLooks";
 import { VoiceTimer, clock, stagePhase } from "./CallStage/phase";
+import { endMessage, stoppedCall, type EndMessage, type StoppedState } from "../util/functions/callStopped";
 import { callProblem } from "../util/callProblem";
 import {
   FILLER_FINISH_TIMEOUT_MS,
@@ -158,6 +159,14 @@ type Props = {
   onDroppedChoice?: (choice: "retry" | "finish") => void | Promise<void>;
   /** The card after a safety talk was closed, and has gone. Leave the screen. */
   onSafetyTalkClosed?: () => void;
+  /**
+   * What the server says about a call that stopped: given back, used, or not
+   * known yet. Left out: the message says only why the call ended.
+   */
+  stopped?: StoppedState | null;
+  onStoppedClosed?: () => void;
+  /** Calls are down and they chose to practise instead. Runs once the message has gone. */
+  onPractiseInstead?: () => void;
 };
 const DEFAULT_SAMPLE_RATE = 24000;
 
@@ -527,6 +536,9 @@ const CallingWidget: React.FC<Props> = ({
   onCallConnected,
   onDroppedChoice,
   onSafetyTalkClosed,
+  stopped = null,
+  onStoppedClosed,
+  onPractiseInstead,
 }) => {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -628,7 +640,7 @@ const CallingWidget: React.FC<Props> = ({
   // modals defer instead of stacking (two live native Modals freeze iOS touch).
   useRegisterNativeModal(showHeadsetPrompt);
   useRegisterNativeModal(idleWarningVisible);
-  useRegisterNativeModal(callEndReason !== null && !isCalling && crisisResource === null);
+  useRegisterNativeModal((callEndReason !== null || stopped === "given_back") && !isCalling && crisisResource === null);
   useRegisterNativeModal(endCardVisible); // the sheet registers itself
   const [missedSpeechCueVisible, setMissedSpeechCueVisible] = useState(false);
   const [missedSpeechCueCount, setMissedSpeechCueCount] = useState(0);
@@ -2187,7 +2199,7 @@ const CallingWidget: React.FC<Props> = ({
 
     if (!startedId) {
       console.error(
-        "[startCall] Failed to start activity (Stamina?). Aborting.",
+        "[startCall] Failed to start activity. Aborting.",
       );
       setStatus("Failed to start activity");
       audioState.current = "IDLE";
@@ -3235,15 +3247,24 @@ const CallingWidget: React.FC<Props> = ({
   );
 
   const callEndModalVisible =
-    callEndReason !== null && !isCalling && crisisResource === null;
+    (callEndReason !== null || stopped === "given_back") && !isCalling && crisisResource === null;
 
   // The message box fades out after its reason is cleared ("Try again" after
   // a drop clears it at once). Without this it showed the default text, "ended
   // due to inactivity", for the length of the fade. The box keeps the last
   // reason it was opened with.
-  const lastEndReasonRef = useRef(callEndReason);
-  if (callEndReason !== null) lastEndReasonRef.current = callEndReason;
-  const shownEndReason = callEndReason ?? lastEndReasonRef.current;
+  const endMessageRef = useRef<EndMessage<NonNullable<typeof callEndReason>>>({ reason: null, stopped: null });
+  endMessageRef.current = endMessage(endMessageRef.current, { reason: callEndReason, stopped });
+  const { reason: shownEndReason, stopped: stoppedNow } = endMessageRef.current;
+  const stoppedText = stoppedNow && shownEndReason !== "dropped" ? stoppedCall(stoppedNow) : null;
+  const closeStopped = (next?: () => void) => {
+    if (next) queueAfterModal(afterEndModalRef, next);
+    setCallEndReason(null);
+    callEndReasonRef.current = null;
+    onStoppedClosed?.();
+  };
+
+  const callAgain = () => closeStopped(() => void startCall());
 
   /** Runs the queued step once, whichever signal arrives first. */
   const flushAfterModal = (
@@ -3456,7 +3477,9 @@ const CallingWidget: React.FC<Props> = ({
           <View style={styles.promptGlassBox}>
             <FAIcon
               name={
-                shownEndReason === "technical_difficulty"
+                stoppedText
+                  ? "phone-slash"
+                  : shownEndReason === "technical_difficulty"
                     ? "exclamation-triangle"
                     : shownEndReason === "user_ended"
                       ? "check-circle"
@@ -3467,7 +3490,9 @@ const CallingWidget: React.FC<Props> = ({
               style={{ marginBottom: spacing.lg }}
             />
             <Text style={styles.promptTitle}>
-              {shownEndReason === "dropped"
+              {stoppedText
+                ? stoppedText.title
+                : shownEndReason === "dropped"
                 ? "The call dropped."
                 : shownEndReason === "technical_difficulty"
                   ? "Call unavailable"
@@ -3476,7 +3501,9 @@ const CallingWidget: React.FC<Props> = ({
                   : "Call ended"}
             </Text>
             <Text style={styles.promptText}>
-              {shownEndReason === "dropped"
+              {stoppedText
+                ? stoppedText.body
+                : shownEndReason === "dropped"
                 ? "The connection stopped. You can call again, or finish this practice now."
                 : shownEndReason === "technical_difficulty"
                   ? "We hit a technical problem and ended the call. This attempt will not count as completed."
@@ -3522,13 +3549,28 @@ const CallingWidget: React.FC<Props> = ({
             <View style={styles.promptButtonRow}>
               <TouchableOpacity
                 style={styles.promptButtonPrimary}
+                accessibilityRole="button"
                 onPress={() => {
-                  setCallEndReason(null);
-                  callEndReasonRef.current = null;
+                  if (stoppedText?.practiseFirst) closeStopped(onPractiseInstead);
+                  else if (stoppedText?.canTryAgain) callAgain();
+                  else closeStopped();
                 }}
               >
-                <Text style={styles.promptButtonTextPri}>Got it</Text>
+                <Text style={styles.promptButtonTextPri}>
+                  {stoppedText?.practiseFirst ? "Practise now" : stoppedText?.canTryAgain ? "Try again" : "Got it"}
+                </Text>
               </TouchableOpacity>
+              {stoppedText?.canTryAgain ? (
+                <TouchableOpacity
+                  style={styles.promptButtonSecondary}
+                  accessibilityRole="button"
+                  onPress={stoppedText.practiseFirst ? callAgain : () => closeStopped()}
+                >
+                  <Text style={styles.promptButtonTextSec}>
+                    {stoppedText.practiseFirst ? "Try again" : "Not now"}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             )}
           </View>

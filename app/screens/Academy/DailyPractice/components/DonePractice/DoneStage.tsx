@@ -164,6 +164,7 @@ export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function Do
 
       <View style={[styles.sheet, { backgroundColor: colors.surface.elevated, maxHeight: height - insets.top - spacing["3xl"] }]}>
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           bounces={false}
           showsVerticalScrollIndicator={false}
           style={styles.scroll}

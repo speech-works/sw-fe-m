@@ -7,7 +7,7 @@ import { palette as p } from "./palette";
  * square). Decorative gradients (sunrise/aurora/meadow) are for hero moments;
  * scrims/fades dissolve content into the canvas; sheen is a glossy top highlight.
  *
- * Brand/decorative/premium ramps are mode-invariant. Canvas-relative ramps
+ * Brand/decorative ramps are mode-invariant. Canvas-relative ramps
  * (fade, scrimDown/Up, sheen) have light overrides in `schemeGradients` below —
  * the `Gradient` component resolves per scheme, consumers stay token-only.
  */
@@ -44,10 +44,6 @@ export const gradients = {
 
   // Glossy top highlight for elevated chrome.
   sheen: { colors: [p.whiteA(0.1), p.whiteA(0)], ...vertical },
-
-  // Premium tier (BuyPro) — obsidian container + metallic-gold CTA.
-  premiumGround: { colors: [p.premium.ground, p.premium.groundMid, p.premium.ground], ...diagonal },
-  premiumGold: { colors: [p.premium.gold, p.premium.goldDeep], ...diagonal },
 } as const satisfies Record<string, GradientToken>;
 
 export type GradientName = keyof typeof gradients;
@@ -56,9 +52,7 @@ const flat = (color: string): GradientToken => ({ colors: [color, color], ...ver
 
 /**
  * Per-scheme overrides for canvas-relative gradients. Only tokens whose ramp
- * references the neutral ground, or that is decorative, need a light variant;
- * the premium ones fall
- * through to the base recipe. Transparent ends use the matching paper RGBA so
+ * references the neutral ground, or that is decorative, need a light variant. Transparent ends use the matching paper RGBA so
  * iOS doesn't fade through black.
  */
 export const schemeGradients: Record<"dark" | "light", Partial<Record<GradientName, GradientToken>>> = {

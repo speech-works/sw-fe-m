@@ -18,8 +18,8 @@ export {
     getDailyActivityStatsForTheWeek,
 } from "./progressReport";
 export { createRecording, deleteRecording } from "./recordings";
-export { deleteMe, updateUserById, getMyUser, getWallet, reconcileWallet, getOffers, createPurchaseIntent, cancelPurchaseIntent, markPurchaseIntentPending } from "./users";
-export type { Wallet, ReconciledWallet, Offers, OfferItem, MembershipOffer, TopupOffer, PurchaseIntentResponse, EntitlementKey } from "./users";
+export { deleteMe, updateUserById, getWallet, reconcileWallet, getOffers, createPurchaseIntent, cancelPurchaseIntent, markPurchaseIntentPending } from "./users";
+export type { Wallet, ReconciledWallet, Offers, OfferItem, PurchaseIntentResponse, EntitlementKey } from "./users";
 
 // Form Submission API (for exposure feedback, pack reflections, etc.)
 export { submitFormResponse } from "./forms";

@@ -12,7 +12,6 @@ import {
   LibStackNavigationProp,
   LibStackParamList,
 } from "../../../../navigators/stacks/ExploreStack/LibraryStack/types";
-import { useUserStore } from "../../../../stores/user";
 import {
   Text,
   Button,
@@ -41,23 +40,18 @@ import {
   TechniqueStage,
 } from "../../../../api/library";
 import { useIsScrubbing } from "../../../../stores/scrubLock";
-import { useEventStore } from "../../../../stores/events";
-import { EVENT_NAMES } from "../../../../stores/events/constants";
-import { isMember } from "../../../../util/functions/membership";
 import { goHome } from "../../../../util/functions/navigation";
 
 const STAGE_BY_INDEX: TechniqueStage[] = ["learn", "practice", "test"];
 
 const TechniquePage = () => {
-  const { user } = useUserStore();
   const navigation =
     useNavigation<LibStackNavigationProp<keyof LibStackParamList>>();
   const { colors } = useTheme();
-  const { emit } = useEventStore();
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<LibStackParamList, "TechniquePage">>();
 
-  const { techniqueId, techniqueName, techniqueDesc, stage, hasFree, from } =
+  const { techniqueId, techniqueName, techniqueDesc, stage, from } =
     route.params;
 
   const [activeStageIndex, setActiveStageIndex] = useState(0);
@@ -80,7 +74,6 @@ const TechniquePage = () => {
   const scrollY_2 = useSharedValue(0);
   const activeIndexSv = useSharedValue(0);
 
-  const isContentAccessible = isMember(user) || hasFree;
   const closeModal = () => setIsModalVisible(false);
 
   // A stage counts as done once you leave it (soft, not a gate). Nothing in the
@@ -99,17 +92,9 @@ const TechniquePage = () => {
   const hasUserMovedRef = useRef(false);
 
   const handleStepChange = (index: number) => {
-    // Practice and Test are the paid half of a technique. A tap on either used
-    // to `return` in silence: no sheet, no message, not even a shake. The tab
-    // simply refused to move, on the one gesture that says most clearly what
-    // the person wants. Say something instead.
-    if (index > 0 && !isContentAccessible) {
-      emit(EVENT_NAMES.SHOW_LIBRARY_UPSELL);
-      return;
-    }
     hasUserMovedRef.current = true;
     // Leaving a stage you actually visited marks it complete.
-    if (index !== activeStageIndex && isContentAccessible) {
+    if (index !== activeStageIndex) {
       markStageDone(activeStageIndex);
     }
     setActiveStageIndex(index);
@@ -152,13 +137,9 @@ const TechniquePage = () => {
     if (stage === "TUTORIAL") {
       setActiveStageIndex(0);
     } else if (stage === "EXERCISE") {
-      if (isContentAccessible) {
-        setActiveStageIndex(1);
-      } else {
-        setActiveStageIndex(0);
-      }
+      setActiveStageIndex(1);
     }
-  }, [stage, isContentAccessible]);
+  }, [stage]);
 
   // Load progress, and — unless a specific stage was requested — land the user
   // on the first stage they haven't finished (soft guidance toward the path,
@@ -168,7 +149,7 @@ const TechniquePage = () => {
     getTechniqueProgress(techniqueId)
       .then((p) => {
         if (cancelled) return;
-        if (!stage && isContentAccessible) {
+        if (!stage) {
           const firstIncomplete = !p.learnCompleted
             ? 0
             : !p.practiceCompleted
@@ -210,7 +191,9 @@ const TechniquePage = () => {
           onBack={() =>
             from === "MOOD_CHECK"
               ? goHome()
-              : navigation.navigate("Library", { from })
+              : navigation.canGoBack()
+                ? navigation.goBack()
+                : navigation.navigate("Library", { from })
           }
         />
         <View style={{ marginTop: space.titleGap }}>
@@ -224,16 +207,8 @@ const TechniquePage = () => {
             // effect below lands you on the first unfinished stage.
             items={[
               { key: "0", label: "Learn", icon: icons.play },
-              {
-                key: "1",
-                label: "Practice",
-                icon: isContentAccessible ? icons.voiceTool : icons.locked,
-              },
-              {
-                key: "2",
-                label: "Test",
-                icon: isContentAccessible ? icons.checklist : icons.locked,
-              },
+              { key: "1", label: "Practice", icon: icons.voiceTool },
+              { key: "2", label: "Test", icon: icons.checklist },
             ]}
             activeKey={activeStageIndex.toString()}
             onSelect={(k) => handleStepChange(parseInt(k, 10))}
@@ -283,7 +258,7 @@ const TechniquePage = () => {
             // Stand down while a finger is on an in-place drag control (the video
             // scrubber / volume slider): otherwise the pager cancels the child's
             // touch mid-drag and swipes the stage instead of seeking.
-            scrollEnabled={isContentAccessible && !isScrubbing}
+            scrollEnabled={!isScrubbing}
             onContentSizeChange={onPagerContentSizeChange}
             onMomentumScrollEnd={(e) => {
               const offsetX = e.nativeEvent.contentOffset.x;
@@ -306,28 +281,24 @@ const TechniquePage = () => {
                 isActive={isFocused && activeStageIndex === 0}
               />
             </View>
-            {isContentAccessible && (
-              <>
-                <View style={[styles.page, { width: contentWidth, height: contentHeight }]}>
-                  <PracticePage
-                    setActiveStageIndex={handleChildStageChange}
-                    techniqueId={techniqueId}
-                    header={headerPlaceholder}
-                    outerScrollY={scrollY_1}
-                    isActive={isFocused && activeStageIndex === 1}
-                  />
-                </View>
-                <View style={[styles.page, { width: contentWidth, height: contentHeight }]}>
-                  <QuizPage
-                    techniqueId={techniqueId}
-                    techniqueName={techniqueName}
-                    from={from}
-                    header={headerPlaceholder}
-                    outerScrollY={scrollY_2}
-                  />
-                </View>
-              </>
-            )}
+            <View style={[styles.page, { width: contentWidth, height: contentHeight }]}>
+              <PracticePage
+                setActiveStageIndex={handleChildStageChange}
+                techniqueId={techniqueId}
+                header={headerPlaceholder}
+                outerScrollY={scrollY_1}
+                isActive={isFocused && activeStageIndex === 1}
+              />
+            </View>
+            <View style={[styles.page, { width: contentWidth, height: contentHeight }]}>
+              <QuizPage
+                techniqueId={techniqueId}
+                techniqueName={techniqueName}
+                from={from}
+                header={headerPlaceholder}
+                outerScrollY={scrollY_2}
+              />
+            </View>
           </ScrollView>
         </View>
 

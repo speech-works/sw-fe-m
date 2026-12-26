@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
-import { submitOnboardingAnswers } from "../../api/onboarding";
 import { START_KEYS, VOICE_OPTIONS } from "../../constants/startQuestions";
 import { ChoiceList, Sheet, Text, spacing } from "../../design-system";
 import { useStartAskedStore } from "../../stores/startAsked";
+import { sendLateAnswers } from "../../util/functions/sendLateAnswers";
 
 /** They see where they are before we ask. */
 const LOOK_FIRST_MS = 600;
@@ -43,7 +43,8 @@ export const VoiceQuestion: React.FC<{ ready: boolean }> = ({ ready }) => {
   const pick = (key: string) => {
     if (picked) return;
     setPicked(key);
-    void submitOnboardingAnswers({ answers: { [START_KEYS.VOICE]: key } }).catch(() => undefined);
+    useStartAskedStore.getState().keepUnsent(START_KEYS.VOICE, key);
+    void sendLateAnswers();
     timer.current = setTimeout(close, ANSWER_SHOWN_MS);
   };
 

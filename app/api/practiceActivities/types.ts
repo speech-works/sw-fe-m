@@ -45,6 +45,8 @@ export interface PracticeActivity {
   axesMoved?: string[];
   packId?: string | null;
   moduleId?: string | null;
+  /** AI calls only: the server gave this call back, or it counts as used. */
+  callOutcome?: "given_back" | "used" | null;
   /** Reframe only: the thought and the reply the person kept. */
   reframeCompletionData?: ReframeCompletionPayload | null;
   /** Drills only: what the person wrote in the box before finishing. */

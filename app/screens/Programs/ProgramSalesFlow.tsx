@@ -83,10 +83,9 @@ import { useOnScreen } from "../../design-system/useOnScreen";
  * from any page while the undecided one is walked through the value.
  *
  * PRESENTATION ONLY. Every number is server-owned and passed in already resolved:
- * the price/anchor come from the offer, the free-month gift shows ONLY when this
- * user is genuinely `bonusEligible`, and the "matched to you" hook renders ONLY
- * when the server supplied a reason. Nothing here computes a price, invents a
- * rating/testimonial, or promises a gift a repeat buyer won't receive — the same
+ * the price/anchor come from the offer, and the "matched to you" hook renders ONLY
+ * when the server supplied a reason. Nothing here computes a price or invents a
+ * rating/testimonial: the same
  * shown-≠-charged honesty rules the old screen enforced.
  *
  * Motion is gated on reduced motion throughout (the ambient nudge goes quiet; the
@@ -99,8 +98,6 @@ export interface ProgramSalesFlowProps {
   offer: OfferItem;
   /** Founder cohort — flips the discount note to "Founder price". */
   isFounder: boolean;
-  /** Whether the first-purchase membership month would actually be granted. */
-  bonusEligible: boolean;
   purchasing: boolean;
   /**
    * Set while the server has paused selling. Shown in place of the buy
@@ -139,7 +136,6 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
   brochure,
   offer,
   isFounder,
-  bonusEligible,
   purchasing,
   pausedLine = null,
   statusLine = null,
@@ -317,8 +313,7 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
     reduceMotion,
     activeIndex,
     modules,
-    bonusEligible,
-    bottomPad,
+      bottomPad,
     priceNote,
     evidence,
     cover,
@@ -469,8 +464,6 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
         matchReason={offer.match?.reason ?? null}
         dayCount={dayCount}
         credits={offer.creditGrantAmount}
-        giftDays={offer.bonusMembershipDays}
-        bonusEligible={bonusEligible}
         priceInr={offer.priceInr}
         anchorInr={offer.anchorPriceInr}
         priceUsd={offer.priceUsd}
@@ -1131,8 +1124,6 @@ interface PurchaseSheetProps {
   matchReason: string | null;
   dayCount: number | null;
   credits: number;
-  giftDays: number;
-  bonusEligible: boolean;
   priceInr: number;
   anchorInr: number;
   priceUsd: number;
@@ -1149,7 +1140,7 @@ interface PurchaseSheetProps {
  * The commit surface — a focused review sheet that earns the tap. Persuasion is
  * white-hat only (Octalysis, done honestly): OWNERSHIP ("yours forever, not a
  * subscription"), the REAL saving vs the standing price (loss-aversion with a
- * true anchor), a GENUINE gift (reciprocity — only when actually eligible), real
+ * true anchor), real
  * "matched to you" personalisation, and risk-reversal. No fabricated countdowns,
  * scarcity, or social proof — every line is server-owned truth.
  */
@@ -1164,8 +1155,6 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
   matchReason,
   dayCount,
   credits,
-  giftDays,
-  bonusEligible,
   priceInr,
   anchorInr,
   priceUsd,
@@ -1188,7 +1177,6 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
       anchorInr,
       anchorUsd,
     }).anchorAmount != null;
-  const showGift = giftDays > 0 && bonusEligible;
 
   return (
     <Sheet
@@ -1297,9 +1285,6 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
           {credits > 0 ? (
             <CheckRow label={`${credits} AI practice calls, built in`} />
           ) : null}
-          {showGift ? (
-            <CheckRow label="First month of membership, free" gift />
-          ) : null}
         </View>
 
         {/* Commit — the premium button, then the risk-reverser, then an easy out. */}
@@ -1326,20 +1311,18 @@ const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
 
 interface CheckRowProps {
   label: string;
-  /** The bonus gift row — gets the gift glyph + brighter ink to draw the eye. */
-  gift?: boolean;
 }
 
-const CheckRow: React.FC<CheckRowProps> = ({ label, gift }) => {
+const CheckRow: React.FC<CheckRowProps> = ({ label }) => {
   const { colors } = useTheme();
   return (
     <View style={styles.checkRow}>
       <Icon
-        name={gift ? icons.gift : icons.success}
+        name={icons.success}
         size={size.icon}
-        color={gift ? colors.text.accent : colors.feedback.successText}
+        color={colors.feedback.successText}
       />
-      <Text variant="body" color={gift ? "primary" : "secondary"} style={styles.flex1}>
+      <Text variant="body" color="secondary" style={styles.flex1}>
         {label}
       </Text>
     </View>

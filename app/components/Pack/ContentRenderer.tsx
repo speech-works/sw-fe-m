@@ -44,9 +44,8 @@ import { useActivityStore } from "../../stores/activity";
 import { useUserStore } from "../../stores/user";
 import {
   showErrorBottomSheet,
-  showSuccessBottomSheet,
 } from "../../util/functions/bottomSheet";
-import ExhaustionSheet from "../ExhaustionSheet";
+import NoCallsSheet from "../NoCallsSheet";
 import { CopyTextButton, StepCardSheet, StepHint, fallbackCard } from "./StepCardSheet";
 import {
   classifyPackError,
@@ -125,15 +124,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
   const storeActivities = useActivityStore((s) => s.activities);
   const styles = useStyles();
   const [loading, setLoading] = useState(false);
-  /**
-   * Out of calls when a day's call block is started: the same top-up sheet
-   * the call screen opens, not the generic "Can't start this yet" dialog,
-   * which offered no way forward.
-   */
-  const [showExhaustionSheet, setShowExhaustionSheet] = useState(false);
+  /** A day's call block was started with no call left. */
+  const [noCalls, setNoCalls] = useState(false);
   const [showStepSheet, setShowStepSheet] = useState(false);
-  /** A purchase landed. Confirm it once the sheet has gone. */
-  const purchaseLandedRef = useRef(false);
   /**
    * Room for a video between the step header and the docked Next button, so
    * the whole frame, captions included, shows without scrolling. 470 is that
@@ -294,16 +287,9 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
       return (
         <View style={dayFrame ? styles.mediaOnSheet : styles.mediaContainer}>
           {/*
-            No isLocked or onPressUnlock. Both were passed for years and neither
-            ever did anything: the server writes isLocked nowhere, so the prop
-            was always undefined and the unlock path unreachable. It is not a
-            gap in the paywall. getModuleWithBlocks refuses a pack the user has
-            not bought before it returns any block at all, so a video that
-            reaches this renderer is one they own.
+            The server never sends a video the user has not bought.
 
-            The title is fixed for the same reason: VideoBlockContent has no
-            titleOverride on the server, so this read undefined every time and
-            fell through to the same string.
+            The title is fixed: VideoBlockContent has no titleOverride.
           */}
           <VideoPlayer
             uri={videoUri}
@@ -379,23 +365,20 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           });
           console.log("<< Pack: Activity created successfully", activity.id);
 
-          // Step 2: Start the activity (stamina check happens here)
-          // If stamina is exhausted, this throws and the GlobalModal shows the upsell.
-          // Navigation is blocked because we are still in the try block.
+          // Step 2: Start the activity. A refusal throws, so nothing navigates.
           const userId = useUserStore.getState().user?.id;
           if (!userId) {
             throw new Error("User not authenticated");
           }
-          console.log(">> Pack: Starting activity (stamina check)", activity.id);
-          // The generic dialog is suppressed so NO_CREDITS can open the
-          // top-up sheet instead; every other refusal is still answered in
-          // the catch below, and INSUFFICIENT_STAMINA still opens its upsell.
+          console.log(">> Pack: Starting activity", activity.id);
+          // The generic dialog is suppressed: every refusal is answered in
+          // the catch below.
           const startedActivity = await startPracticeActivity({
             id: activity.id,
             userId,
             suppressErrorModal: true,
           });
-          console.log("<< Pack: Activity started successfully (stamina OK)", startedActivity.id);
+          console.log("<< Pack: Activity started successfully", startedActivity.id);
 
           // Notify parent that activity was created
           onActivityCreated?.(block.id, activity.id);
@@ -403,7 +386,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           // Add to store so completion updates work (use the started version)
           useActivityStore.getState().addActivity(startedActivity);
 
-          // Step 3: Navigate ONLY after stamina check passes
+          // Step 3: Navigate only after a start that worked
           track(ANALYTICS_EVENTS.ACTIVITY_STARTED, {
             packId,
             moduleId,
@@ -432,7 +415,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           }
 
           if (error?.response?.data?.errorCode === "NO_CREDITS") {
-            setShowExhaustionSheet(true);
+            setNoCalls(true);
             return;
           }
 
@@ -475,25 +458,8 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
         />
       ) : null;
 
-      const exhaustionSheet = (
-        <ExhaustionSheet
-          inProgram
-          visible={showExhaustionSheet}
-          onClose={() => setShowExhaustionSheet(false)}
-          onResolved={() => {
-            // Close only; confirm from onDismissed (see the PhoneCall screen).
-            purchaseLandedRef.current = true;
-            setShowExhaustionSheet(false);
-          }}
-          onDismissed={() => {
-            if (!purchaseLandedRef.current) return;
-            purchaseLandedRef.current = false;
-            showSuccessBottomSheet(
-              "You're all set",
-              "Tap the practice again to start the call.",
-            );
-          }}
-        />
+      const noCallsSheet = (
+        <NoCallsSheet visible={noCalls} onClose={() => setNoCalls(false)} packId={packId} />
       );
 
       // The whole sheet is the card (LaunchCard). Only the pinned button
@@ -529,7 +495,7 @@ export const ContentRenderer: React.FC<ContentRendererProps> = ({
           </LaunchCard>
           <DayLaunch label={startLabel} icon={icons.play} loading={loading} completed={!!isCompleted} onPress={handleStartActivity} />
           {stepSheet}
-          {exhaustionSheet}
+          {noCallsSheet}
         </>
       );
     }

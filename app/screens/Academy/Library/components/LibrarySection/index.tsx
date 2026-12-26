@@ -25,7 +25,6 @@ interface LibrarySectionProps {
   subtitle: string;
   aboutText: string;
   techniques: Array<TransformedTechnique>;
-  isPaidUser?: boolean;
   onTechniqueSelect: (tech: TransformedTechnique) => void;
 }
 
@@ -35,7 +34,6 @@ const LibrarySection = ({
   subtitle,
   aboutText,
   techniques,
-  isPaidUser,
   onTechniqueSelect,
 }: LibrarySectionProps) => {
   const { colors } = useTheme();
@@ -117,8 +115,6 @@ const LibrarySection = ({
               title={tech.name}
               description={tech.description}
               level={displayLevel}
-              hasFree={tech.hasFree}
-              isPaidUser={isPaidUser}
               onPressStart={() => onTechniqueSelect(tech)}
               variant={isHero ? "hero" : "standard"}
             />

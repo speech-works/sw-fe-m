@@ -10,8 +10,12 @@ import { ToolType } from "../tools/types";
 import type { MirrorWorkComparison } from "../../screens/Academy/DailyPractice/pages/MirrorWork/util/mirrorReflection/types";
 
 import { EVENT_NAMES } from "../../stores/events/constants";
+import { isOutOfEnergy } from "../../util/functions/energy";
 import { dispatchCustomEvent } from "../../util/functions/events";
 import { useCelebrationStore } from "../../stores/celebration";
+import { useUnsentPracticesStore } from "../../stores/unsentPractices";
+import { useUserStore } from "../../stores/user";
+import { gotNoAnswer } from "../../util/functions/sendUnsentPractices";
 
 interface CreateActivitySessionReq {
   sessionId?: string; // Optional: backend handles auto-session creation
@@ -99,8 +103,8 @@ export async function startPracticeActivity({
   userId,
   /**
    * The caller has its own answer for a refused start, so the generic dialog
-   * must stay out of the way. Set by the phone-call screen, which opens the
-   * top-up sheet for NO_CREDITS — two native modals at once freeze touches
+   * must stay out of the way. Set by the phone-call screen, which opens its
+   * own sheet for NO_CREDITS — two native modals at once freeze touches
    * app-wide on iOS, so this is a correctness flag, not a cosmetic one.
    */
   suppressErrorModal,
@@ -117,18 +121,19 @@ export async function startPracticeActivity({
       "<< API: Practice Activity Started Successfully",
       response.data,
     );
+    // Starting took energy, also if they leave half way: Home shows what is left.
+    void useUserStore.getState().fetchUser();
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
-      const { errorCode, error: backendError } = error.response.data;
+      const { errorCode } = error.response.data;
 
-      if (errorCode === "INSUFFICIENT_STAMINA") {
-        dispatchCustomEvent(EVENT_NAMES.SHOW_STAMINA_UPSELL, {
-          errorMessage: backendError,
-        });
+      if (isOutOfEnergy(error)) {
+        // One sheet for every practice, whoever started it.
+        dispatchCustomEvent(EVENT_NAMES.SHOW_NO_ENERGY);
       } else if (suppressErrorModal) {
         /* The caller has a better answer than a generic dialog — the phone-call
-           screen opens the top-up sheet for NO_CREDITS. Showing both meant two
+           screen opens its own sheet for NO_CREDITS. Showing both meant two
            native modals presented at once, which is not merely ugly: it freezes
            touches app-wide on iOS. The error still throws, so nothing is
            swallowed; only the duplicate UI is. */
@@ -158,7 +163,7 @@ export async function startPracticeActivity({
 function startErrorMessage(code?: string): string {
   switch (code) {
     case "NO_CREDITS":
-      return "You're out of calls right now. Practise on 5 days in a week and a free call opens.";
+      return "No calls left right now. Practise this week to open your next one.";
     case "PACK_NOT_OWNED":
       return "This one's part of a program you haven't started yet.";
     case "PACK_DAY_LOCKED":
@@ -178,6 +183,7 @@ export async function completePracticeActivity({
   reframe,
   reframes,
   completionNotes,
+  needsAnswer = false,
 }: UpdateActivityReq & {
   /** Fluency tools actually activated during this activity (DAF/Chorus/...). */
   toolsUsed?: ToolType[];
@@ -187,16 +193,17 @@ export async function completePracticeActivity({
   reframes?: ReframeReply[];
   /** Drills only: what the person wrote in the box. Saved with the step. */
   completionNotes?: string;
+  /** Calls only: the server decides whether it counts, so it cannot be sent later. */
+  needsAnswer?: boolean;
 }): Promise<PracticeActivity> {
+  const requestBody: any = {
+    userId,
+  };
   try {
     // Snapshot pre-completion XP/level so DonePractice can diff a fresh
     // /users/me and celebrate a level-up (XP is awarded server-side). Bound to
     // this activity's id so only THIS completion's success screen can consume it.
     useCelebrationStore.getState().capture(id);
-
-    const requestBody: any = {
-      userId,
-    };
 
     if (packId) requestBody.packId = packId;
     if (moduleId) requestBody.moduleId = moduleId;
@@ -227,6 +234,11 @@ export async function completePracticeActivity({
     // flow gets it with no per-caller wiring.
     return response.data;
   } catch (error) {
+    if (!needsAnswer && gotNoAnswer(error)) {
+      // No internet. The practice is done: keep it on the phone and send it later.
+      useUnsentPracticesStore.getState().keep(id, requestBody);
+      return { id, status: "COMPLETED", completedAt: new Date() } as PracticeActivity;
+    }
     console.error("Error completing practice activity:", error);
     throw error;
   }

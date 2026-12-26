@@ -73,8 +73,7 @@ export function useCompletionCelebration({
 
     const finish = (fresh: User) => {
       if (cancelled) return;
-      // Sync the store with the fresh totals (setUser, not fetchUser — the
-      // latter would double-run stamina alert handling).
+      // Sync the store with the totals already in hand; no second request.
       useUserStore.getState().setUser(fresh);
       const newLevel = fresh.level ?? snap.level;
       setResult({

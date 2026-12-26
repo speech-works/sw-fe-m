@@ -4,16 +4,12 @@ import React, { useEffect, useMemo } from "react";
 import { AppState, StyleSheet } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { PostHogProvider } from "posthog-react-native";
-import UpsellModal from "./app/components/UpsellModal";
-import ContinueMembershipSheet from "./app/components/ContinueMembershipSheet";
+import EnergySheet from "./app/components/EnergySheet";
 import OutcomeModal from "./app/components/OutcomeModal";
 import NotificationAsk from "./app/components/NotificationAsk";
-import StaminaVignetteOverlay from "./app/components/StaminaVignetteOverlay";
 // Safe-area probe for the Android bottom-inset question. Renders NOTHING
 // unless its own ENABLED flag is flipped on — see the file for how to read it.
 import { InsetProbe } from "./app/util/diagnostics/InsetProbe";
-import GlobalStaminaController from "./app/components/GlobalStaminaController";
-import OutOfStaminaController from "./app/components/OutOfStaminaController";
 import ErrorFallback from "./app/components/ErrorFallback";
 import { AuthProvider } from "./app/contexts/AuthContext";
 import MainNavigator from "./app/navigators/MainNavigator";
@@ -34,7 +30,6 @@ const SHOW_DS_PREVIEW = false;
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { SECURE_KEYS_NAME } from "./app/constants/secureStorageKeys";
-import { useMoodCheckStore } from "./app/stores/mood";
 import { useReminderStore } from "./app/stores/reminders";
 import { useUserStore } from "./app/stores/user";
 import { configurePurchases } from "./app/services/purchases";
@@ -55,8 +50,6 @@ import {
 import { useAnalyticsConsentStore } from "./app/stores/analyticsConsent";
 import { useHapticsStore } from "./app/stores/haptics";
 import { setHapticsEnabled } from "./app/design-system/haptics";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ASYNC_KEYS_NAME } from "./app/constants/asyncStorageKeys";
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PipMomentHost } from "./app/components/Pip";
@@ -178,11 +171,8 @@ if (useHapticsStore.persist.hasHydrated()) {
 }
 useHapticsStore.persist.onFinishHydration(applyHapticsFromStore);
 
-// Bug Fix #3: Debounce guard for AppState-triggered fetchUser() calls.
-// Android foregrounds apps more aggressively than iOS (screen-on events,
-// notification dismissals, alt-tab, etc.). Without this guard, stamina
-// detection can fire multiple times in a short window, each one a candidate
-// for bypassing the lowStaminaNotified flag before it persists.
+// Android foregrounds apps more often than iOS (screen-on events, dismissed
+// notifications, alt-tab). One fetchUser() every few seconds is enough.
 const APPSTATE_FETCH_DEBOUNCE_MS = 5_000;
 let lastAppStateFetchTime = 0;
 
@@ -191,22 +181,6 @@ const App: React.FC = () => {
     // No-ops until PAYMENTS_ENABLED + a real RevenueCat key are set; safe to
     // call unconditionally at boot (configurePurchases() self-guards).
     configurePurchases();
-  }, []);
-
-  useEffect(() => {
-    // reset mood log on frontend
-    useMoodCheckStore.getState().checkAndResetIfNeeded();
-
-    // Clear mood check local storage every time the app loads
-    const clearMoodStorage = async () => {
-      try {
-        await AsyncStorage.removeItem(ASYNC_KEYS_NAME.SW_ZSTORE_MOOD_CHECK);
-        console.log("Mood check local storage cleared on app load");
-      } catch (e) {
-        console.error("Failed to clear mood check storage", e);
-      }
-    };
-    clearMoodStorage();
   }, []);
 
   const rescheduleAllActiveNotifications = useReminderStore(
@@ -287,7 +261,7 @@ const App: React.FC = () => {
     return useReminderStore.persist.onFinishHydration(run);
   }, [reminderUserId]);
 
-  // Foreground sync for user data (stamina)
+  // Foreground sync for user data
   useEffect(() => {
     const handleAppStateChange = (nextAppState: string) => {
       if (nextAppState === "active") {
@@ -299,7 +273,7 @@ const App: React.FC = () => {
         void useNotificationPermissionStore.getState().refresh();
 
         void (async () => {
-          // Bug Fix #3: Debounce rapid foreground events (common on Android).
+          // Rapid foreground events are common on Android.
           const now = Date.now();
           if (now - lastAppStateFetchTime < APPSTATE_FETCH_DEBOUNCE_MS) {
             console.log("App foregrounded: Skipping fetchUser (debounced)");
@@ -403,19 +377,11 @@ const App: React.FC = () => {
                   <DeadTapDetector>
                     <ThemedNavRoot>
                       <MainNavigator />
-                      <UpsellModal />
-                      {/* Day 28. A pack buyer's thirty free days end without a
-                          word today; this is the only place that says so.
-                          Mounted beside UpsellModal because it decides for
-                          itself whether it applies, and it must be reachable
-                          wherever the user happens to open the app. */}
-                      <ContinueMembershipSheet />
                       <OutcomeModal />
+                      {/* A practice was refused: when the next one opens. */}
+                      <EnergySheet />
                       {/* Our own notification ask, before the phone's dialog (askNotificationsNicely). */}
                       <NotificationAsk />
-                      <StaminaVignetteOverlay />
-                      <GlobalStaminaController />
-                      <OutOfStaminaController />
                       <InsetProbe />
                       {/* Pip's moments (app/components/Pip/pipMoments.ts): one host above every screen; screens call showPipMoment(id). */}
                       <ThemedPipHost />

@@ -434,7 +434,6 @@ const Breathing = () => {
                 await markActivityStart();
               } catch (error) {
                 console.error("Error starting breathing practice:", error);
-                // Global stamina modal will be handled by the API layer event
               }
             }}
             accentColor={accentColor}

@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import PressableScale from "../../../../../components/PressableScale";
-import { EVENT_NAMES } from "../../../../../stores/events/constants";
-import { useEventStore } from "../../../../../stores/events";
 import {
   IconName,
   Text,
@@ -20,10 +18,8 @@ interface TechniqueCardProps {
   title: string;
   description: string;
   level: string; // "Foundation", "Build", "Deep Practice"
-  hasFree: boolean;
   disabled?: boolean;
   onPressStart: () => void;
-  isPaidUser?: boolean;
   variant?: "standard" | "hero";
 }
 
@@ -48,27 +44,15 @@ const TechniqueCard = ({
   title,
   description,
   level,
-  hasFree,
   disabled,
   onPressStart,
-  isPaidUser,
 }: TechniqueCardProps) => {
   const { colors } = useTheme();
-  const { emit } = useEventStore();
   const [safetyVisible, setSafetyVisible] = useState(false);
-  const isLocked = !hasFree && !isPaidUser;
 
   const accent = getAccent(level);
   const fill = colors.accent[accent];
   const on = colors.accentOn[accent];
-
-  const handlePress = () => {
-    if (isLocked) {
-      emit(EVENT_NAMES.SHOW_LIBRARY_UPSELL);
-    } else {
-      onPressStart();
-    }
-  };
 
   // --- Icon Mapping (registry-safe Fluent glyphs) ---
   const getIcon = (name: string): IconName => {
@@ -94,7 +78,7 @@ const TechniqueCard = ({
   return (
     <>
     <PressableScale
-      onPress={handlePress}
+      onPress={onPressStart}
       disabled={disabled}
       scaleTo={0.98}
       style={styles.wrapper}
@@ -110,13 +94,6 @@ const TechniqueCard = ({
         {/* Content row: bare on-text + a bare icon (no disc) per the bright-fill rule. */}
         <View style={styles.topRow}>
           <View style={styles.copy}>
-            {hasFree && (
-              <View style={[styles.freeBadge, { backgroundColor: colors.surface.nestedCard }]}>
-                <Text variant="eyebrow" color="primary" style={styles.freeText}>
-                  FREE
-                </Text>
-              </View>
-            )}
             <Text variant="h3" color={on} numberOfLines={2} style={styles.title}>
               {title}
             </Text>
@@ -126,7 +103,7 @@ const TechniqueCard = ({
           </View>
 
           <View style={styles.iconContainer} pointerEvents="none">
-            <Icon name={isLocked ? "lock" : iconName} size={size.icon} color={on} />
+            <Icon name={iconName} size={size.icon} color={on} />
           </View>
         </View>
 
@@ -221,16 +198,6 @@ const styles = StyleSheet.create({
   levelInfo: {
     marginLeft: spacing.xs,
     opacity: 0.8,
-  },
-  freeBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.md,
-    alignSelf: "flex-start",
-    marginBottom: spacing.sm,
-  },
-  freeText: {
-    fontSize: 10,
   },
   startChip: {
     flexDirection: "row",

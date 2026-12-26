@@ -140,7 +140,7 @@ function PayDock({ pay }: { pay: LabPay | undefined }) {
         : { state: "ready", note: "payment_failed" };
   const view = buyGateView(gate, "program", pay === "earlierios" ? "ios" : "android");
   return (
-    <ProgramSalesFlow brochure={data.brochure} offer={data.offer} isFounder={false} bonusEligible={false} purchasing={false}
+    <ProgramSalesFlow brochure={data.brochure} offer={data.offer} isFounder={false} purchasing={false}
       statusLine={view.line} busyLabel={view.busyLabel} busySpinner={view.spinner ?? true} note={view.note} onBuy={() => {}} onBack={() => {}} />
   );
 }

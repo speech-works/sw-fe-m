@@ -19,7 +19,7 @@ import {
 } from "../../../../../../api/dailyPractice/types";
 import CallingWidget from "../../../../../../components/CallingWidget";
 import WalletChip from "../../../../../../components/WalletChip";
-import ExhaustionSheet from "../../../../../../components/ExhaustionSheet";
+import NoCallsSheet from "../../../../../../components/NoCallsSheet";
 import {
   PhoneCallEDPStackNavigationProp,
   PhoneCallEDPStackParamList,
@@ -32,7 +32,7 @@ import { postAiCallConsent } from "../../../../../../api/users";
 import { getWallet } from "../../../../../../api";
 import {
   precheckCallAllowance,
-  walletWithin,
+  within,
 } from "../../../../../../util/functions/callAllowance";
 import {
   Text,
@@ -42,10 +42,7 @@ import {
   radius,
   useNavBarInset,
 } from "../../../../../../design-system";
-import {
-  showErrorBottomSheet,
-  showSuccessBottomSheet,
-} from "../../../../../../util/functions/bottomSheet";
+import { showErrorBottomSheet } from "../../../../../../util/functions/bottomSheet";
 import { useMarkActivityStart } from "../../../../../../hooks/useMarkActivityStart";
 import { notifyPackBlockActivityReplaced } from "../../../../../../utils/packActivityNavigation";
 const RINGING_SOUND_FILE = require("../../../../../../assets/sounds/dial-tone_us.wav");
@@ -54,14 +51,19 @@ import {
   abortPracticeActivity,
   completePracticeActivity,
 } from "../../../../../../api";
+import { getCallOutcome, type CallOutcome } from "../../../../../../api/practiceActivities/callOutcome";
 import { PracticeActivityContentType } from "../../../../../../api/practiceActivities/types";
 import { useActivityStore } from "../../../../../../stores/activity";
 
+import { afterOurFailure, callWorked, type StoppedState } from "../../../../../../util/functions/callStopped";
+import { runIntent } from "../../../../../Home/components/IdentityBlock/PriorityCard/intents";
 import { goHome } from "../../../../../../util/functions/navigation";
 import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import DonePractice from "../../../components/DonePractice";
 import PhoneCallReport from "./Report";
 import CallReflection from "./CallReflection";
+import { RealOne, type OwnCallParam } from "../../../../../HardMoments/OwnCall";
+import { OWN_CALL_ID } from "../../../../../../constants/ownCall";
 
 const goHomeSoon = () => void setTimeout(goHome, 0);
 
@@ -115,6 +117,8 @@ const PhoneCall = () => {
   const route = useRoute<PhoneCallEDPStackRouteProp<"PhoneCallScreen">>();
   const { packContext, practiceActivity, from, scenarioId, pickScenario } =
     (route.params as any) || {};
+  /** Their own call, in their words. Those stay out of the name, which analytics gets. */
+  const ownCall: OwnCallParam | undefined = (route.params as any)?.ownCall;
   /** Opened from a program day. The call there is fixed to the day's scenario. */
   const inProgram = !!packContext?.packId;
 
@@ -123,6 +127,12 @@ const PhoneCall = () => {
   const [selectedScenario, setSelectedScenario] = useState<
     PhoneCallScenario | undefined
   >(() => {
+    if (ownCall)
+      return {
+        id: OWN_CALL_ID,
+        name: "Your own call",
+        phoneCallData: { agentName: "Anna", agentDesignation: "", icon: "phone" },
+      } as unknown as PhoneCallScenario;
     const ep = practiceActivity?.exposurePractice;
     if (ep?.type === ExposurePracticeType.PHONE_CALL_SIMULATION && ep.phoneCallData) {
       return {
@@ -142,8 +152,6 @@ const PhoneCall = () => {
   const currentActivityIdRef = useRef<string | null>(
     practiceActivity?.id || null,
   );
-  /** A purchase landed — show the confirmation once the sheet has gone. */
-  const purchaseLandedRef = useRef(false);
 
   const setTrackedActivityId = (activityId: string | null) => {
     currentActivityIdRef.current = activityId;
@@ -158,7 +166,7 @@ const PhoneCall = () => {
   const [reflectionDone, setReflectionDone] = useState(false);
   const finishReflection = useCallback(() => setReflectionDone(true), []);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [showExhaustionSheet, setShowExhaustionSheet] = useState(false);
+  const [noCalls, setNoCalls] = useState(false);
   /** Declined the AI-call disclosure — leave, but only once the sheet is gone. */
   const [consentDeclined, setConsentDeclined] = useState(false);
   const [walletRefreshKey, setWalletRefreshKey] = useState(0);
@@ -225,9 +233,11 @@ const PhoneCall = () => {
   const isDoneRef = useRef(false);
   /** This call had a safety talk: nothing celebrates, asks or reports after it. */
   const quietRef = useRef(false);
+  /** The last call stopped by itself: what the server says about it. */
+  const [stopped, setStopped] = useState<StoppedState | null>(null);
   // A program day fixes the scenario, so nothing may open the picker there.
   const openScenarioPicker = () => {
-    if (inProgram || callLive) return;
+    if (inProgram || ownCall || callLive) return;
     setIsModalVisible(true);
   };
 
@@ -244,8 +254,8 @@ const PhoneCall = () => {
    * contract: the first back press dismisses what is open, the second leaves.
    */
   const handleHeaderBack = () => {
-    if (showExhaustionSheet) {
-      setShowExhaustionSheet(false);
+    if (noCalls) {
+      setNoCalls(false);
       return;
     }
     if (isModalVisible) {
@@ -276,15 +286,12 @@ const PhoneCall = () => {
     // Rethrow so handleCallStart below can tell a 402 NO_CREDITS apart from
     // any other start failure and show the right UI for each.
     rethrowErrors: true,
-    // This screen answers a refused start itself (the top-up sheet), so the
+    // This screen answers a refused start itself (NoCallsSheet), so the
     // generic dialog must not also fire — see the flag's note.
     suppressErrorModal: true,
   });
 
-  // Calls are the one activity type gated on call credits (SPEECHWORKS-STRATEGY.md
-  // §6.2, PAYMENTS-PLAN.md). A 402 here means the wallet's out of credits and
-  // the weekly free taster is on cooldown — show the top-up sheet instead of
-  // the generic error toast.
+  // A 402 means no call is left. The sheet says when the next one opens.
   const handleCallStart = async (): Promise<string | null> => {
     try {
       const startedId = await markActivityStart();
@@ -294,6 +301,7 @@ const PhoneCall = () => {
       if (startedId !== null) {
           hasDialledRef.current = true;
         quietRef.current = false;
+        setStopped(null);
         setHasDialled(true);
         hasConnectedRef.current = false;
         setHasConnected(false);
@@ -315,7 +323,7 @@ const PhoneCall = () => {
         error.response?.status === 402 &&
         error.response?.data?.errorCode === "NO_CREDITS"
       ) {
-        setShowExhaustionSheet(true);
+        setNoCalls(true);
         return null;
       }
       // The server refused this activity (it is no longer ONGOING, say).
@@ -339,10 +347,10 @@ const PhoneCall = () => {
   };
 
   /**
-   * "OUT OF CALLS" BEFORE "CONNECT HEADPHONES" (H1). Runs on the call button,
+   * "NO CALLS" BEFORE "CONNECT HEADPHONES" (H1). Runs on the call button,
    * before the headphones gate: a fresh wallet read (3 s limit) and, only when
-   * it is certain no call can start (precheckCallAllowance), the same "Out of
-   * calls" sheet the 402 opens. Starts nothing and spends nothing. Any error,
+   * it is certain no call can start (precheckCallAllowance), the same
+   * sheet the 402 opens. Starts nothing and spends nothing. Any error,
    * timeout or unknown answers false, and the call goes on as before, where
    * the 402 NO_CREDITS is still the source of truth.
    */
@@ -352,14 +360,14 @@ const PhoneCall = () => {
       setSavingShown(true);
       return true;
     }
-    const wallet = await walletWithin(getWallet);
+    const wallet = await within(getWallet);
     const verdict = precheckCallAllowance({
       wallet,
-      inProgram,
+      packId: packContext?.packId,
       role: useUserStore.getState().user?.role,
     });
     if (verdict !== "no_calls") return false;
-    setShowExhaustionSheet(true);
+    setNoCalls(true);
     return true;
   };
 
@@ -376,6 +384,7 @@ const PhoneCall = () => {
         userId,
         packId: packContext?.packId,
         moduleId: packContext?.moduleId,
+        needsAnswer: true,
       });
 
       updateActivity(activityId, {
@@ -384,6 +393,15 @@ const PhoneCall = () => {
       useUserStore.getState().fetchUser();
 
       setSaveFailed(false);
+      // The line went early or nobody was heard: the server gave the call back,
+      // so there is nothing to finish and the day is not ticked.
+      if (completedActivity.callOutcome === "given_back" || completedActivity.status === "ABORTED") {
+        setTrackedActivityId(null);
+        if (inProgram) setPackActivitySpent(true);
+        setWalletRefreshKey((k) => k + 1);
+        if (!quietRef.current) setStopped("given_back");
+        return true;
+      }
       // Capture the id for the post-call report before we clear it below.
       if (!quietRef.current) setReportActivityId(activityId);
       // Clear the local activity ID state so starting another call creates a new one
@@ -440,6 +458,8 @@ const PhoneCall = () => {
     // Every termination lands here, including the ones that return early below.
     // The line is down the moment this fires, so release the picker first.
     setCallLive(false);
+    // They were heard, or the line was open and quiet: calls work.
+    if (shouldComplete || reason === "idle_timeout") callWorked();
 
     // The helpline card is the only thing on screen now, so nothing waits for
     // an answer. The practice is saved in the background, with one more try.
@@ -469,10 +489,19 @@ const PhoneCall = () => {
       return;
     }
 
+    const endedId = currentActivityIdRef.current || currentActivityId;
+    const byItself = reason === "technical_difficulty" || reason === "idle_timeout";
+    if (byItself) setStopped("checking");
     await abortCurrentActivity(
       reason === "technical_difficulty" || reason === null,
     );
     if (inProgram) setPackActivitySpent(true);
+    if (!byItself || !endedId) return;
+    const outcome = await getCallOutcome(endedId).catch((): CallOutcome => "pending");
+    const next = reason === "technical_difficulty" ? afterOurFailure(outcome) : outcome;
+    // Null: they closed the message, or are calling again.
+    setStopped((now) => (now === "checking" ? next : now));
+    if (outcome === "given_back") setWalletRefreshKey((k) => k + 1);
   };
 
   /** Program drop: the user's answer to "The call dropped." */
@@ -511,6 +540,7 @@ const PhoneCall = () => {
   };
 
   useEffect(() => {
+    if (ownCall) return;
     const fetchScenarios = async () => {
       try {
         const data = await getPhoneCallScenarios();
@@ -611,6 +641,20 @@ const PhoneCall = () => {
         />
       );
     }
+    if (ownCall) {
+      return (
+        <RealOne
+          ownCall={ownCall}
+          onAgain={() => {
+            setIsDone(false);
+            setReportActivityId(null);
+            setReportDismissed(false);
+            hasDialledRef.current = false;
+            setHasDialled(false);
+          }}
+        />
+      );
+    }
     // A program day has its own ending, so it asks nothing here.
     if (reportActivityId && !inProgram && !reflectionDone) {
       return (
@@ -673,10 +717,10 @@ const PhoneCall = () => {
             scenarioId={selectedScenario?.id}
             agentName={selectedScenario?.phoneCallData?.agentName}
             agentDesignation={selectedScenario?.phoneCallData?.agentDesignation}
-            situation={selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
-            onPickSituation={inProgram ? undefined : openScenarioPicker}
+            situation={ownCall?.text ?? selectedScenario?.name ?? (inProgram ? undefined : "Choose a situation")}
+            onPickSituation={inProgram || ownCall ? undefined : openScenarioPicker}
             onBack={handleHeaderBack}
-            topRight={<WalletChip refreshKey={walletRefreshKey} withWeeklyCall={!inProgram} />}
+            topRight={<WalletChip refreshKey={walletRefreshKey} packId={packContext?.packId} />}
             notice={
               saveFailed || savingShown
                 ? {
@@ -698,6 +742,9 @@ const PhoneCall = () => {
             }}
             onDroppedChoice={handleDroppedChoice}
             onSafetyTalkClosed={handleHeaderBack}
+            stopped={stopped}
+            onStoppedClosed={() => setStopped(null)}
+            onPractiseInstead={() => void runIntent("EXPLORE_JUMP_IN", navigation)}
           />
         </View>
 
@@ -780,27 +827,7 @@ const PhoneCall = () => {
         }}
       />
 
-      <ExhaustionSheet
-        inProgram={inProgram}
-        visible={showExhaustionSheet}
-        onClose={() => setShowExhaustionSheet(false)}
-        onResolved={() => {
-          // Close ONLY. The confirmation is a native modal of its own, and
-          // firing it here would stack it on a sheet still animating out —
-          // the same freeze the back button used to cause.
-          purchaseLandedRef.current = true;
-          setShowExhaustionSheet(false);
-          setWalletRefreshKey((k) => k + 1);
-        }}
-        onDismissed={() => {
-          if (!purchaseLandedRef.current) return;
-          purchaseLandedRef.current = false;
-          showSuccessBottomSheet(
-            "You're all set",
-            "Tap the call button again to start.",
-          );
-        }}
-      />
+      <NoCallsSheet visible={noCalls} onClose={() => setNoCalls(false)} packId={packContext?.packId} />
 
       {exitSheet}
     </>

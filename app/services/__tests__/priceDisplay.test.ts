@@ -3,9 +3,7 @@ import {
   formatCurrency,
   formatInr,
   formatUsd,
-  deriveAnchor,
   savingLabelFor,
-  savingPercentFor,
   tightenLeadingSymbol,
 } from "../priceDisplay";
 
@@ -186,7 +184,6 @@ describe("the anchor is a REAL store price, not a constant", () => {
     expect(r.anchor).toBe("£9.99");
     expect(r.currencyCode).toBe("GBP");
     expect(r.anchorAmount).toBe(9.99);
-    expect(savingPercentFor(r)).toBe(40);
   });
 
   it("2. store anchor EQUAL to the price → no strike", () => {
@@ -290,48 +287,24 @@ describe("the anchor is a REAL store price, not a constant", () => {
   });
 });
 
-describe("deriveAnchor — the annual membership's 12x 'was'", () => {
-  it("builds a 12x anchor in the buyer's own currency", () => {
-    const a = deriveAnchor(gbp("£3.99", 3.99), 12);
-    expect(a?.price).toBeCloseTo(47.88, 2);
-    expect(a?.currencyCode).toBe("GBP");
-    expect(a?.priceString).toContain("47.88");
-  });
-
-  it("returns null on unusable input rather than inventing a price", () => {
-    expect(deriveAnchor(null, 12)).toBeNull();
-    expect(deriveAnchor(undefined, 12)).toBeNull();
-    expect(deriveAnchor(gbp("£3.99", 3.99), 0)).toBeNull();
-    expect(deriveAnchor(gbp("£3.99", 3.99), -1)).toBeNull();
-    expect(deriveAnchor({ priceString: "", price: 1, currencyCode: "GBP" }, 12)).toBeNull();
-  });
-});
-
-describe("savings — the line and the percentage", () => {
-  const annualInr = resolvePriceDisplay({
+describe("the saving line", () => {
+  const inInr = resolvePriceDisplay({
     store: inr("₹1,499", 1499), inr: 1499, usd: 34.99,
     anchorInr: 2388, anchorUsd: 59.88,
   });
-  const annualUsd = resolvePriceDisplay({
+  const inUsd = resolvePriceDisplay({
     store: usd("$34.99", 34.99), inr: 1499, usd: 34.99,
     anchorInr: 2388, anchorUsd: 59.88,
   });
 
   it("quotes the saving in the currency actually on screen", () => {
-    expect(savingLabelFor(annualInr)).toContain("889");
-    expect(savingLabelFor(annualUsd)).toContain("24.89");
+    expect(savingLabelFor(inInr)).toContain("889");
+    expect(savingLabelFor(inUsd)).toContain("24.89");
   });
 
-  it("THE BUG: the percentage differs by currency and must follow the screen", () => {
-    // ₹1499 vs ₹2388 = 37%.  $34.99 vs $59.88 = 42%.
-    expect(savingPercentFor(annualInr)).toBe(37);
-    expect(savingPercentFor(annualUsd)).toBe(42);
-  });
-
-  it("withholds both when there is no honest saving", () => {
+  it("is withheld when there is no honest saving", () => {
     const flat = resolvePriceDisplay({ store: inr("₹999", 999), inr: 999, usd: 9.99 });
     expect(savingLabelFor(flat)).toBeNull();
-    expect(savingPercentFor(flat)).toBeNull();
   });
 });
 

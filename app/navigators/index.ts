@@ -26,7 +26,7 @@ export type AuthStackRouteProp<T extends keyof AuthStackParamList> = RouteProp<
 
 export type HomeStackParamList = {
   Home: undefined;
-  ProgressDetail: { scrollTo?: "achievements" } | undefined;
+  LibraryVideo: { techniqueId: string; tutorialId: string };
 };
 
 export type HomeStackNavigationProp<T extends keyof HomeStackParamList> =

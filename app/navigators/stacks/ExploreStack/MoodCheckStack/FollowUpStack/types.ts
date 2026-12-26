@@ -31,7 +31,6 @@ export type MoodFUStackParamList = {
     techniqueDesc: string;
     techniqueLevel: string;
     stage: "TUTORIAL" | "EXERCISE";
-    hasFree: boolean;
     from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
   };
   SummaryPage: {

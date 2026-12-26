@@ -143,26 +143,6 @@ function isUsable(store?: StorePrice | null): store is StorePrice {
   );
 }
 
-/**
- * Builds a store-quality anchor by scaling a real store price — used for the
- * annual membership, whose "was" is 12 × the monthly product rather than a
- * product of its own. The backend already derives it exactly this way
- * ("Annual's honest anchor = 12 × the monthly price"); doing it from the store's
- * own monthly figure simply keeps that same honest sum in the buyer's currency.
- */
-export function deriveAnchor(
-  base: StorePrice | null | undefined,
-  multiplier: number,
-): StorePrice | null {
-  if (!isUsable(base) || !Number.isFinite(multiplier) || multiplier <= 0) {
-    return null;
-  }
-  const amount = base.price * multiplier;
-  const priceString = formatCurrency(amount, base.currencyCode);
-  if (!priceString) return null;
-  return { priceString, price: amount, currencyCode: base.currencyCode };
-}
-
 export function resolvePriceDisplay(input: PriceInputs): PriceDisplay {
   const { store, anchorStore, inr, usd, anchorInr, anchorUsd } = input;
 
@@ -256,17 +236,3 @@ export function savingLabelFor(display: PriceDisplay): string | null {
   return formatCurrency(delta, currencyCode);
 }
 
-/**
- * The "save N%" badge. Currency-independent by nature, but it must be computed
- * from the pair actually on screen: ₹1499-vs-₹2388 is 37% while
- * $34.99-vs-$59.88 is 42%, so reading it off the INR book would under-claim to
- * every dollar buyer.
- */
-export function savingPercentFor(display: PriceDisplay): number | null {
-  const { priceAmount, anchorAmount } = display;
-  if (priceAmount == null || anchorAmount == null || anchorAmount <= 0) {
-    return null;
-  }
-  const pct = Math.round((1 - priceAmount / anchorAmount) * 100);
-  return pct > 0 ? pct : null;
-}

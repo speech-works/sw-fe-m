@@ -103,7 +103,7 @@ export const ANALYTICS_EVENTS = {
     // fallback were one untracked function until now); `_viewed` fires only from
     // the branch that renders the list, never from loading/failed/empty.
     PROGRAMS_LIST_OPENED: 'programs_list_opened',   // props: { source: 'home_for_you_header' | 'home_for_you_end_tile' | 'home_browse_fallback' | 'home_owner_pick' | 'home_all_complete' | 'explore_entry' | 'pack_not_owned' }
-    PROGRAMS_LIST_VIEWED: 'programs_list_viewed',   // props: { count, hasSignal, signalLevel, heroCatalogKey, bonusEligible }
+    PROGRAMS_LIST_VIEWED: 'programs_list_viewed',   // props: { count, hasSignal, signalLevel, heroCatalogKey }
 
     // ── Paywall & Payments ────────────────────────────────────────────
     PAYWALL_VIEWED: 'paywall_viewed',             // props: none
@@ -111,9 +111,8 @@ export const ANALYTICS_EVENTS = {
     PAYMENT_COMPLETED: 'payment_completed',          // props: { planId, catalogKey, amountInr }
     PAYMENT_FAILED: 'payment_failed',             // props: { planId, catalogKey, amountInr, reason }
 
-    // ── Stamina System ────────────────────────────────────────────────
-    STAMINA_LOW_ALERT_SHOWN: 'stamina_low_alert_shown',   // props: { staminaPct }
-    STAMINA_DEPLETED: 'stamina_depleted',
+    // ── Energy ────────────────────────────────────────────────────────
+    STAMINA_DEPLETED: 'stamina_depleted',            // a practice was refused; props: none
 
     // ── Community ─────────────────────────────────────────────────────
     COMMUNITY_POST_VIEWED: 'community_post_viewed',
@@ -200,8 +199,6 @@ export const ANALYTICS_EVENTS = {
     // The four axes are Braver / Wider / Finisher / Regular. `Finisher` is the
     // display name for the STEADIER enum value; events carry the ENUM value so
     // the warehouse doesn't have to track a rename.
-    PROGRESS_REPORT_OPENED: 'progress_report_opened',   // props: { tab: 'weekly' | 'lifetime', source }
-    PROGRESS_REPORT_TAB_SWITCHED: 'progress_report_tab_switched', // props: { tab }
     // The Home summary that leads into the report. `stage` is what the person
     // actually saw, which is the whole question: an empty frame is a very
     // different experience from three real counts, and lumping them together
@@ -219,6 +216,11 @@ export const ANALYTICS_EVENTS = {
     // not. A separate `today_loop_closed` was declared here and deleted before
     // it shipped for exactly that reason — nothing could honestly emit it.
     TODAY_LOOPS_SHOWN: 'today_loops_shown',             // props: { axes: string[], closed: string[] }
+
+    // Hard moments. Never what they feared, what happened or what they wrote.
+    HARD_MOMENT_ADDED: 'hard_moment_added',       // props: { kind }
+    HARD_MOMENT_ANSWERED: 'hard_moment_answered', // props: { kind }
+    KIND_WORDS_DONE: 'kind_words_done',
 
     // ── Diagnostics ───────────────────────────────────────────────────
     // A finger went down and up in the same spot, quickly, and no instrumented

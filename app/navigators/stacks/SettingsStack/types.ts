@@ -3,11 +3,9 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 export type SettingsStackParamList = {
   Settings: undefined;
-  ProgressDetail: { scrollTo?: "achievements" } | undefined;
   Preferences: undefined;
   Privacy: undefined;
   HelpSupport: undefined;
-  PaymentStack: undefined;
   Reminders: undefined;
   ConfigureReminder: { reminderId?: string };
   ReportProblem: undefined;

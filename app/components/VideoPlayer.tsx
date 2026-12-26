@@ -76,12 +76,6 @@ interface VideoPlayerProps {
   autoPlay?: boolean;
   title?: string;
   subtitle?: string;
-  isLocked?: boolean;
-  /** Opens the membership sheet. Named for the ACTION, not a product name:
-   *  this prop was `onPressGoPremium`, and "Premium" is the retired name for
-   *  membership — the overlay copy it drove was the last surface in the app
-   *  still selling under it. */
-  onPressUnlock?: () => void;
   hideControls?: boolean;
   /** If known ahead of time, pass the aspect ratio to avoid any layout shift */
   initialAspectRatio?: number;
@@ -142,8 +136,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   autoPlay = false,
   title,
   subtitle,
-  isLocked = false,
-  onPressUnlock,
   hideControls = false,
   initialAspectRatio,
   fallbackAspectRatio = 16 / 9,
@@ -658,9 +650,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         resizeMode="contain"
         paused={!isFocused ? true : paused}
         rate={playbackRate}
-        volume={muted || isLocked ? 0 : 1.0}
-        muted={isLocked ? true : muted}
-        repeat={isLocked}
+        volume={muted ? 0 : 1.0}
+        muted={muted}
         ignoreSilentSwitch="ignore"
         playInBackground={false}
         poster={poster ? { source: { uri: poster }, resizeMode: "contain" } : undefined}
@@ -697,7 +688,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             setIsVideoLoaded(true);
           }
 
-          if (autoPlay && !isLocked) {
+          if (autoPlay) {
             setPaused(false);
           }
 
@@ -728,11 +719,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           setPaused(true);
         }}
         onProgress={(data) => {
-          if (!seeking && !isLocked) setCurrentTime(data.currentTime);
+          if (!seeking) setCurrentTime(data.currentTime);
         }}
         onEnd={() => {
           setPaused(true);
           toggleControls(true);
+          // They stay up: a finished video with no play button looks stuck.
+          clearAutoHide();
           videoRef.current?.seek(0);
           // State has to follow the seek: `onProgress` is silent while paused, so
           // nothing else resets it. Left at `duration` it pins the scrubber to the
@@ -749,16 +742,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </View>
       )}
 
-      {/* Playback Error — same shape as the locked overlay, so a dead video
+      {/* Playback Error — so a dead video
           reads as a state of the player rather than a broken screen. */}
-      {playbackError && !isLocked && (
-        <View style={styles.lockedOverlay}>
+      {playbackError && (
+        <View style={styles.errorOverlay}>
           <Icon name={icons.danger} size={36} color={ON_VIDEO} />
-          <Text style={styles.lockedText}>This video didn't load</Text>
+          <Text style={styles.errorText}>This video didn't load</Text>
           <Button
             text="Try again"
             onPress={retryPlayback}
-            style={styles.premiumButton}
+            style={styles.errorButton}
           />
         </View>
       )}
@@ -782,25 +775,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </View>
       )}
 
-      {/* Locked-lesson overlay. One name for the product, everywhere it is
-          sold: this said "The full lesson comes with membership" / "Go Premium"
-          while every other surface says membership. */}
-      {isLocked && onPressUnlock && (
-        <View style={styles.lockedOverlay}>
-          <Icon name={icons.locked} size={48} color={ON_VIDEO} />
-          <Text style={styles.lockedText}>The full lesson comes with membership</Text>
-          <Button
-            text="See what you get"
-            onPress={onPressUnlock}
-            style={styles.premiumButton}
-          />
-        </View>
-      )}
-
       {/* Centered Play Button (when paused and controls visible) */}
-      {/* Not on a narrow player: the bar's own play button sits right under
-          it there, and the two overlapped. */}
-      {paused && isVideoLoaded && controlsVisible && !isLocked && !compactControls && (
+      {/* Full screen only: on the small player the bar covers the middle, and
+          this showed through it as a blurred second play button. */}
+      {paused && isVideoLoaded && controlsVisible && isFullScreen && !compactControls && (
         <View pointerEvents="none" style={styles.centerPlayButton}>
           <Icon name={icons.play} size={64} color="rgba(255,255,255,0.9)" />
         </View>
@@ -834,7 +812,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       {/* Full screen, always in reach. The control bar holds the same button,
           but it hides while the video plays, so without this a person had to
           know to tap the video first. */}
-      {!isLocked && !hideControls && !isFullScreen && !controlsVisible && isVideoLoaded && (
+      {!hideControls && !isFullScreen && !controlsVisible && isVideoLoaded && (
         <TouchableOpacity
           onPress={toggleFullScreen}
           style={styles.persistentFullScreen}
@@ -847,7 +825,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       )}
 
       {/* Controls */}
-      {!isLocked && !hideControls && (
+      {!hideControls && (
         <Animated.View
           style={[
             styles.controlsContainer,
@@ -1120,21 +1098,21 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   /* Locked Overlay */
-  lockedOverlay: {
+  errorOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.65)",
     justifyContent: "center",
     alignItems: "center",
     zIndex: 200,
   },
-  lockedText: {
+  errorText: {
     ...typography.body,
     color: ON_VIDEO,
     marginTop: 8,
     marginBottom: 8,
     textAlign: "center",
   },
-  premiumButton: {
+  errorButton: {
     minWidth: 150,
   },
 

@@ -3,6 +3,7 @@ import React from "react";
 import { View } from "react-native";
 
 import {
+    Inter_300Light,
     Inter_400Regular,
     Inter_400Regular_Italic,
     Inter_500Medium,
@@ -44,6 +45,7 @@ const FontLoader: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // before this gate existed such a failure merely degraded to the system font.
   // Falling through on error keeps that graceful degradation.
   const [fontsLoaded, error] = useFonts({
+    Inter_300Light,
     Inter_400Regular,
     Inter_400Regular_Italic,
     Inter_500Medium,

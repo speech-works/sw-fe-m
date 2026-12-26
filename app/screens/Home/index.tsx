@@ -21,6 +21,9 @@ import {
 } from "./components/WaitingGoalCard";
 import { getReachSummary } from "../../api/programGoals";
 import { ReachSummary } from "../../api/programGoals/types";
+import { getHomeMoment, type HomeMoment } from "../../api/moments";
+import { MomentCard } from "./components/MomentCard";
+import NewVideo from "./components/NewVideo";
 import MoodCheckBanner from "./components/MoodCheckBanner";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
 import {
@@ -97,6 +100,20 @@ const Home = () => {
         reachRequest.current += 1;
       };
     }, [loadReach]),
+  );
+
+  // A hard moment that is near, or one to ask about. The last answer to arrive wins.
+  const [moment, setMoment] = useState<HomeMoment | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let left = false;
+      getHomeMoment()
+        .then((next) => !left && setMoment(next))
+        .catch(() => undefined);
+      return () => {
+        left = true;
+      };
+    }, []),
   );
 
   // Answered. Without a fresh summary the row comes back under the old plan.
@@ -206,7 +223,8 @@ const Home = () => {
         tabBarSafe
         contentGap={space.sectionGap}
         hero={
-          <View>
+          <View style={styles.hero}>
+            <View style={styles.name}>
             <Text variant="h3" color="secondary">
               {greeting}
             </Text>
@@ -215,6 +233,8 @@ const Home = () => {
                 {firstName}
               </Text>
             ) : null}
+            </View>
+            <NewVideo />
           </View>
         }
         refreshControl={
@@ -228,7 +248,10 @@ const Home = () => {
       >
         <IdentityBlock refreshKey={refreshKey} />
 
-        {planDue && reach?.oldestWaiting ? (
+        {/* One card. A hard moment has a day, so it goes before a goal that can wait. */}
+        {moment && (moment.ask || moment.near) ? (
+          <MomentCard home={moment} />
+        ) : planDue && reach?.oldestWaiting ? (
           <WaitingGoalCard
             key={`goal-${reach.oldestWaiting.id}`}
             goal={reach.oldestWaiting}
@@ -292,6 +315,8 @@ const Home = () => {
 export default Home;
 
 const useStyles = makeStyles((c) => ({
+  hero: { flexDirection: "row", alignItems: "center", gap: space.iconText },
+  name: { flex: 1 },
   cardPlaceholder: {
     height: 260,
     borderRadius: radius.card,

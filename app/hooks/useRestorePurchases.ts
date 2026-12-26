@@ -4,30 +4,14 @@ import { restorePurchasesAndReconcile } from "../services/purchases";
 import { FOREIGN_PURCHASES_LINE } from "../services/purchaseSettlement";
 import { useUserStore } from "../stores/user";
 import {
-  showSuccessBottomSheet as globalSuccess,
-  showErrorBottomSheet as globalError,
+  showSuccessBottomSheet,
+  showErrorBottomSheet,
 } from "../util/functions/bottomSheet";
 
-/** Where the restore result is shown. Default: the global sheet at the app
- *  root. The iOS plan screen is a native modal, which that sheet cannot appear
- *  over, so it passes its own. */
-export interface RestorePresenter {
-  success: (title: string, message: string) => void;
-  error: (title: string, message: string) => void;
-}
-
-const globalPresenter: RestorePresenter = {
-  success: (title, message) => globalSuccess(title, message),
-  error: (title, message) => globalError(title, message),
-};
-
 /**
- * Restore Purchases, shared by every surface that has to offer it.
+ * Restore Purchases (Settings).
  *
- * App Store Guideline 3.1.1 requires a restore mechanism, and Apple looks for
- * it on the PURCHASE surface — not only buried in Settings, which is where it
- * lived alone until now. Rather than copy the handler onto the paywall, both
- * call this.
+ * App Store Guideline 3.1.1 requires a restore mechanism.
  *
  * EVERY OUTCOME GETS ITS OWN SENTENCE. That is the whole point of the hook:
  *
@@ -52,7 +36,7 @@ const globalPresenter: RestorePresenter = {
  * What the user actually got back, in their words, or null when the wallet holds
  * nothing worth naming.
  *
- * Never says "0 call credits": announcing an empty balance under a green tick is
+ * Never says "0 calls": announcing an empty balance under a green tick is
  * how the old copy managed to celebrate nothing.
  *
  * NULL IS NOT AN EMPTY SUMMARY, IT IS A DIFFERENT OUTCOME, but on its own it is
@@ -77,7 +61,7 @@ const summarizeRestore = (wallet: Wallet): string | null => {
   }
   if (wallet.balance > 0) {
     parts.push(
-      `You have ${wallet.balance} call credit${wallet.balance === 1 ? "" : "s"}.`,
+      `You have ${wallet.balance} call${wallet.balance === 1 ? "" : "s"}.`,
     );
   }
 
@@ -86,7 +70,7 @@ const summarizeRestore = (wallet: Wallet): string | null => {
 
 const seconds = (n: number): string => `${n} second${n === 1 ? "" : "s"}`;
 
-export function useRestorePurchases(presenter: RestorePresenter = globalPresenter) {
+export function useRestorePurchases() {
   const [restoring, setRestoring] = useState(false);
 
   const restore = async () => {
@@ -97,10 +81,10 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
 
       // Payments are off in this build, so the store was never asked. Kept
       // apart from "nothing found" on purpose: that sentence reports a check we
-      // did not run. All three surfaces hide the button when payments are off,
+      // did not run. Settings hides the button when payments are off,
       // so this is a guard, not a path users meet.
       if (!result) {
-        presenter.error(
+        showErrorBottomSheet(
           "Not available",
           "Purchases are not available in this version.",
         );
@@ -112,7 +96,7 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
         // this account. Nothing to celebrate and nothing broke. Name the store
         // account, because signing in with a different one is the usual reason a
         // real purchase "vanished".
-        presenter.success(
+        showSuccessBottomSheet(
           "Nothing to restore",
           "We found no purchases on your store account. If you paid with a different one, sign in to it and try again.",
         );
@@ -123,7 +107,7 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
         // A second tap a moment after the first. Not a failure, so it gets the
         // success sheet: an error buzz for a double tap is the app telling
         // someone off for being keen.
-        presenter.success(
+        showSuccessBottomSheet(
           "Just a moment",
           `We checked a second ago. Please wait ${seconds(result.retryAfterSeconds)} and tap Restore again.`,
         );
@@ -133,7 +117,7 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
       // The store's purchases are filed under another Speechworks account.
       // Nothing was added to this one, so this is never a success sheet.
       if (result.status === "foreign") {
-        presenter.error("On another account", FOREIGN_PURCHASES_LINE);
+        showErrorBottomSheet("On another account", FOREIGN_PURCHASES_LINE);
         return;
       }
 
@@ -163,7 +147,7 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
       // stamped its cooldown, so a button pressed now would only earn the
       // throttle message above.
       if (result.status === "unverified" || (!summary && result.activeInStore)) {
-        presenter.error(
+        showErrorBottomSheet(
           "Couldn't confirm your purchases",
           "Your store account has them, but we couldn't add them to your account just now. Please try again in a moment.",
         );
@@ -175,17 +159,17 @@ export function useRestorePurchases(presenter: RestorePresenter = globalPresente
         // above, which points at signing into another store account: this
         // account IS the right one, so that advice would send them off chasing a
         // purchase that is not missing.
-        presenter.success(
+        showSuccessBottomSheet(
           "Nothing to restore",
           "We checked and there's nothing active to restore right now. Anything you buy will show up here straight away.",
         );
         return;
       }
 
-      presenter.success("Purchases restored", summary);
+      showSuccessBottomSheet("Purchases restored", summary);
     } catch (error) {
       console.error("Error restoring purchases:", error);
-      presenter.error(
+      showErrorBottomSheet(
         "Couldn't restore",
         "Check your connection and try again.",
       );

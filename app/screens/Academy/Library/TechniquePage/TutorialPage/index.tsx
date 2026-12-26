@@ -12,9 +12,6 @@ import { StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import CustomScrollView from "../../../../../components/CustomScrollView";
 import { VideoPlayer } from "../../../../../components/VideoPlayer";
-import { useUserStore } from "../../../../../stores/user";
-import { useEventStore } from "../../../../../stores/events";
-import { EVENT_NAMES } from "../../../../../stores/events/constants";
 import {
   Text,
   Surface,
@@ -25,7 +22,6 @@ import {
   space,
   radius,
 } from "../../../../../design-system";
-import { isMember } from "../../../../../util/functions/membership";
 
 interface TutorialPageProps {
   techniqueId: TECHNIQUES_ENUM;
@@ -43,14 +39,13 @@ const TutorialPage = ({
   isActive = true,
 }: TutorialPageProps) => {
   const { colors } = useTheme();
-  const { user } = useUserStore();
-  const { emit } = useEventStore();
 
   const [tutorial, setTutorial] = useState<Tutorial | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [isLocked, setIsLocked] = useState(false);
+  /** Only the 15 second preview is open to this person. */
+  const [isPreview, setIsPreview] = useState(false);
 
   // Derive a BunnyCDN thumbnail URL from the video stream URL
   // e.g., https://vz-xxx.b-cdn.net/{id}/playlist.m3u8 → https://vz-xxx.b-cdn.net/{id}/thumbnail.jpg
@@ -63,7 +58,7 @@ const TutorialPage = ({
     }
   }, [videoUrl]);
 
-  // Load tutorial + paywall
+  // The full lesson is kept for the techniques program. Everyone else sees its preview.
   useEffect(() => {
     let cancelled = false;
 
@@ -85,13 +80,13 @@ const TutorialPage = ({
         setTutorial(tut);
 
         try {
-          if (tut.isFree || isMember(user)) {
+          if (tut.isFree) {
             console.log(`[TutorialPage] Fetching premium video URL for tutorial: ${tut.id}`);
             try {
               const r = await getPremiumVideoUrl(tut.id);
               if (cancelled) return;
               setVideoUrl(r.videoUrl);
-              setIsLocked(false);
+              setIsPreview(false);
             } catch (error: any) {
               if (error?.response?.status === 403) {
                 console.log(
@@ -100,7 +95,7 @@ const TutorialPage = ({
                 const r = await getGlimpseVideoUrl(tut.id);
                 if (cancelled) return;
                 setVideoUrl(r.videoUrl);
-                setIsLocked(true);
+                setIsPreview(true);
               } else {
                 throw error; // Re-throw other errors
               }
@@ -110,7 +105,7 @@ const TutorialPage = ({
             const r = await getGlimpseVideoUrl(tut.id);
             if (cancelled) return;
             setVideoUrl(r.videoUrl);
-            setIsLocked(true);
+            setIsPreview(true);
           }
         } catch (err) {
           console.error("[TutorialPage] Error fetching video URL:", err);
@@ -128,7 +123,7 @@ const TutorialPage = ({
     return () => {
       cancelled = true;
     };
-  }, [techniqueId, user?.membership?.active]);
+  }, [techniqueId]);
 
   // Loading
   if (isLoading) {
@@ -157,11 +152,9 @@ const TutorialPage = ({
             uri={videoUrl!}
             poster={posterUrl}
             title={tutorial?.title}
-            subtitle={isLocked ? "15-Second Glimpse" : "Full Lesson"}
-            isLocked={isLocked}
+            subtitle={isPreview ? "15 second preview" : "Full Lesson"}
             autoPlay={true}
             isActive={isActive}
-            onPressUnlock={() => emit(EVENT_NAMES.SHOW_LIBRARY_UPSELL)}
           />
         </View>
 

@@ -20,24 +20,3 @@ export const STACK_ROOT_ROUTE_NAMES = {
   EXPLORE: "Explore",
   SETTINGS: "Settings",
 } as const;
-
-/**
- * Every route name that means "the user is sitting at a tab root", i.e. has
- * left any activity. Derived from the two maps above rather than written out
- * by hand — the hand-written version listed "Community", which never matched
- * anything, because that tab has no stack and so reports "COMMUNITY".
- */
-const TAB_ROOT_ROUTE_NAMES = new Set<string>([
-  STACK_ROOT_ROUTE_NAMES.HOME,
-  STACK_ROOT_ROUTE_NAMES.EXPLORE,
-  STACK_ROOT_ROUTE_NAMES.SETTINGS,
-  ROUTE_NAMES.COMMUNITY,
-]);
-
-/**
- * True when `navigationRef.getCurrentRoute()?.name` is a tab root. Anything
- * that waits for the user to be out of an activity should ask this rather
- * than keep its own list of screen names.
- */
-export const isTabRootRoute = (routeName: string | undefined): boolean =>
-  routeName !== undefined && TAB_ROOT_ROUTE_NAMES.has(routeName);

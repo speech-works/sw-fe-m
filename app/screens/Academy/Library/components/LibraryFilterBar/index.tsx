@@ -2,12 +2,7 @@ import React, { useRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Chip, IconName, space, spacing } from "../../../../../design-system";
 
-export type FilterType =
-  | "ALL"
-  | "Foundation"
-  | "Build"
-  | "Deep Practice"
-  | "Free";
+export type FilterType = "ALL" | "Foundation" | "Build" | "Deep Practice";
 
 interface LibraryFilterBarProps {
   currentFilter: FilterType;
@@ -20,7 +15,6 @@ const FILTERS: { type: FilterType; label: string; icon: IconName }[] = [
   { type: "Foundation", label: "Foundation", icon: "sprout" },
   { type: "Build", label: "Build", icon: "layers" },
   { type: "Deep Practice", label: "Deep Practice", icon: "target" },
-  { type: "Free", label: "Free", icon: "gift" },
 ];
 
 const LibraryFilterBar = ({

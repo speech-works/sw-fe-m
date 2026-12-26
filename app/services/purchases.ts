@@ -30,7 +30,6 @@
 import { Linking, Platform } from "react-native";
 import Purchases, {
   PRODUCT_CATEGORY,
-  STORE_REPLACEMENT_MODE,
   PURCHASES_ERROR_CODE,
   type StoreProductChangeInfo,
   type CustomerInfo,
@@ -44,7 +43,6 @@ import {
   REVENUECAT_TEST_STORE_KEY,
 } from "../constants/features";
 import {
-  getMyUser,
   getWallet,
   reconcileWallet,
   createPurchaseIntent,
@@ -53,9 +51,8 @@ import {
   type Wallet,
   type ReconciledWallet,
 } from "../api";
-import type { User } from "../api/users";
-import { STORE_SUBSCRIPTIONS_URL } from "../util/functions/paywallView";
-import { baseProductId, selectStoreProduct } from "./selectStoreProduct";
+import { STORE_SUBSCRIPTIONS_URL } from "../util/functions/storeSubscription";
+import { selectStoreProduct } from "./selectStoreProduct";
 import { httpStatus } from "../util/functions/apiError";
 import {
   certainNoPaymentAfterCharge,
@@ -895,44 +892,6 @@ export async function purchaseProductById(
 }
 
 /**
- * The plan change Google Play needs for a Monthly to Annual upgrade, or null.
- *
- * On Play the two memberships are separate subscription products, so buying
- * Annual with no change info starts a SECOND subscription beside the monthly
- * one, and both bill. Naming the monthly product as the one being replaced
- * makes Play swap them. Time proration (RevenueCat's advice for an upgrade)
- * starts Annual now and credits the unused monthly days against it.
- *
- * Only on Android, and only when the plan being replaced is a monthly one on
- * Google Play, or one whose store we were not told. Apple keeps both plans in
- * one subscription group and swaps them itself, so iOS gets nothing.
- *
- * `oldProductIdentifier` is the subscription id with NO base plan suffix
- * ("sw.membership.monthly", never "sw.membership.monthly:monthly"): Play
- * matches it against the subscription the user owns.
- */
-export function playUpgradeChangeInfo(input: {
-  platformOS: string;
-  membership: User["membership"] | null | undefined;
-  /** The monthly product id the app sells, from the server's offer. */
-  monthlyProductId: string | null | undefined;
-}): StoreProductChangeInfo | null {
-  const m = input.membership;
-  if (input.platformOS !== "android") return null;
-  if (!m?.active || m.plan !== "monthly") return null;
-  const store = m.store ?? null;
-  if (store !== "play_store" && store !== null && store !== "unknown") return null;
-  if (!input.monthlyProductId) return null;
-  return {
-    oldProductIdentifier: baseProductId(input.monthlyProductId),
-    // The current API (GoogleProductChangeInfo/PRORATION_MODE are deprecated).
-    // Time proration: the switch happens now and the unused monthly days are
-    // credited, which is what RevenueCat recommends for an upgrade.
-    replacementMode: STORE_REPLACEMENT_MODE.WITH_TIME_PRORATION,
-  };
-}
-
-/**
  * The store lookup and the charge, with NO identity check of its own.
  *
  * Separate from purchaseProductById so the check runs EXACTLY ONCE per purchase.
@@ -1277,36 +1236,6 @@ export async function pollWalletUntil(
 }
 
 /**
- * Poll GET /users/me until the membership passes `predicate`, or time out.
- *
- * For a MEMBERSHIP purchase, and the reason it is not `pollWalletUntil`: the
- * wallet's "membership" entitlement is already there for somebody on free
- * days (a pack's bonus month), so waiting on it ended before the purchase had
- * been seen and told them it was confirmed. The user payload says what KIND of
- * membership it is (`plan`, `source`), which is the thing that changes.
- *
- * Returns the fresh user so the caller can put it in the store, or null.
- */
-export async function pollMembershipUntil(
-  predicate: (membership: User["membership"]) => boolean,
-  { timeoutMs = 30_000, intervalMs = 1_500 }: { timeoutMs?: number; intervalMs?: number } = {},
-): Promise<User | null> {
-  const deadline = Date.now() + timeoutMs;
-  // At least one read: after a forced reconcile with a zero budget, this read
-  // is the only thing that sees a plan the reconcile just repaired.
-  for (;;) {
-    try {
-      const user = await getMyUser();
-      if (predicate(user?.membership)) return user;
-    } catch (error) {
-      console.error("[purchases] pollMembershipUntil getMyUser failed:", error);
-    }
-    if (Date.now() >= deadline) return null;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
-}
-
-/**
  * Options for a grant check. `attemptKey` names the purchase attempt being
  * waited on (programAttemptKey / productAttemptKey). Without it a check can
  * never answer "other account", only the grant or a wait.
@@ -1315,33 +1244,6 @@ export interface RecheckOptions {
   timeoutMs?: number;
   intervalMs?: number;
   attemptKey?: string;
-}
-
-/**
- * The membership check behind an explicit "Check again" tap. Asks the store
- * once through the forced reconcile (see recheckWalletUntil for why), then
- * reads the user's plan the same way the post-purchase wait does. A failed or
- * throttled force is not the end: the poll still finds a webhook that landed.
- */
-export async function recheckMembershipUntil(
-  predicate: (membership: User["membership"]) => boolean,
-  { attemptKey, ...options }: RecheckOptions = {},
-): Promise<User | OtherAccount | null> {
-  let foreign = false;
-  try {
-    const forced = await forceReconcile();
-    foreign =
-      forced.ok &&
-      foreignItemMatchesAttempt(forced.foreignPurchaseItems, lastAttempt(attemptKey));
-  } catch (error) {
-    console.error(
-      "[purchases] recheckMembershipUntil: forced reconcile failed, falling back to the poll:",
-      error,
-    );
-  }
-  // The plan wins if it arrived. Only a plan that never came, with the server
-  // listing THIS attempt as another account's, ends the wait.
-  return grantCheckVerdict(await pollMembershipUntil(predicate, options), foreign);
 }
 
 /**
@@ -1445,17 +1347,6 @@ export async function confirmWalletGrant(
   const wallet = await pollWalletUntil(predicate, options);
   if (wallet) return wallet;
   return recheckWalletUntil(predicate, { ...options, timeoutMs: 0 });
-}
-
-/** confirmWalletGrant for a membership: the same two doors, on the user's plan. */
-export async function confirmMembershipGrant(
-  predicate: (membership: User["membership"]) => boolean,
-  { userInitiated = false, ...options }: RecheckOptions & { userInitiated?: boolean } = {},
-): Promise<User | OtherAccount | null> {
-  if (userInitiated) return recheckMembershipUntil(predicate, options);
-  const user = await pollMembershipUntil(predicate, options);
-  if (user) return user;
-  return recheckMembershipUntil(predicate, { ...options, timeoutMs: 0 });
 }
 
 /**

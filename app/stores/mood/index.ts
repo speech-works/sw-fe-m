@@ -100,17 +100,12 @@ export const useMoodCheckStore = create<MoodCheckState>()(
       name: ASYNC_KEYS_NAME.SW_ZSTORE_MOOD_CHECK,
       storage: createJSONStorage(() => AsyncStorage),
 
-      // We use `onRehydrateStorage` to ensure daily reset happens after loading
+      // The saved day is checked once it is loaded, never before: a change
+      // made earlier would save the empty start state over what was kept, and
+      // the question would come back the same day.
       onRehydrateStorage: () => (state) => {
-        if (state) {
-          state._hasHydrated = true;
-          const today = getLocalTodayDateString();
-          if (state.lastRecordedDate !== today) {
-            state.hasRecordedToday = false;
-            state.moodType = null;
-            state.lastRecordedDate = null;
-          }
-        }
+        state?.checkAndResetIfNeeded();
+        useMoodCheckStore.setState({ _hasHydrated: true });
       },
     }
   )

@@ -17,7 +17,6 @@ import PackBriefingWrapper from "../../../screens/Academy/DailyPractice/pages/Fu
 import TongueTwister from "../../../screens/Academy/DailyPractice/pages/FunPractice/Twister";
 import PackFormScreen from "../../../screens/Academy/PackFormScreen";
 import PackModuleScreen from "../../../screens/Academy/PackModule";
-import ProgressDetail from "../../../screens/Academy/ProgressDetail";
 import PoemPractice from "../../../screens/Academy/DailyPractice/pages/ReadingPractice/PoemPractice";
 import QuotePractice from "../../../screens/Academy/DailyPractice/pages/ReadingPractice/QuotePractice";
 import StoryPractice from "../../../screens/Academy/DailyPractice/pages/ReadingPractice/StoryPractice";
@@ -29,7 +28,6 @@ import GoalsAskScreen from "../../../screens/Programs/GoalsAsk";
 import ReachScreen from "../../../screens/Programs/Reach";
 import GoalsReportScreen from "../../../screens/Programs/GoalsReport";
 import ProgramEndingScreen from "../../../screens/Programs/ProgramEnding";
-import PaymentStackNavigator from "../PaymentStack";
 import DPStackNavigator from "./DailyPracticeStack";
 import LibStackNavigator from "./LibraryStack";
 import MoodCheckStackNavigator from "./MoodCheckStack";
@@ -46,7 +44,6 @@ export default function ExploreStackNavigator() {
       <Stack.Screen name={STACK_ROOT_ROUTE_NAMES.EXPLORE} component={Explore} />
       <Stack.Screen name="DailyPracticeStack" component={DPStackNavigator} />
       <Stack.Screen name="LibraryStack" component={LibStackNavigator} />
-      <Stack.Screen name="ProgressDetail" component={ProgressDetail} />
       <Stack.Screen name="Programs" component={ProgramsScreen} />
       <Stack.Screen name="ProgramDetail" component={ProgramDetailScreen} />
       <Stack.Screen name="MoodCheckStack" component={MoodCheckStackNavigator} />
@@ -148,7 +145,6 @@ export default function ExploreStackNavigator() {
         component={QuotePractice}
         options={{ gestureEnabled: false }}
       />
-      <Stack.Screen name="PaymentStack" component={PaymentStackNavigator} />
     </Stack.Navigator>
   );
 }

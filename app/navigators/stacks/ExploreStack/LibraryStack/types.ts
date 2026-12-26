@@ -5,13 +5,14 @@ import { LIBRARY_STAGE } from "../../../../screens/Academy/Library/TechniquePage
 
 export type LibStackParamList = {
   Library: { from?: "HOME" | "EXPLORE" | "MOOD_CHECK" } | undefined;
+  LibraryVideo: { techniqueId: string; tutorialId: string };
+  AllTechniques: undefined;
   TechniquePage: {
     techniqueId: TECHNIQUES_ENUM;
     techniqueDesc: string;
     techniqueLevel: string;
     techniqueName: string;
     stage: LIBRARY_STAGE;
-    hasFree: boolean;
     from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
   };
   SummaryPage: {
@@ -20,7 +21,6 @@ export type LibStackParamList = {
     finalAnswers: Array<FinalAnswer>;
     from?: "HOME" | "EXPLORE" | "MOOD_CHECK";
   };
-  PaymentStack: undefined;
 };
 export type LibStackNavigationProp<T extends keyof LibStackParamList> =
   NativeStackNavigationProp<LibStackParamList, T>;

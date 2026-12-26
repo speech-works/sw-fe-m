@@ -23,6 +23,7 @@ import {
   Gradient,
 } from "../../../../../../design-system";
 import { PipWaiting } from "../../../../../../components/Pip/PipWaiting";
+import { TopFade } from "../../../../../../components/TopFade";
 
 interface Props {
   practiceActivityId: string;
@@ -386,6 +387,8 @@ const PhoneCallReport: React.FC<Props> = ({
           </View>
         )}
       </ScrollView>
+
+      <TopFade />
 
       {/* Bottom fade — content dissolves into the canvas before the floating CTA
           (matches the Page footer + recorder dock). */}

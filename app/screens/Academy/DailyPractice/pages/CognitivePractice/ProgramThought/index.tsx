@@ -51,7 +51,7 @@ import type { PackContext } from "../../../../../../utils/packActivityNavigation
  * keeps what is in the box with the thought it answers and empties the box,
  * so somebody can answer several thoughts. An empty box cannot be saved, and
  * the example answers cannot be picked. Done sends every saved pair with the
- * completion and goes back to the day. The step was started (no stamina) by
+ * completion and goes back to the day. The step was started by
  * the day screen before this one opened.
  *
  * Every word on this screen is either the day's own text, the series' own

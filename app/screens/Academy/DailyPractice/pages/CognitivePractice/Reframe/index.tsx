@@ -57,8 +57,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CDPStackRouteProp } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/CognitivePracticeStack/types";
 import { showErrorBottomSheet } from "../../../../../../util/functions/bottomSheet";
-import { EVENT_NAMES } from "../../../../../../stores/events/constants";
-import { dispatchCustomEvent } from "../../../../../../util/functions/events";
+import { isOutOfEnergy } from "../../../../../../util/functions/energy";
 import SyncLoader from "../../../../../../components/SyncLoader";
 import ReframeWeather, { reframeSkyTop } from "./components/ReframeWeather";
 import ReframeCard from "./components/ReframeCard";
@@ -160,7 +159,7 @@ const Reframe = () => {
     logTag: "Reframe",
     // Reframe historically does not emit ACTIVITY_STARTED analytics.
     trackStart: false,
-    // Caller branches on the thrown error (stamina upsell); preserve throw.
+    // Caller branches on the thrown error; preserve throw.
     rethrowErrors: true,
     onSessionError: () =>
       showErrorBottomSheet(
@@ -344,18 +343,10 @@ const Reframe = () => {
     try {
       await markActivityStart();
     } catch (error: any) {
+      // Answered already, by the energy sheet.
+      if (isOutOfEnergy(error)) return;
       console.error("Error starting reframe practice:", error);
-      // Branch on errorCode ONLY. A bare `status === 402` used to
-      // live here and it could never be right: the backend maps
-      // InsufficientStaminaError to 400, and 402 exclusively to
-      // the PURCHASE errors (PACK_NOT_OWNED / NO_CREDITS). So the
-      // 402 arm only ever fired on the wrong errors — a user with
-      // full energy, blocked by an unowned pack, was told they'd
-      // run out of energy.
-      const errorCode = error?.response?.data?.errorCode;
-      if (errorCode === "INSUFFICIENT_STAMINA") {
-        dispatchCustomEvent(EVENT_NAMES.SHOW_STAMINA_UPSELL);
-      } else if (errorCode === "PACK_NOT_OWNED") {
+      if (error?.response?.data?.errorCode === "PACK_NOT_OWNED") {
         showErrorBottomSheet(
           "Part of a program",
           "This exercise belongs to a program you haven't joined yet. Open it from the program to get started.",

@@ -1,5 +1,6 @@
 import React from "react";
-import PromptBottomSheet from "./PromptBottomSheet";
+import { StyleSheet, View } from "react-native";
+import { Button, Sheet, Text, spacing } from "../design-system";
 
 interface IRLConfirmationModalProps {
   /**
@@ -17,24 +18,30 @@ interface IRLConfirmationModalProps {
 }
 
 /**
- * Prompts users to confirm they've actually completed a real-life challenge
- * before moving on to reflection. Framed in an SLP-/PWS-friendly way. Uses the
- * shared `PromptBottomSheet` so it matches every other confirmation sheet.
+ * One short question before the reflection. Trying is enough, so there is only
+ * one yes: nobody has to work out if an unfinished try counts.
  */
 const IRLConfirmationModal: React.FC<IRLConfirmationModalProps> = ({
   visible,
   onClose,
   onConfirm,
 }) => (
-  <PromptBottomSheet
-    visible={visible}
-    onClose={onClose}
-    icon="lightbulb-on-outline"
-    title="Ready to reflect?"
-    message="Wonderful intention! Before we dive into the reflection, have you already had a chance to try this activity out in the real world?"
-    primaryButton={{ label: "Yes, log my experience", onPress: onConfirm }}
-    secondaryButton={{ label: "Nope! Let me do this", onPress: onClose }}
-  />
+  <Sheet visible={visible} onClose={onClose}>
+    <View style={styles.body}>
+      <Text variant="h2" center>
+        Did you try it?
+      </Text>
+      <View style={styles.buttons}>
+        <Button label="Yes" onPress={onConfirm} />
+        <Button label="Not yet" variant="secondary" onPress={onClose} />
+      </View>
+    </View>
+  </Sheet>
 );
+
+const styles = StyleSheet.create({
+  body: { gap: spacing["2xl"], paddingVertical: spacing.lg },
+  buttons: { gap: spacing.md },
+});
 
 export default IRLConfirmationModal;

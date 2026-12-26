@@ -522,7 +522,6 @@ const Meditation = () => {
       setProgress(0);
     } catch (error) {
       console.error("Error starting meditation practice:", error);
-      // Global stamina modal will be handled by the API layer event
     }
   };
 

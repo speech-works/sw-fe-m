@@ -11,7 +11,8 @@ import { useSessionStore } from "../../stores/session";
 import { useUserStore } from "../../stores/user";
 import { SchemeStatusBar, useTheme, useMotion, useNavBarInset, spacing, space, radius, size, PageHeader } from "../../design-system";
 import { purchasesAvailable } from "../../services/purchases";
-import LibrarySection from "./components/LibrarySection";
+import HardMomentRows from "./components/HardMomentRows";
+import LibraryRow from "./components/LibraryRow";
 import PracticeGrid from "./components/PracticeGrid";
 import ProgramsEntryCard from "./components/ProgramsEntryCard";
 import ReachEntryRow from "./components/ReachEntryRow";
@@ -164,6 +165,10 @@ const Explore = () => {
             <PracticeGrid />
           </Animated.View>
 
+          <Animated.View entering={m.stagger(2)} style={styles.section}>
+            <HardMomentRows />
+          </Animated.View>
+
           {/* purchasesAvailable(), not the raw flag: this card is the entrance
               to the paid-program shop, and on a build with no RevenueCat key
               for this platform every route out of it dead-ends at a paywall
@@ -174,9 +179,9 @@ const Explore = () => {
             </Animated.View>
           ) : null}
 
-          {/* Inline Library Section */}
+          {/* The Library videos themselves */}
           <Animated.View entering={m.stagger(canSell ? 3 : 2)} style={styles.section}>
-            <LibrarySection onLayoutCapture={() => {}} />
+            <LibraryRow />
           </Animated.View>
         </Pressable>
       </ScrollView>

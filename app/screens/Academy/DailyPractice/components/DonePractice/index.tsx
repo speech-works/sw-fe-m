@@ -20,9 +20,10 @@ import {
   SchemeStatusBar,
 } from "../../../../../design-system";
 import Reminder from "../Reminder";
-import { submitOnboardingAnswers } from "../../../../../api/onboarding";
 import { MOMENTS, START_KEYS, type Moment } from "../../../../../constants/startQuestions";
 import { useStartAskedStore } from "../../../../../stores/startAsked";
+import { useUnsentPracticesStore } from "../../../../../stores/unsentPractices";
+import { sendLateAnswers } from "../../../../../util/functions/sendLateAnswers";
 import { StepBox } from "./StepBox";
 import { phoneTime, setDailyReminder } from "./setDailyReminder";
 import { mapPracticeToCategory } from "../../../../../constants/reminderTemplates";
@@ -40,7 +41,6 @@ import { LevelUpTakeover } from "./LevelUpTakeover";
 import { useCelebrationStore } from "../../../../../stores/celebration";
 import { getWeeklyCall } from "../../../../../api/weeklyCall";
 import { runIntent } from "../../../../Home/components/IdentityBlock/PriorityCard/intents";
-import MembershipDock from "../../../../../components/MembershipDock";
 import { goHome, openTab } from "../../../../../util/functions/navigation";
 
 interface DonePracticeProps {
@@ -57,8 +57,7 @@ interface DonePracticeProps {
   onAccentColor?: string;
   /**
    * Finished inside a program day. The day is not over, so nothing here may
-   * lead out of it: no buddy invite (it opens Community) and no membership
-   * offer. "Done" still returns to the day through `onDone`.
+   * lead out of it: no buddy invite (it opens Community). "Done" still returns to the day through `onDone`.
    */
   inProgram?: boolean;
 }
@@ -183,8 +182,11 @@ const DonePractice = ({
   const hasReminder = useReminderStore((s) =>
     s.reminders.some((r) => r.active && !isSpentOneTime(r, Date.now())),
   );
+  const doneId = activityId ?? completedId;
+  /** Finished without internet and still on the phone. The line goes when it is sent. */
+  const unsent = useUnsentPracticesStore((s) => !!doneId && doneId in s.unsent);
   const openedCall = useCelebrationStore(
-    (s) => openedByThis(s.callOpenedBy, activityId ?? completedId),
+    (s) => openedByThis(s.callOpenedBy, doneId),
   );
   // The situation Home suggests. Without it the call screen picks one itself.
   const callSituation = useRef<string | undefined>(undefined);
@@ -220,6 +222,8 @@ const DonePractice = ({
       from !== "MOOD_CHECK" &&
       !hasReminder &&
       !openedCall &&
+      // One thing at a time: without internet, asked after the next practice.
+      !unsent &&
       useStartAskedStore.persist.hasHydrated() &&
       !useStartAskedStore.getState().moment,
   );
@@ -231,7 +235,8 @@ const DonePractice = ({
     if (!key) return setAsking(false);
     setPracticeMoment(key);
     void stage.current?.react();
-    void submitOnboardingAnswers({ answers: { [START_KEYS.MOMENT]: key } }).catch(() => undefined);
+    useStartAskedStore.getState().keepUnsent(START_KEYS.MOMENT, key);
+    void sendLateAnswers();
     setTimeout(() => live.current.here && setAsking(false), ANSWER_SHOWN_MS);
   };
   // The phone's permission question waits until the new level has had its card.
@@ -288,17 +293,6 @@ const DonePractice = ({
           ref={stage}
           pageColor={pageColor}
           onReady={onStageReady}
-          /* The membership offer, after something went well. It decides for
-             itself whether to appear (member, payments off, asked this week).
-             It stays away after a session that ended early, inside a program,
-             beside the reminder question, and until a new level has had its moment and its card. */
-          top={
-            !isAborted && !inProgram && !askedHere && (!leveledUp || levelCard === "closed") ? (
-              <View style={styles.offer}>
-                <MembershipDock />
-              </View>
-            ) : null
-          }
         >
           <Steps {...(steps as { step: string })}>
           <View style={styles.words}>
@@ -310,6 +304,10 @@ const DonePractice = ({
             {isAborted ? (
               <Text variant="body" color="secondary" center>
                 {`Every effort is a step forward. You can always return to your ${practiceName} when you feel ready.`}
+              </Text>
+            ) : unsent ? (
+              <Text variant="body" color="secondary" center>
+                No internet. Your practice is saved. Connect today so it counts for today.
               </Text>
             ) : null}
           </View>
