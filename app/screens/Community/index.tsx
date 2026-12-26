@@ -934,7 +934,7 @@ const Community = () => {
   const buddyFirstName = buddyName.split(" ")[0];
 
   // Fixed header — rendered once as an absolute overlay so it never moves
-  // during horizontal swipes between tabs (mirrors the Library TechniquePage pattern).
+  // during horizontal swipes between tabs.
   const renderFixedHeader = () => (
     <View
       style={[

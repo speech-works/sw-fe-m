@@ -4,6 +4,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import PressableScale from "../../../components/PressableScale";
 import { duration } from "../../../design-system";
 import { useLibraryWatchedStore } from "../../../stores/libraryWatched";
+import { videoAddress } from "../../Academy/Library/Reels/address";
 import { COVERS } from "../../Academy/Library/Reels/covers";
 import { SHORT_NAME } from "../../Academy/Library/Reels/cuts";
 import { homeReel, useReels } from "../../Academy/Library/Reels/useReels";
@@ -21,6 +22,9 @@ const NewVideo: React.FC = () => {
   return (
     <Animated.View entering={FadeIn.duration(duration.reveal)}>
       <PressableScale
+        onPressIn={() => {
+          videoAddress(reel.tutorialId).catch(() => {});
+        }}
         onPress={() =>
           navigation.navigate("LibraryVideo", {
             techniqueId: reel.techniqueId,

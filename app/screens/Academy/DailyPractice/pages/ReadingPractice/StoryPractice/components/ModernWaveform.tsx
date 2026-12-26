@@ -1,7 +1,7 @@
 // ModernWaveform.tsx
 import React, { useMemo, useState } from "react";
 import { LayoutChangeEvent, StyleSheet, View } from "react-native";
-import { useTheme } from "../../../../../design-system";
+import { useTheme } from "../../../../../../../design-system";
 
 type Props = {
   envelope?: number[];

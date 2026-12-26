@@ -25,7 +25,7 @@ import { resolveAccent } from "./accent";
  * ── WHY THIS IS NOW THE DS `Sheet` ──────────────────────────────────────────
  * It used to be a hand-rolled native `Modal` with its own scrim, its own
  * grabber, its own translate and its own padding. It worked, and it was wrong:
- * side by side with Library's "Choose Mode", the metronome settings and the DAF
+ * side by side with the metronome settings and the DAF
  * consent sheet, it was visibly a different component. Left-aligned where they
  * centre, a 36x4 grabber at 35% opacity where the system draws 40x5 in a colour
  * chosen against the surface, square-ish 16pt buttons where the app uses pills,
@@ -151,8 +151,8 @@ export const PriorityCardModal: React.FC<PriorityCardModalProps> = ({
 export default PriorityCardModal;
 
 /**
- * Spacing copied from Library's "Choose Mode" rather than re-derived, so the two
- * sheets are the same object at the same rhythm. See `copy-existing-ui-pattern`:
+ * Spacing copied from the old Library sheet rather than re-derived, so the app's
+ * sheets keep the same rhythm. See `copy-existing-ui-pattern`:
  * the app's existing instance beats a fresh reading of the tokens.
  */
 const styles = StyleSheet.create({
@@ -170,8 +170,7 @@ const styles = StyleSheet.create({
   actions: {
     width: "100%",
     gap: spacing.md,
-    // On the body, not off it: `modalBody` is optional here where Library's
-    // subtitle is mandatory, and hanging the gap on a node that may not render
+    // On the body, not off it: `modalBody` is optional here and hanging the gap on a node that may not render
     // would collapse the title straight onto the first button.
     marginTop: spacing["2xl"],
   },

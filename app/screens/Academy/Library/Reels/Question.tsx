@@ -1,73 +1,94 @@
-import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import {
-  Icon,
-  icons,
-  radius,
-  size,
+  duration,
+  haptics,
   space,
   spacing,
   Text,
-  useTheme,
-  withAlpha,
 } from "../../../../design-system";
+import { AnswerRow } from "./AnswerRow";
 import { Ask } from "./cuts";
 
-/** A guess before the answer is told. The right row turns orange whichever one you tap. */
-export const Question: React.FC<{
+interface QuestionProps {
   ask: Ask;
   picked: number | null;
   onPick: (i: number) => void;
-}> = ({ ask, picked, onPick }) => {
-  const { colors } = useTheme();
-  const white = colors.text.primary;
+  /** The first row once all have a place, and null while one is missing. */
+  onOrder: (first: number | null) => void;
+  /** Reduced motion. */
+  still: boolean;
+}
+
+/** A question on the quiet space under the picture. Nothing is marked right or wrong. */
+export const Question: React.FC<QuestionProps> = ({
+  ask,
+  picked,
+  onPick,
+  onOrder,
+  still,
+}) => {
+  const [order, setOrder] = useState<number[]>([]);
+  const all = ask.rows.map((_, i) => i);
+  const rows = ask.order
+    ? [...order, ...all.filter((i) => !order.includes(i))]
+    : all;
+
+  const tap = (i: number) => {
+    if (picked !== null) return;
+    if (!ask.order) {
+      onPick(i);
+      return;
+    }
+    haptics.selection();
+    if (order.includes(i)) {
+      // Tapped again it leaves its place, and the others move up.
+      setOrder(order.filter((o) => o !== i));
+      onOrder(null);
+      return;
+    }
+    const now = [...order, i];
+    const left = all.filter((o) => !now.includes(o));
+    // Only one is left, so its place is clear.
+    const full = left.length === 1 ? [...now, ...left] : now;
+    setOrder(full);
+    onOrder(full.length === all.length ? full[0] : null);
+  };
+
   return (
     <View style={styles.rows}>
+      {ask.line ? (
+        <Text variant="body" color="primary">
+          {ask.line}
+        </Text>
+      ) : null}
       <Text
         variant="h1"
         color="primary"
         accessibilityRole="header"
+        accessibilityLiveRegion="polite"
         style={styles.question}
       >
-        {ask.q}
+        {(picked !== null && ask.replies?.[picked]) || ask.q}
       </Text>
-      {ask.rows.map((row, i) => {
-        const right = picked !== null && i === (ask.right ?? picked);
-        return (
-          <Pressable
-            key={row}
-            onPress={() => onPick(i)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: right }}
-            accessibilityLabel={row}
-            style={[
-              styles.row,
-              {
-                backgroundColor: right
-                  ? colors.action.primary
-                  : colors.surface.elevated,
-                borderColor:
-                  picked === i && !right ? white : withAlpha(white, 0),
-              },
-            ]}
-          >
-            <Text
-              variant="title"
-              color={right ? colors.action.onPrimary : white}
-              style={styles.label}
-            >
-              {row}
-            </Text>
-            {right ? (
-              <Icon
-                name={icons.check}
-                size={size.icon}
-                color={colors.action.onPrimary}
-              />
-            ) : null}
-          </Pressable>
-        );
-      })}
+      {rows.map((i) => (
+        <Animated.View
+          key={ask.rows[i]}
+          layout={
+            ask.order && !still
+              ? LinearTransition.duration(duration.reveal)
+              : undefined
+          }
+        >
+          <AnswerRow
+            label={ask.rows[i]}
+            place={order.includes(i) ? order.indexOf(i) + 1 : undefined}
+            chosen={ask.order ? order.includes(i) : picked === i}
+            onPress={() => tap(i)}
+          />
+        </Animated.View>
+      ))}
     </View>
   );
 };
@@ -75,16 +96,4 @@ export const Question: React.FC<{
 const styles = StyleSheet.create({
   rows: { gap: space.iconText },
   question: { marginBottom: spacing.xs },
-  row: {
-    minHeight: 60,
-    borderRadius: radius.chip,
-    borderWidth: 1.5,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    gap: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  label: { flexShrink: 1 },
 });

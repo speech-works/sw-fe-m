@@ -189,8 +189,8 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const initAudioMode = async () => {
-      // Default the whole app to playback-only. Recording screens (StoryPractice /
-      // TechniquePage recorders, DAF) set allowsRecordingIOS:true themselves before
+      // Default the whole app to playback-only. Recording screens (StoryPractice
+      // recorder, DAF) set allowsRecordingIOS:true themselves before
       // capturing and reset it on stop/unmount. Launching globally in PlayAndRecord
       // forced an input+output route app-wide, which fails on the iOS Simulator
       // (no mic device) with -66680 and breaks unrelated playback (AVPlayer -11800).

@@ -52,7 +52,7 @@ import { useConfirmOnExit } from "../../../../../../hooks/useConfirmOnExit";
 import { ToolType } from "../../../../../../api/tools/types";
 import Metronome, {
   useMetronome,
-} from "../../../../Library/TechniquePage/components/Metronome";
+} from "../../../../Tools/Metronome";
 import { DAFTool, useDAF } from "../../../../Tools/DAF";
 import { VoiceHover } from "../../../../Tools/VoiceHover";
 import { VoiceHoverConfigPanel } from "../../../../Tools/VoiceHover/VoiceHoverConfigPanel";

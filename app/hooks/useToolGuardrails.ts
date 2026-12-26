@@ -12,7 +12,7 @@ export const MONITORED_TOOLS: ToolType[] = [ToolType.DAF, ToolType.CHORUS];
 
 /**
  * Shared wiring for the fluency-aid over-reliance guardrails, reused across all
- * tool-bearing practice screens (reading variants, Twister, Library technique).
+ * tool-bearing practice screens (reading variants, Twister).
  *
  * A screen wires these primitives to its own tool-toggle + start logic:
  *  - `requireConsent(tool)` — call before opening a tool; returns false (and

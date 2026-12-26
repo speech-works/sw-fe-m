@@ -59,7 +59,7 @@ const isNode = (item: FloatingControlItem): item is FloatingControlNode =>
 export interface FloatingControlsProps {
   /**
    * 1–3 controls. `items[0]` is the primary — it sits closest to the thumb (the
-   * bottom of the stack, the Community "+" / Library search position); additional
+   * bottom of the stack, the Community "+" position); additional
    * items stack upward above it. Extra items beyond 3 are ignored (warned in dev).
    */
   items: FloatingControlItem[];
@@ -75,8 +75,7 @@ export interface FloatingControlsProps {
 
 /**
  * The single home for screen-level floating control buttons — the lower-right
- * slot above the menu dock (Community compose "+", Library search, Technique
- * info, Reframe shuffle) and, in `inline` mode, the reading-practice control
+ * slot above the menu dock (Community compose "+", Reframe shuffle) and, in `inline` mode, the reading-practice control
  * stack. Renders as a fixed sibling of the screen's scroll view (never inside
  * it) so it stays put while content scrolls. `column-reverse` anchors `items[0]`
  * at the bottom; extras grow upward. Give scrollable content enough bottom

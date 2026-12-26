@@ -15,7 +15,7 @@ import {
   withAlpha,
   darkenForContrast,
   mix,
-} from "../../../../../design-system";
+} from "../../../../design-system";
 
 export const useMetronome = (muteLogic = false) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -35,7 +35,7 @@ export const useMetronome = (muteLogic = false) => {
     const loadSound = async () => {
       try {
         const { sound } = await Audio.Sound.createAsync(
-          require("../../../../../assets/single-tick.mp3")
+          require("../../../../assets/single-tick.mp3")
         );
         // Unmounted (or muted) while loading — the cleanup below already ran
         // against a null ref, so release this instance directly.

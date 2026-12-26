@@ -47,6 +47,7 @@ import { getPracticeSuggestions } from "../../../../../api/recommendations";
 import { PracticeSuggestion } from "../../../../../api/recommendations/types";
 import { BREATHING_TECHNIQUE_ID } from "../../../../../constants/breathing";
 import { NeedsPage } from "./NeedsPage";
+import { useOpenTechniqueVideo } from "./useOpenTechniqueVideo";
 import SyncLoader from "../../../../../components/SyncLoader";
 
 import { MoodAvatarLive } from "../MoodAvatar";
@@ -64,7 +65,7 @@ const iconContainerStyle: ViewStyle = {
 };
 
 /**
- * Recommended activity id -> the technique page to open. These are all
+ * Recommended activity id -> the technique whose Library video to open. These are all
  * TECH_MOTOR_* / TECH_COGNITIVE_* ids on group-4 `8000`; the reframe series
  * moved to `9000` (see constants/reframe.ts), so nothing here can accidentally
  * match a reframe id any more. It used to: `...0109` was BOTH
@@ -72,13 +73,11 @@ const iconContainerStyle: ViewStyle = {
  *
  * Read ONLY by the EXPOSURE_PRACTICE branch below, so only exposure ids belong
  * here. The mapping is approximate by design — several activities legitimately
- * share one technique page.
+ * share one technique.
  *
  * A destination must be a technique that is actually SEEDED, not merely a member
- * of TECHNIQUES_ENUM. The Library screen filters its groups down to whatever the
- * API returned, so an unseeded technique quietly disappears there; this screen
- * navigates straight to TechniquePage and cannot, so it surfaces
- * "Tutorial unavailable" instead. Backend guard:
+ * of TECHNIQUES_ENUM, and it must have a cut video in Library/Reels/cuts.ts.
+ * Otherwise the tap ends in "The video did not load". Backend guard:
  * sw-be-2/src/tests/techniqueLibrary.seed.test.ts.
  */
 const ACTIVITY_ID_TO_TECHNIQUE: Record<string, string> = {
@@ -88,7 +87,7 @@ const ACTIVITY_ID_TO_TECHNIQUE: Record<string, string> = {
   // ...0108 is "Vowel Onsets" — "easy, breathy starts for vowel-initial words",
   // which is the Easy Onset technique applied to vowels. It is suggested on the
   // ANGRY mood but had NO entry here, so techniqueId fell back to `rec.id` (a
-  // raw uuid), and TechniquePage asked the API for a tutorial belonging to an
+  // raw uuid), and the app asked the API for a tutorial belonging to an
   // activity id. That 404s — a live dead end on a real recommendation.
   "30000000-0000-4000-8000-000000000108": "EASY_ONSET",
   // ...0107 (The Pull-Out Drill) previously routed to PULL_OUTS. That technique
@@ -99,19 +98,15 @@ const ACTIVITY_ID_TO_TECHNIQUE: Record<string, string> = {
   // ...0110 is the "Connected Speech Drill" — its own description is "linking
   // words to maintain continuous phonation". It pointed at CANCELLATIONS, a
   // stuttering-MODIFICATION technique for recovering after a block, which is a
-  // different thing at a different moment. It matters more than a wrong link:
-  // TechniquePage takes its header from `techniqueName` (the activity title)
-  // but its tutorial, practice and quiz from `techniqueId`, so the screen read
-  // "Connected Speech Drill" while teaching and quizzing Cancellations, with
-  // nothing on screen to reveal the mismatch.
+  // different thing at a different moment.
   // No activity teaches cancellations, so nothing routes there from mood check;
-  // the page is still reachable by browsing the Library directly.
+  // the video is still in the Library.
   "30000000-0000-4000-8000-000000000110": "CONTINUOUS_PHONATION",
   "30000000-0000-4000-8000-000000000118": "CONTINUOUS_PHONATION",
   // ...0109 is TECH_MOTOR_LIGHT_CONSONANTS. It pointed at PASSIVE_AIRFLOW,
   // which appears to have been a mix-up with ...0011 (the cyclic-sigh /
   // breathing activity) — a light-consonant-contact drill was opening a
-  // breathing page. Routed to the matching contact technique instead.
+  // breathing video. Routed to the matching contact technique instead.
   "30000000-0000-4000-8000-000000000109": "LIGHT_ARTICULATORY_CONTACT",
   "30000000-0000-4000-8000-000000000105": "SELF_DISCLOSURE",
   // Completed the map for the remaining video-backed technique drills so every
@@ -129,6 +124,15 @@ const ACTIVITY_ID_TO_TECHNIQUE: Record<string, string> = {
   // destination during an audit, when no technique row for it has ever been
   // seeded. Only EXPOSURE_PRACTICE ids belong in this map.
 };
+
+/**
+ * The server resolves this now and sends it. The local map is a fallback for an
+ * app running against an older backend, and is the thing this field exists to
+ * retire: it drifted twice, once into a 404 dead end and once into a screen that
+ * taught a different technique from the one in its own title.
+ */
+const techniqueOf = (rec: PracticeSuggestion) =>
+  rec.techniqueId || ACTIVITY_ID_TO_TECHNIQUE[rec.id] || rec.id;
 
 // Map mood to content and activities. `accentKey` resolves the mood tint via the
 // DS accent roles (angry→danger, calm→success, happy→warning, sad→info).
@@ -420,7 +424,7 @@ const FollowUp = () => {
               : rec.activityType === "ROLEPLAY"
               ? "RoleplayBriefing"
               : rec.activityType === "TECHNIQUE"
-              ? "TechniquePage"
+              ? "LibraryVideo"
               : "ExposurePractice",
           gradientToken:
             rec.activityType === "CHALLENGE"
@@ -435,14 +439,6 @@ const FollowUp = () => {
               ? ([colors.accent.info, colors.accent.info] as const)
               : undefined,
           params: {
-            // The server resolves this now and sends it. The local map is a
-            // fallback for an app running against an older backend, and is the
-            // thing this field exists to retire: it drifted twice, once into a
-            // 404 dead end and once into a screen that taught a different
-            // technique from the one in its own title.
-            techniqueId: rec.techniqueId || ACTIVITY_ID_TO_TECHNIQUE[rec.id] || rec.id,
-            techniqueDesc: rec.description,
-            techniqueLevel: "BEGINNER",
             id: rec.id,
             title: rec.title, // Pass title for RoleplayBriefing
             description: rec.description, // Pass description for RoleplayBriefing
@@ -461,16 +457,17 @@ const FollowUp = () => {
     }
   };
 
+  const openTechniqueVideo = useOpenTechniqueVideo();
+
   const openSuggestion = (rec: PracticeSuggestion) => {
     const config = getActivityConfig(rec);
+    if (config.action === "LibraryVideo") {
+      void openTechniqueVideo(techniqueOf(rec));
+      return;
+    }
     navigation.navigate({
       name: config.action as any,
-      params: config.action === "TechniquePage" ? {
-        ...config.params,
-        techniqueName: rec.title,
-        stage: "TUTORIAL",
-        from: "MOOD_CHECK"
-      } : {
+      params: {
         ...config.params,
         mood: config.action === "MeditationPractice" ? mood : undefined,
         from: "MOOD_CHECK"

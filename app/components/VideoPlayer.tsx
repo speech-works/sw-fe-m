@@ -54,7 +54,6 @@ import {
   useTheme,
 } from "../design-system";
 import { useRegisterNativeModal } from "../stores/nativeModal";
-import { useScrubLock } from "../stores/scrubLock";
 import Button from "./Button";
 
 const iconHitSlop = { top: 12, bottom: 12, left: 12, right: 12 };
@@ -196,10 +195,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [volume, setVolume] = useState(1.0);
   const controlsVisibleRef = useRef(false);
   const [controlsVisible, setControlsVisible] = useState(false);
-
-  // Held while a finger is on the controls bar, so an enclosing pager/scroll view
-  // stops stealing slider drags. See `stores/scrubLock`.
-  const scrubLock = useScrubLock();
 
   // Pinch-to-exit (fullscreen only)
   const reducedMotion = useReducedMotion();
@@ -457,15 +452,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsFullScreen(false);
   };
 
-  // Every finger that lands on the controls bar holds the pager/scroll lock, not
-  // just the sliders: a page swipe should never start from the transport row.
   const onControlsTouchStart = () => {
-    scrubLock.lock();
     clearAutoHide();
   };
 
   const onControlsTouchEnd = () => {
-    scrubLock.unlock();
     startAutoHide();
   };
 
