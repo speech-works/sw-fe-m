@@ -16,6 +16,8 @@ export const ASYNC_KEYS_NAME = {
   SW_ZSTORE_UNSENT_PRACTICES: "SW_ZSTORE_UNSENT_PRACTICES",
   // Which Library videos were watched to the end.
   SW_ZSTORE_LIBRARY_WATCHED: "SW_ZSTORE_LIBRARY_WATCHED",
+  // "Who is next?": the friends met, their charms and the small tasks (hidden test).
+  SW_ZSTORE_FRIENDS: "SW_ZSTORE_FRIENDS",
   SW_ZSTORE_TRENDS: "SW_ZSTORE_TRENDS",
   SW_ZSTORE_PACKS: "SW_ZSTORE_PACKS",
   SW_ZSTORE_IMPACT_ASSESSMENT: "SW_ZSTORE_IMPACT_ASSESSMENT",

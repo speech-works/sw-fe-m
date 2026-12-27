@@ -60,6 +60,7 @@ import {
 } from "../../../../navigators/stacks/ExploreStack/LibraryStack/types";
 import { GreyOut } from "./GreyOut";
 import { wordSize } from "./LitWord";
+import { useFriendsStore } from "../../../../stores/friends";
 import { useLibraryWatchedStore } from "../../../../stores/libraryWatched";
 import { ANALYTICS_EVENTS } from "../../../../util/analytics/analyticsEvents";
 import { track } from "../../../../util/analytics/postHog";
@@ -322,6 +323,7 @@ const LibraryVideoScreen: React.FC = () => {
     } else {
       setMode("outro");
       markWatched(techniqueId);
+      useFriendsStore.getState().taskDone("VIDEO");
       markTechniqueStage(techniqueId, "learn").catch(() => {});
     }
   }, [cutIndex, part, parts, run, short, techniqueId, markWatched, mode]);

@@ -222,6 +222,14 @@ export const ANALYTICS_EVENTS = {
     HARD_MOMENT_ANSWERED: 'hard_moment_answered', // props: { kind }
     KIND_WORDS_DONE: 'kind_words_done',
 
+    // "Who is next?": how many people reach each step of the way to a program.
+    FRIEND_TASK_DONE: 'friend_task_done',         // props: { kind, count }
+    FRIEND_TALK_DONE: 'friend_talk_done',         // props: { talk, bought }
+    FRIEND_OFFER_ANSWERED: 'friend_offer_answered', // props: { friend, opened }
+    FRIEND_PROGRAM_OPENED: 'friend_program_opened', // props: { friend, from }
+    CHARM_WOKEN: 'charm_woken',                   // props: { friend }
+    CHARM_CHOSEN: 'charm_chosen',                 // props: { friend } (null: went without)
+
     // ── Diagnostics ───────────────────────────────────────────────────
     // A finger went down and up in the same spot, quickly, and no instrumented
     // touchable fired. Instrumentation for the intermittent "buttons randomly

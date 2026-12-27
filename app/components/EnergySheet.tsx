@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   Icon,
@@ -18,6 +18,7 @@ import { ANALYTICS_EVENTS } from "../util/analytics/analyticsEvents";
 import { track } from "../util/analytics/postHog";
 import { nextPracticeText } from "../util/functions/energy";
 import { SPOT, SpotArc } from "./SpotArc";
+import { NoEnergyLead } from "./Friends/FriendLeads";
 import { UserAvatar } from "./UserAvatar";
 
 const AVATAR = 124;
@@ -32,6 +33,8 @@ const EnergySheet: React.FC = () => {
   const { events, clear } = useEventStore();
   const [visible, setVisible] = useState(false);
   const energy = useEnergy(visible);
+  /** Where a tap leads, once the sheet is gone. */
+  const after = useRef<(() => void) | null>(null);
   const manifest = useUserStore((s) => s.user?.avatarManifest);
 
   useEffect(() => {
@@ -50,6 +53,10 @@ const EnergySheet: React.FC = () => {
     <Sheet
       visible={visible}
       onClose={() => setVisible(false)}
+      onDismissed={() => {
+        after.current?.();
+        after.current = null;
+      }}
       exclusive
     >
       <View style={styles.body}>
@@ -91,6 +98,14 @@ const EnergySheet: React.FC = () => {
             {left > 0 ? "You can practice again" : "No energy left right now"}
           </Text>
         )}
+        {left === 0 ? (
+          <NoEnergyLead
+            go={(then) => {
+              after.current = then;
+              setVisible(false);
+            }}
+          />
+        ) : null}
       </View>
     </Sheet>
   );

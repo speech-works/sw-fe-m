@@ -26,6 +26,13 @@ import {
   PhoneCallEDPStackRouteProp,
 } from "../../../../../../navigators/stacks/ExploreStack/DailyPracticeStack/ExposureStack/PhoneCallStack/types";
 import { useUserStore } from "../../../../../../stores/user";
+import { CharmArt } from "../../../../../../components/Friends/CharmArt";
+import { CharmPick } from "../../../../../../components/Friends/CharmPick";
+import { FRIENDS, type FriendId } from "../../../../../../friends/friends";
+import { isAwake } from "../../../../../../friends/game";
+import { ANALYTICS_EVENTS } from "../../../../../../util/analytics/analyticsEvents";
+import { track } from "../../../../../../util/analytics/postHog";
+import { useFriendsStore } from "../../../../../../stores/friends";
 import { useAICallConsentStore } from "../../../../../../stores/aiCallConsent";
 import AICallConsentModal from "../../../../../../components/AICallConsentModal";
 import { postAiCallConsent } from "../../../../../../api/users";
@@ -354,6 +361,10 @@ const PhoneCall = () => {
    * timeout or unknown answers false, and the call goes on as before, where
    * the 402 NO_CREDITS is still the source of truth.
    */
+  /** Before a call: which charm comes along (friends game). */
+  const [charmPick, setCharmPick] = useState<{ awake: FriendId[]; done: (id: FriendId | null | undefined) => void } | null>(null);
+  const [charm, setCharm] = useState<FriendId | null>(null);
+
   const handleBeforeCallGate = async (): Promise<boolean> => {
     // The last call is still being saved. The done page would replace a new call, so none starts until then.
     if (savingRef.current) {
@@ -366,9 +377,19 @@ const PhoneCall = () => {
       packId: packContext?.packId,
       role: useUserStore.getState().user?.role,
     });
-    if (verdict !== "no_calls") return false;
-    setNoCalls(true);
-    return true;
+    if (verdict === "no_calls") {
+      setNoCalls(true);
+      return true;
+    }
+    const friends = useFriendsStore.getState();
+    const awake = friends.on ? (Object.keys(friends.met) as FriendId[]).filter((id) => isAwake(friends, id)) : [];
+    if (!awake.length) return false;
+    const chosen = await new Promise<FriendId | null | undefined>((done) => setCharmPick({ awake, done }));
+    setCharmPick(null);
+    if (chosen === undefined) return true;
+    setCharm(chosen);
+    track(ANALYTICS_EVENTS.CHARM_CHOSEN, { friend: chosen });
+    return false;
   };
 
   const markActivityComplete = async (): Promise<boolean> => {
@@ -732,6 +753,7 @@ const PhoneCall = () => {
                 : null
             }
             ringtoneAsset={RINGING_SOUND_FILE}
+            charm={charm ? <CharmArt friend={FRIENDS[charm]} size={36} ground={colors.background.canvas} asleep={false} /> : null}
             onCallStart={handleCallStart}
             onBeforeCallGate={handleBeforeCallGate}
             onCallEnd={handleCallEnd}
@@ -749,6 +771,8 @@ const PhoneCall = () => {
         </View>
 
       </View>
+
+      {charmPick ? <CharmPick awake={charmPick.awake} onDone={charmPick.done} /> : null}
 
       <Sheet visible={isModalVisible && !inProgram} onClose={closeModal}>
         <View style={styles.modalTitleContainer}>

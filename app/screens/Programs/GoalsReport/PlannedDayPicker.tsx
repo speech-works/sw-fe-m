@@ -22,6 +22,13 @@ export function defaultPlannedDay(): string {
   return toDayString(d);
 }
 
+/** Whole days from today to that day. */
+export function daysUntil(day: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((fromDayString(day).getTime() - today.getTime()) / 86_400_000));
+}
+
 function fromDayString(day: string): Date {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d);

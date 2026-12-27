@@ -10,7 +10,7 @@ import { useUserStore } from "../../../stores/user";
 const HEIGHT = 184;
 
 /** The top of Settings (founder pick, 25 Dec 2026): you, big, standing on your card. All of it opens the profile. */
-export function ProfileCard({ level, onPress }: { level: number; onPress: () => void }) {
+export function ProfileCard({ level, onPress }: { level: number | null; onPress: () => void }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const user = useUserStore((s) => s.user);
@@ -19,7 +19,7 @@ export function ProfileCard({ level, onPress }: { level: number; onPress: () => 
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${user?.name ?? "You"}, level ${level}. View profile`}
+      accessibilityLabel={`${user?.name ?? "You"}${level ? `, level ${level}` : ""}. View profile`}
       style={[styles.card, { backgroundColor: colors.surface.elevated }]}
     >
       <SoftLayers x={cardWidth - 96} y={120} />
@@ -31,9 +31,11 @@ export function ProfileCard({ level, onPress }: { level: number; onPress: () => 
           <Text variant="h1" numberOfLines={2}>
             {user?.name}
           </Text>
-          <Text variant="bodySm" color="secondary">
-            Level {level}
-          </Text>
+          {level ? (
+            <Text variant="bodySm" color="secondary">
+              Level {level}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.link}>
           <Text variant="title" color="accent">

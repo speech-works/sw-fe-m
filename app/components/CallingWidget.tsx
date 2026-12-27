@@ -126,6 +126,8 @@ type Props = {
   onBack?: () => void;
   /** Top right before the call: the calls left. */
   topRight?: React.ReactNode;
+  /** Top right during the call: the charm they took with them. */
+  charm?: React.ReactNode;
   /** The screen's own message before a call, in place of the usual line. */
   notice?: StageLine | null;
   practiceActivityId?: string; // <-- ADDED
@@ -530,6 +532,7 @@ const CallingWidget: React.FC<Props> = ({
   onPickSituation,
   onBack,
   topRight,
+  charm,
   notice,
   autoStart = false,
   inProgram = false,
@@ -3354,6 +3357,7 @@ const CallingWidget: React.FC<Props> = ({
         line={line}
         onBack={onBack}
         topRight={topRight}
+        charm={charm}
         onSupport={
           crisisResource
             ? () => {

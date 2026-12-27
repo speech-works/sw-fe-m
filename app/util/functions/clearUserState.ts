@@ -59,6 +59,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       { useStartAskedStore },
       { useUnsentPracticesStore },
       { useLibraryWatchedStore },
+      { useFriendsStore },
       { useOnboardingDraftStore },
       { useOnboardingNudgeStore },
       { useDiscoveryPromptStore },
@@ -75,6 +76,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       import("../../stores/startAsked"),
       import("../../stores/unsentPractices"),
       import("../../stores/libraryWatched"),
+      import("../../stores/friends"),
       import("../../stores/onboardingDraft"),
       import("../../stores/onboardingNudge"),
       import("../../stores/discoveryPrompt"),
@@ -94,6 +96,7 @@ export async function clearAllPersistedUserState(): Promise<void> {
       ["startAsked", () => useStartAskedStore.getState().reset()],
       ["unsentPractices", () => useUnsentPracticesStore.getState().reset()],
       ["libraryWatched", () => useLibraryWatchedStore.getState().reset()],
+      ["friends", () => useFriendsStore.getState().reset()],
       // Act-1 answers are health-adjacent and live on-device before signup;
       // they must not survive a logout on a shared phone.
       ["onboardingDraft", () => useOnboardingDraftStore.getState().clear()],

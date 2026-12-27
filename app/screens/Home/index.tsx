@@ -25,6 +25,8 @@ import { getHomeMoment, type HomeMoment } from "../../api/moments";
 import { MomentCard } from "./components/MomentCard";
 import NewVideo from "./components/NewVideo";
 import MoodCheckBanner from "./components/MoodCheckBanner";
+import { FriendCards } from "../../components/Friends/FriendCards";
+import { useFriendsStore } from "../../stores/friends";
 import ForYouCarousel from "../../components/Dashboard/ForYouCarousel";
 import {
   Page,
@@ -158,6 +160,8 @@ const Home = () => {
       // Detect regression
       if (
         oldLevel &&
+        // With the friends game on, no level is shown anywhere.
+        !useFriendsStore.getState().on &&
         freshUser.level !== undefined &&
         freshUser.level < oldLevel
       ) {
@@ -247,6 +251,7 @@ const Home = () => {
         }
       >
         <IdentityBlock refreshKey={refreshKey} />
+        <FriendCards />
 
         {/* One card. A hard moment has a day, so it goes before a goal that can wait. */}
         {moment && (moment.ask || moment.near) ? (
