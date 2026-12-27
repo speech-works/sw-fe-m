@@ -1,6 +1,7 @@
 import { COVERS } from "../covers";
 import { PARTS, SHORT_NAME, YOUR_WORD } from "../cuts";
 import { opensLine } from "../opensLine";
+import { reviveDatesInObject } from "../../../../../util/functions/date";
 import { videoFrame } from "../frame";
 import { ROOMS } from "../rooms";
 import { justPractice, lastWords, stepsOf } from "../steps";
@@ -247,6 +248,9 @@ describe("the day the next one opens", () => {
   it("says tomorrow, or the day", () => {
     expect(opensLine("2026-12-31", now)).toBe("Opens tomorrow");
     expect(opensLine("2027-01-06", now)).toMatch(/^Opens .*6/);
+    // The day arrives through the client that turns dates into Date objects.
+    const { opensOn } = reviveDatesInObject({ opensOn: "2026-12-31" });
+    expect(opensLine(opensOn, now)).toBe("Opens tomorrow");
   });
 });
 

@@ -31,8 +31,11 @@ export interface UserAvatarProps {
    *
    * "ring": no blob; the figure fills a circle that cuts it, the body running
    * on past the circle's lower arc (Home's level ring).
+   *
+   * "edge": no blob and no frame; the box's own bottom edge ends the body, for a
+   * coloured page whose panel starts right there (the Studio).
    */
-  shape?: "circle" | "square" | "ring";
+  shape?: "circle" | "square" | "ring" | "edge";
   accessibilityLabel?: string;
 }
 
@@ -53,9 +56,9 @@ export const UserAvatar = React.memo<UserAvatarProps>(
         accessibilityLabel={accessibilityLabel ?? "Your avatar"}
       >
         {live ? (
-          <KitAvatarLive manifest={manifest} size={size} ring={shape === "ring"} />
+          <KitAvatarLive manifest={manifest} size={size} shape={shape === "ring" || shape === "edge" ? shape : "blob"} />
         ) : (
-          <KitAvatarStill manifest={manifest} size={size} variant={override ?? (shape === "square" ? "frame" : shape === "ring" ? "ring" : "blob")} />
+          <KitAvatarStill manifest={manifest} size={size} variant={override ?? (shape === "square" ? "frame" : shape === "ring" || shape === "edge" ? shape : "blob")} />
         )}
       </View>
     );

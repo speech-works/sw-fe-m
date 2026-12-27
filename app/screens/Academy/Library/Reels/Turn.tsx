@@ -61,8 +61,9 @@ export const Turn: React.FC<TurnProps> = ({
   const quiet = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heard = useCallback((through: boolean) => {
     if (quiet.current) clearTimeout(quiet.current);
-    if (through) setGo(true);
-    else quiet.current = setTimeout(() => setGo(true), QUIET);
+    // Your voice again: the sign stops until you are through, or quiet.
+    setGo(through);
+    if (!through) quiet.current = setTimeout(() => setGo(true), QUIET);
   }, []);
   useAnimatedReaction(
     () => Math.floor(lit.value * 20),

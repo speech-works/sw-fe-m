@@ -125,6 +125,14 @@ export async function clearAllPersistedUserState(): Promise<void> {
       resetSessionPaymentState();
     },
   ]);
+  // Library video addresses are in memory too, and each was given to one person.
+  resets.push([
+    "libraryAddresses",
+    async () => {
+      const { forgetAddresses } = await import("../../screens/Academy/Library/Reels/address");
+      forgetAddresses();
+    },
+  ]);
   for (const [name, reset] of resets) {
     try {
       await reset();

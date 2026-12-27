@@ -8,7 +8,15 @@ import { useOpenTechniqueVideo } from "../useOpenTechniqueVideo";
 
 jest.mock("../../../../../../api/axiosClient", () => ({ __esModule: true, default: { get: jest.fn() } }));
 jest.mock("../../../../../../util/functions/bottomSheet", () => ({ showErrorBottomSheet: jest.fn() }));
-const mockNavigation = { navigate: jest.fn(), isFocused: jest.fn() };
+let mockBlur = () => {};
+const mockNavigation = {
+  navigate: jest.fn(),
+  isFocused: jest.fn(),
+  addListener: (_: string, fn: () => void) => {
+    mockBlur = fn;
+    return () => {};
+  },
+};
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => mockNavigation }));
 
 const get = axiosClient.get as jest.Mock;
@@ -62,6 +70,18 @@ it("stays quiet when they left before the answer came", async () => {
   await open("EASY_ONSET");
   expect(mockNavigation.navigate).not.toHaveBeenCalled();
   expect(showErrorBottomSheet).not.toHaveBeenCalled();
+});
+
+it("forgets an old tap when they left and came back", async () => {
+  let answer = (_: unknown) => {};
+  get.mockReturnValueOnce(new Promise((done) => (answer = done)));
+  const old = open("EASY_ONSET");
+  mockBlur();
+  await open("ACCEPTANCE");
+  answer({ data: { id: "old" } });
+  await old;
+  expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+  expect(mockNavigation.navigate).toHaveBeenCalledWith("LibraryVideo", { techniqueId: "ACCEPTANCE", tutorialId: "tut-1" });
 });
 
 it("does not ask the server for a tutorial id it already has", async () => {
