@@ -353,6 +353,10 @@ const PhoneCall = () => {
     }
   };
 
+  /** Before a call: which charm comes along (friends game). */
+  const [charmPick, setCharmPick] = useState<{ awake: FriendId[]; done: (id: FriendId | null | undefined) => void } | null>(null);
+  const [charm, setCharm] = useState<FriendId | null>(null);
+
   /**
    * "NO CALLS" BEFORE "CONNECT HEADPHONES" (H1). Runs on the call button,
    * before the headphones gate: a fresh wallet read (3 s limit) and, only when
@@ -361,10 +365,6 @@ const PhoneCall = () => {
    * timeout or unknown answers false, and the call goes on as before, where
    * the 402 NO_CREDITS is still the source of truth.
    */
-  /** Before a call: which charm comes along (friends game). */
-  const [charmPick, setCharmPick] = useState<{ awake: FriendId[]; done: (id: FriendId | null | undefined) => void } | null>(null);
-  const [charm, setCharm] = useState<FriendId | null>(null);
-
   const handleBeforeCallGate = async (): Promise<boolean> => {
     // The last call is still being saved. The done page would replace a new call, so none starts until then.
     if (savingRef.current) {

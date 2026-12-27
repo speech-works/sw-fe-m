@@ -91,7 +91,9 @@ export function nextBeat(s: GameState, now: number): Beat | null {
     ...PROGRAM_FRIENDS,
   ];
   const nextProgram = ordered.find((f) => s.met[f.id] === undefined && !owns(s, f))?.id ?? null;
-  if (!s.talks.length) return beat(nextProgram ?? "rosa", 0);
+  // One program at a time: while one runs, only everyday friends are new.
+  const running = !s.noWaiting && Object.values(s.programs).some((p) => p.owned && p.status === "IN_PROGRESS");
+  if (!s.talks.length) return beat(running || !nextProgram ? "rosa" : nextProgram, 0);
 
   // Someone new comes back once before the next new face.
   const [lastFriend, lastPart] = s.talks[s.talks.length - 1].split(":") as [FriendId, string];
@@ -100,7 +102,6 @@ export function nextBeat(s: GameState, now: number): Beat | null {
 
   if (nextProgram) {
     const intro = `rosa:brings:${nextProgram}`;
-    const running = Object.values(s.programs).some((p) => p.owned && p.status === "IN_PROGRESS");
     const lastNew = Math.max(0, ...PROGRAM_FRIENDS.map((f) => s.met[f.id] ?? 0));
     if (!running) {
       if (!seen(intro))

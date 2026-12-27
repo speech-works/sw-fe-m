@@ -22,14 +22,14 @@ const dayName = (at: number, now: number) => {
 };
 
 function Card({ friend, shade, eyebrow, title, sub, children }: { friend: Friend; shade?: boolean; eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const width = useWindowDimensions().width - space.screenX * 2;
   const [w, setW] = useState(width);
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[styles.card, { backgroundColor: colors.surface.elevated }]}>
       <SoftLayers x={w - 74} y={156} />
       <View style={styles.face}>
-        {shade ? <Shade look={friend.look} size={FACE} color={mix(colors.background.canvas, colors.accent.info, 0.16)} /> : <KitAvatarStill manifest={friend.look} size={FACE} variant="edge" />}
+        {shade ? <Shade look={friend.look} size={FACE} color={scheme === "light" ? mix(colors.accent.info, colors.text.onInverse, 0.3) : mix(colors.background.canvas, colors.accent.info, 0.16)} /> : <KitAvatarStill manifest={friend.look} size={FACE} variant="edge" />}
       </View>
       <View style={styles.inside}>
         <View style={styles.words}>

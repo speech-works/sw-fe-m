@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { BackHandler, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FRIENDS, type FriendId } from "../../friends/friends";
@@ -29,34 +29,37 @@ export function CharmPick({ awake, onDone }: { awake: FriendId[]; onDone: (id: F
   }, [onDone]);
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: ground }]} accessibilityViewIsModal>
+      <StatusBar barStyle="dark-content" />
       <View style={styles.stage} onLayout={(e) => setArea(e.nativeEvent.layout.height)}>
         <Rings color={ground} width={width} middle={area / 2} />
         <CharmArt friend={friend} size={art} ground={ground} asleep={false} />
       </View>
       <View style={[styles.panel, { backgroundColor: colors.background.canvas, paddingBottom: inset.bottom + spacing.lg }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
-          {awake.map((x) => (
-            <PressableScale
-              key={x}
-              onPress={() => {
-                haptics.selection();
-                setId(x);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: x === id }}
-              accessibilityLabel={`${FRIENDS[x].charm.name}. ${FRIENDS[x].charm.words}`}
-              style={[styles.tile, { backgroundColor: colors.surface.elevated, borderColor: x === id ? colors.action.primary : colors.border.default }]}
-            >
-              <CharmArt friend={FRIENDS[x]} size={56} ground={colors.surface.elevated} asleep={false} />
-            </PressableScale>
-          ))}
-        </ScrollView>
+        {awake.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+            {awake.map((x) => (
+              <PressableScale
+                key={x}
+                onPress={() => {
+                  haptics.selection();
+                  setId(x);
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: x === id }}
+                accessibilityLabel={`${FRIENDS[x].charm.name}. ${FRIENDS[x].charm.words}`}
+                style={[styles.tile, { backgroundColor: colors.surface.elevated, borderColor: x === id ? colors.action.primary : colors.border.default }]}
+              >
+                <CharmArt friend={FRIENDS[x]} size={56} ground={colors.surface.elevated} asleep={false} />
+              </PressableScale>
+            ))}
+          </ScrollView>
+        ) : null}
         <View style={styles.words}>
           <Text variant="h1" center>
             {friend.charm.words}
           </Text>
           <Text variant="body" color="secondary" center>
-            Take one with you
+            {awake.length > 1 ? "Take one with you" : "Take it with you"}
           </Text>
         </View>
         <View style={styles.buttons}>

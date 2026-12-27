@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -38,6 +38,7 @@ export function CharmWakes({ id, onClose }: { id: FriendId; onClose: () => void 
   const up = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - sheet.value) * panel }] }));
   return (
     <View style={[styles.screen, { backgroundColor: ground }]}>
+      <StatusBar barStyle="dark-content" />
       <Rings color={ground} width={width} middle={middle} />
       <Animated.View style={[{ position: "absolute", left: (width - art) / 2, top: middle - art / 2 }, grow]}>
         <CharmArt friend={friend} size={art} ground={ground} asleep={asleep} />

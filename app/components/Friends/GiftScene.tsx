@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 
 import type { Friend } from "../../friends/friends";
 import { haptics } from "../../design-system";
@@ -107,9 +107,11 @@ interface Props {
   friend: Friend;
   ground: string;
   scale: number;
-  /** Height and width of the space above the sheet. */
-  area: number;
+  /** How high the sheet under the friend stands. */
+  lift: SharedValue<number>;
+  /** The screen. */
   width: number;
+  height: number;
   gift: ReturnType<typeof useGift>;
   /** The charm is on stage. */
   held: boolean;
@@ -117,10 +119,10 @@ interface Props {
 }
 
 /** The friend, standing on the sheet's edge. In `gift` they hold their charm out and it comes to you. */
-export const GiftScene = forwardRef<PipHandle, Props>(function GiftScene({ friend, ground, scale, area, width, gift, held, children }, ref) {
+export const GiftScene = forwardRef<PipHandle, Props>(function GiftScene({ friend, ground, scale, lift, width, height, gift, held, children }, ref) {
   const { sink, arm, shoulder, hold, come, asleep, gone } = gift;
   const { skin, collar } = friend.look.colors as Record<string, string>;
-  const middle = H - area / 2 / scale;
+  const stand = useAnimatedStyle(() => ({ transform: [{ translateY: (H * (1 - scale)) / 2 - lift.value }, { scale }] }), [scale]);
   const armStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (1 - arm.value) * (ARM_H + 30) }, { scale: 0.86 + 0.14 * arm.value + 0.05 * hold.value }],
   }));
@@ -128,6 +130,8 @@ export const GiftScene = forwardRef<PipHandle, Props>(function GiftScene({ frien
   const shoulderStyle = useAnimatedStyle(() => ({ opacity: shoulder.value > 0.002 ? 1 : 0 }));
   const charm = useAnimatedStyle(() => {
     const q = come.value;
+    // The middle of the space above the sheet, on the board.
+    const middle = H - (height - lift.value) / 2 / scale;
     const a = q > 0 ? 1 : arm.value;
     const size = SMALL * (0.86 + 0.14 * a + 0.05 * hold.value);
     return {
@@ -138,12 +142,9 @@ export const GiftScene = forwardRef<PipHandle, Props>(function GiftScene({ frien
         { scale: size + (1 - size) * q },
       ],
     };
-  }, [middle]);
+  }, [height, scale]);
   return (
-    <View
-      pointerEvents="none"
-      style={[styles.board, { left: (width - W) / 2, transform: [{ translateY: (H * (1 - scale)) / 2 }, { scale }] }]}
-    >
+    <Animated.View pointerEvents="none" style={[styles.board, { left: (width - W) / 2 }, stand]}>
       <Animated.View style={[StyleSheet.absoluteFill, down]}>
         <View style={styles.friend}>
           <Pip ref={ref} look={friend.look} size={PIP} face="smile" blob={false} labNoCut />
@@ -172,7 +173,7 @@ export const GiftScene = forwardRef<PipHandle, Props>(function GiftScene({ frien
           </Animated.View>
         </>
       ) : null}
-    </View>
+    </Animated.View>
   );
 });
 

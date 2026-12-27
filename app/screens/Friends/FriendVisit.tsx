@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Pressable, StatusBar, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,7 +13,7 @@ import { Button, IconButton, Text, easing, haptics, icons, mix, radius, space, s
 import { useFriendsStore, useHardDay } from "../../stores/friends";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
 import { track } from "../../util/analytics/postHog";
-import { StepBox } from "../Academy/DailyPractice/components/DonePractice/StepBox";
+import { VisitSheet } from "./VisitSheet";
 
 type Step = "ask" | "say" | "answer" | "gift" | "offer";
 const OWN = 2;
@@ -40,7 +40,8 @@ export function FriendVisit({ beat, onClose }: { beat: Beat; onClose: () => void
   const [turn, setTurn] = useState(0);
   const [step, setStep] = useState<Step>("ask");
   const [picked, setPicked] = useState<number | null>(null);
-  const [area, setArea] = useState(0);
+  /** How high the sheet stands now. The friend and the circles follow it without any layout work. */
+  const lift = useSharedValue(0);
   const who = useRef<PipHandle>(null);
   const now = beat.turns[turn];
   const last = turn === beat.turns.length - 1;
@@ -58,6 +59,7 @@ export function FriendVisit({ beat, onClose }: { beat: Beat; onClose: () => void
     shadow.value = withDelay(500, withTiming(0, { duration: still ? 0 : 700, easing: easing.inOut }));
     return () => cancelAnimation(shadow);
   }, [shadow, still]);
+  const ringsStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value / 2 }] }));
   const shadowStyle = useAnimatedStyle(() => ({ opacity: shadow.value }));
 
   const heading =
@@ -141,21 +143,20 @@ export function FriendVisit({ beat, onClose }: { beat: Beat; onClose: () => void
       <StatusBar barStyle="dark-content" />
       <Pressable
         style={styles.stage}
-        onLayout={(e) => setArea(e.nativeEvent.layout.height)}
         onPress={step === "gift" ? gift.skip : undefined}
         accessible={false}
       >
-        <Rings color={ground} width={width} middle={area / 2} />
-        <GiftScene ref={who} friend={friend} ground={ground} scale={scale} area={area} width={width} gift={gift} held={step === "gift" || step === "offer"}>
+        <Animated.View style={[StyleSheet.absoluteFill, ringsStyle]}>
+          <Rings color={ground} width={width} middle={height / 2} />
+        </Animated.View>
+        <GiftScene ref={who} friend={friend} ground={ground} scale={scale} lift={lift} width={width} height={height} gift={gift} held={step === "gift" || step === "offer"}>
           <Animated.View pointerEvents="none" style={[styles.shade, shadowStyle]}>
-            <Shade look={friend.look} size={STAGE.shade} color={mix(ground, colors.background.canvas, 0.55)} />
+            <Shade look={friend.look} size={STAGE.shade} color={mix(ground, colors.text.onInverse, 0.55)} />
           </Animated.View>
         </GiftScene>
       </Pressable>
 
-      <View style={[styles.panel, { backgroundColor: colors.background.canvas, maxHeight: height * 0.62 }]}>
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.inside, { paddingBottom: inset.bottom + spacing.lg }]}>
-          <StepBox step={`${turn}${step}${step === "gift" && gift.given ? "given" : ""}`}>
+      <VisitSheet step={`${turn}${step}${step === "gift" && gift.given ? "given" : ""}`} lift={lift} still={still}>
             {step === "ask" ? (
               <>
                 {words(heading)}
@@ -204,9 +205,7 @@ export function FriendVisit({ beat, onClose }: { beat: Beat; onClose: () => void
                 </View>
               </>
             )}
-          </StepBox>
-        </ScrollView>
-      </View>
+      </VisitSheet>
 
       {step === "gift" || step === "offer" ? null : (
         <View style={[styles.close, { top: inset.top + space.inlineGap }]}>
@@ -219,10 +218,8 @@ export function FriendVisit({ beat, onClose }: { beat: Beat; onClose: () => void
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: "hidden" },
-  stage: { flex: 1 },
+  stage: { ...StyleSheet.absoluteFillObject },
   shade: { position: "absolute", left: STAGE.shadeLeft, top: STAGE.shadeTop },
-  panel: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, flexShrink: 0 },
-  inside: { paddingHorizontal: space.screenX + spacing.xs, paddingTop: spacing["3xl"] },
   words: { gap: spacing.sm },
   hello: { minHeight: 132 },
   rows: { gap: spacing.md },

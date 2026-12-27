@@ -15,7 +15,7 @@ import PressableScale from "../PressableScale";
 
 /** Someone you have not met: the same person in one flat colour. */
 export const Shade = memo(function Shade({ look, size: s, color }: { look: AvatarManifest; size: number; color: string }) {
-  const ast = useMemo(() => parse(stillSvg(look, "edge").replace(/#[0-9A-Fa-f]{6}\b/g, color)), [look, color]);
+  const ast = useMemo(() => parse(stillSvg(look, "edge").replace(/#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/g, color).replace(/<(\w+)([^>]*?) (?:fill-)?opacity="[^"]*"/g, "<$1$2")), [look, color]);
   return <SvgAst ast={ast} override={{ width: s, height: s }} />;
 });
 
@@ -34,7 +34,7 @@ export function Rings({ color, width, middle }: { color: string; width: number; 
             borderRadius: width,
             left: (width - width * q) / 2,
             top: middle - (width * q) / 2,
-            backgroundColor: mix(color, colors.text.primary, 0.09 * (i + 1)),
+            backgroundColor: mix(color, colors.surface.inverse, 0.09 * (i + 1)),
           }}
         />
       ))}

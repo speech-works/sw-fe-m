@@ -48,7 +48,7 @@ export function CharmGrid({ width }: { width: number }) {
               accessibilityLabel={on ? `${charm.name}. ${charm.words}` : `${charm.name}, asleep`}
               style={[styles.tile, { width: tile, backgroundColor: colors.surface.default, borderColor: colors.border.default }]}
             >
-              <CharmArt friend={FRIENDS[id]} size={ART} ground={colors.surface.default} asleep={!on} />
+              <CharmArt friend={FRIENDS[id]} size={ART} ground={colors.surface.default} asleep={!on} onCard />
               <Text variant="caption" color="secondary" center numberOfLines={2}>
                 {on ? charm.words : charm.name}
               </Text>
@@ -66,7 +66,7 @@ export function CharmGrid({ width }: { width: number }) {
       >
         {friend ? (
           <View style={styles.sheet}>
-            <CharmArt friend={friend} size={ART * 2} ground={colors.surface.default} asleep={!awake} />
+            <CharmArt friend={friend} size={ART * 2} ground={colors.surface.default} asleep={!awake} onCard />
             <View style={styles.words}>
               <Text variant="h1" center>
                 {awake ? friend.charm.words : friend.charm.name}

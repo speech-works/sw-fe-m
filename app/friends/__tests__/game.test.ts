@@ -72,7 +72,8 @@ describe("buying is meeting", () => {
 
   it("no new program friend while a program runs, and none is offered that is owned", () => {
     const { log } = live(fresh({ programs: { word_swap: fact() } }), 90);
-    expect(log.map(([, k]) => k)).not.toContain("leila:0");
+    expect(log[0][1]).toBe("rosa:0");
+    expect(log.map(([, k]) => k).filter((k) => /sam|leila/.test(k))).toEqual([]);
     const owner = live(fresh({ programs: { interview_ready: fact({ status: "COMPLETED" }) } }), 90);
     expect(owner.log.filter(([, k]) => k === "sam:0")).toHaveLength(1);
   });
