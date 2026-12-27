@@ -141,15 +141,7 @@ export const icons = {
   // Chosen from glyphs NOT claimed by another concept (eye/sparkles/smile/crown
   // are seen/xp/mood/pro). All eight resolve to a real filled glyph — beard and
   // hat are hand-authored (see CUSTOM in fluentPaths.ts); the rest are Fluent.
-  avatarSkin: "drop", // skin tone swatches
-  avatarFace: "emoji-meh", // expression (eyes + mouth combos of the one brand face)
-  avatarHair: "cut", // hair style + color
-  avatarBeard: "beard", // facial hair — hand-authored glyph (Fluent ships none)
-  avatarHeadgear: "hat", // headgear — hand-authored fedora (Fluent ships none)
-  avatarEyewear: "glasses", // eyewear — real Fluent glasses-24-filled
-  avatarCollar: "award", // collar / neck apparel — a medal-and-ribbon reads as "worn at the neck"
   avatarProp: "backpack", // the gear the avatar carries (mic/book/camera/compass/lantern/flag)
-  avatarBackdrop: "image", // backdrop color
   voiceTool: "mic-vocal", // a voice tool (DAF/Chorus)
   headphones: "headphones",
   focus: "target", // focus mode — zero in on your feared sounds

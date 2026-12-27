@@ -9,7 +9,6 @@ import {
   spacing,
   radius,
   borderWidth,
-  Text,
 } from "../../../design-system";
 
 interface PartGridProps {
@@ -18,9 +17,22 @@ interface PartGridProps {
   ids: string[];
   draft: AvatarManifest;
   onSelect: (id: string | null) => void;
+  /** Width of the whole grid. */
+  width: number;
   /** Offer an empty-slot cell (hair, beard, headgear, eyewear). */
   allowNone?: boolean;
 }
+
+/** Tiles in a row: a slot with few parts gets larger ones. */
+const columnsFor = (count: number) => (count <= 9 ? 3 : 4);
+const GAP = spacing.sm;
+const gridCell = (width: number, count: number) => {
+  const columns = columnsFor(count);
+  return Math.floor((width - GAP * (columns - 1)) / columns);
+};
+/** How far down the grid the row of the tile at `index` starts. */
+export const gridRowTop = (width: number, index: number, count: number) =>
+  Math.floor(Math.max(0, index) / columnsFor(count)) * (gridCell(width, count) + GAP);
 
 /**
  * The wardrobe picker for one slot. Each cell previews the CURRENT draft
@@ -32,8 +44,10 @@ export const PartGrid: React.FC<PartGridProps> = ({
   ids,
   draft,
   onSelect,
+  width,
   allowNone,
 }) => {
+  const side = gridCell(width, ids.length + (allowNone ? 1 : 0));
   const { colors, elevation } = useTheme();
   const selectedId = draft.parts[slot] ?? SLOT_FALLBACK[slot] ?? null;
 
@@ -72,6 +86,7 @@ export const PartGrid: React.FC<PartGridProps> = ({
         accessibilityLabel={label}
         style={[
           styles.cell,
+          { width: side, height: side },
           { backgroundColor: colors.surface.default },
           elevation.e1,
           selected && {
@@ -80,13 +95,8 @@ export const PartGrid: React.FC<PartGridProps> = ({
           },
         ]}
       >
-        <UserAvatar manifest={preview} size={72} />
-        {/* Two lines, not one. A 96pt cell minus its padding leaves ~80pt for
-            text; a part whose name is cut in half is a part the user cannot
-            identify (partLabels.test.ts keeps the names short). */}
-        <Text variant="caption" color="secondary" numberOfLines={2} center>
-          {label}
-        </Text>
+        {/* The backdrop tiles show the shape; the others show the person, as large as the tile allows. */}
+        <UserAvatar manifest={preview} size={side - spacing.md} shape={slot === "bg" ? "circle" : "ring"} />
       </PressableScale>
     );
   };
@@ -103,20 +113,11 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
-    gap: spacing.md,
+    gap: GAP,
   },
   cell: {
-    width: 96,
     alignItems: "center",
-    gap: spacing.xs,
-    // Narrower side gutters than top/bottom, to buy the LABEL room. The old
-    // even padding left ~64pt for text, which broke "Headphones" mid-word —
-    // and character budgets cannot predict that, since "Deerstalker" is longer
-    // and fits. 80pt takes the whole catalog with margin, and the 72pt preview
-    // still clears the gutters.
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
+    justifyContent: "center",
     borderRadius: radius.input,
     borderWidth: borderWidth.thick,
     borderColor: "transparent",

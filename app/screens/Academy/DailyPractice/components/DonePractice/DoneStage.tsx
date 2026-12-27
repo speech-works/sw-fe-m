@@ -48,15 +48,15 @@ const HEAD_ROOM = 16;
 /** Beside a corner button the clock bar above gives him air already. */
 const CORNER_HEAD_ROOM = 8;
 /** Each layer: its width as a share of his, and its turn. */
-const LAYERS = [
+export const LAYERS = [
   { w: 2.4, turn: 0 },
   { w: 1.95, turn: 0.22 },
   { w: 1.55, turn: 0.44 },
   { w: 1.18, turn: 0.66 },
 ];
-const LAYER_ALPHA = 0.05;
+export const LAYER_ALPHA = 0.05;
 
-const layerPath = (mid: number, r: number, turn: number) =>
+export const layerPath = (mid: number, r: number, turn: number) =>
   closed(mid, 48, (a) => r * (0.9 + 0.055 * Math.sin(2 * a + 0.8 + turn) + 0.045 * Math.sin(3 * a - turn)));
 
 export const DoneStage = forwardRef<DoneStageHandle, DoneStageProps>(function DoneStage(
