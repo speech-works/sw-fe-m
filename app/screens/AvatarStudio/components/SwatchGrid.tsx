@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import PressableScale from "../../../components/PressableScale";
 import { useTheme, spacing, radius, borderWidth } from "../../../design-system";
+import { SideFades } from "./SideFades";
 
 interface SwatchGridProps {
   swatches: { label: string; hex: string }[];
@@ -23,6 +24,15 @@ export const SwatchGrid: React.FC<SwatchGridProps> = ({
   rowInset,
 }) => {
   const { colors } = useTheme();
+  /** Which side has more dots than fit: only that side melts away. */
+  const [more, setMore] = useState({ left: false, right: false });
+  const row = useRef({ x: 0, view: 0, content: 0 });
+  const look = (now: Partial<typeof row.current>) => {
+    const { x, view, content } = Object.assign(row.current, now);
+    const left = x > 2;
+    const right = view > 0 && content - view - x > 2;
+    setMore((was) => (was.left === left && was.right === right ? was : { left, right }));
+  };
   const items = swatches.map((s) => {
     const selected = s.hex === selectedHex;
     return (
@@ -51,14 +61,21 @@ export const SwatchGrid: React.FC<SwatchGridProps> = ({
   });
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.line}
-      contentContainerStyle={[styles.lineBody, { paddingHorizontal: rowInset }]}
-    >
-      {items}
-    </ScrollView>
+    <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => look({ x: e.nativeEvent.contentOffset.x })}
+        onLayout={(e) => look({ view: e.nativeEvent.layout.width })}
+        onContentSizeChange={(w) => look({ content: w })}
+        style={styles.line}
+        contentContainerStyle={[styles.lineBody, { paddingHorizontal: rowInset }]}
+      >
+        {items}
+      </ScrollView>
+      <SideFades left={more.left} right={more.right} />
+    </View>
   );
 };
 
