@@ -33,7 +33,7 @@ export const ROSA_BRINGS: Record<"sam" | "leila", Turn[]> = {
   ],
   leila: [
     { says: "A friend of mine came to the shop today. Her name is Leila.", lines: [["What is she like?", "Calm, and very funny."], ["What did she buy?", "Bread. Two loaves."]], own: "I think you'll like her." },
-    { says: "She tells people that she stutters, in her own way.", lines: [["I couldn't do that", "She said the same once."], ["I'd like to do that", "Then ask her how she started."]], own: "I'll tell her that." },
+    { says: "She left her bag in my shop. She came back laughing.", lines: [["Did she get it back?", "Yes. I put an apple in it."], ["I forget things too", "Me too. Every day!"]], own: "It happens to me too." },
     { says: "I told Leila about you.", lines: [["What did you say?", "That you ask good questions."], ["Oh no", "Don't worry. Only nice things!"]], own: "Only nice things!" },
     { says: "Would you like to meet her?", lines: [["Yes, please", "Good. She'll come by soon."], ["Not yet", "That's fine. She can wait."]], own: "I'll let her know." },
   ],
