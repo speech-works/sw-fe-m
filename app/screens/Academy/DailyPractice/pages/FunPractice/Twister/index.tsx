@@ -449,7 +449,7 @@ const Twister = () => {
     const [start, length] = highlightRange;
     if (start < 0 || length === 0) {
       return (
-        <Text variant="h2" color="primary" style={styles.readingText}>
+        <Text variant="h2" color={onAccentColor} style={styles.readingText}>
           {text}
         </Text>
       );
@@ -459,12 +459,12 @@ const Twister = () => {
     const after = text.slice(start + length);
 
     return (
-      <Text variant="h2" color="primary" style={styles.readingText}>
+      <Text variant="h2" color={onAccentColor} style={styles.readingText}>
         {before}
         <RNText
           style={{
             backgroundColor: highlightColor,
-            color: colors.text.primary,
+            color: onAccentColor,
           }}
         >
           {word}
@@ -652,7 +652,7 @@ const Twister = () => {
           />
         }
       >
-        <Text variant="h2" color="primary" style={styles.titleText}>
+        <Text variant="h2" color={onAccentColor} style={styles.titleText}>
           {twisters[currentIndex]?.name}
         </Text>
         {/* VoiceHover drives the highlight; the component itself is hidden. */}
