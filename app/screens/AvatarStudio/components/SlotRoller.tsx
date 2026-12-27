@@ -89,12 +89,15 @@ export function SlotRoller<K extends string>({ items, activeKey, onSelect, width
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (roll.current !== "rolling" || !middles) return;
       const x = e.nativeEvent.contentOffset.x;
-      const stop = middles.findIndex((m) => Math.abs(m - x) <= 2);
+      // The line can also stop past the first or last word: that word it is.
+      const last = middles.length - 1;
+      const stop = x <= middles[0] ? 0 : x >= middles[last] ? last : middles.findIndex((m) => Math.abs(m - x) <= 2);
       if (stop < 0) return;
       roll.current = null;
       if (items[stop].key !== activeKey) onSelect(items[stop].key);
+      else if (Math.abs(middles[stop] - x) > 2) roller.current?.scrollTo({ x: middles[stop], animated: !reduced });
     },
-    [middles, items, activeKey, onSelect],
+    [middles, items, activeKey, onSelect, reduced],
   );
 
   return (
