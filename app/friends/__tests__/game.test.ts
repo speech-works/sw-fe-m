@@ -128,7 +128,12 @@ describe("where it leads", () => {
   });
   it("says how many days fit before the interview", () => {
     expect(forInterview(fresh(), 4).sub).toBe("4 of 14 days fit before it");
+    expect(forInterview(fresh(), 3).sub).toBe("3 of 14 days fit before it");
     expect(forInterview(fresh(), 30).sub).toBe("14 days, before your interview");
+  });
+  it("still offers the program when the interview is very close, without counting the days", () => {
+    for (const d of [2, 1, 0]) expect(forInterview(fresh(), d)).toMatchObject({ title: "Get ready with Sam", sub: "For this interview and the next" });
+    expect(forInterview(fresh({ programs: { interview_ready: fact({ day: 7 }) } }), 1).title).toBe("Day 7 with Sam");
   });
 });
 

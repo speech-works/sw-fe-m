@@ -192,6 +192,9 @@ export function withoutEnergy(s: GameState, now: number): NextStep | null {
   return f ? { friend: f, title: `Keep going with ${f.name}`, sub: `${f.his === "his" ? "His" : "Her"} program needs no energy` } : null;
 }
 
+/** With fewer program days left than this, counting them talks people out of starting. */
+const FEW_DAYS = 3;
+
 /** An interview was just saved: the friend whose program is about it. */
 export function forInterview(s: GameState, daysLeft: number): NextStep {
   const sam = FRIENDS.sam;
@@ -200,6 +203,7 @@ export function forInterview(s: GameState, daysLeft: number): NextStep {
   if (fact?.owned && fact.status !== "COMPLETED")
     return { friend: sam, title: fact.day ? `Day ${fact.day} with Sam` : "Go on with Sam", sub: "For your interview" };
   if (fact?.owned) return { friend: sam, title: "Go back to Sam", sub: "For your interview" };
-  const fit = daysLeft < days ? (daysLeft < 1 ? "Start with day 1 today" : `${daysLeft} of ${days} days fit before it`) : `${days} days, before your interview`;
+  if (daysLeft < FEW_DAYS) return { friend: sam, title: "Get ready with Sam", sub: "For this interview and the next" };
+  const fit = daysLeft < days ? `${daysLeft} of ${days} days fit before it` : `${days} days, before your interview`;
   return { friend: sam, title: "Get ready with Sam", sub: fit };
 }
