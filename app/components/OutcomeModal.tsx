@@ -80,7 +80,7 @@ export const OutcomeSheet = ({
           </View>
         ) : (
           <Animated.View style={[styles.iconDisc, { backgroundColor: accent }, discStyle]}>
-            <Icon name={success ? icons.success : icons.danger} size={size.iconLg} color={accentOn} />
+            <Icon name={success ? icons.check : icons.danger} size={size.iconLg} color={accentOn} />
           </Animated.View>
         )}
         <Text variant="h2" center>{title}</Text>

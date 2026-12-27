@@ -30,6 +30,8 @@ import {
   OnCard,
 } from "../../design-system";
 import type { ExploreStackRouteProp } from "../../navigators/stacks/ExploreStack/types";
+import { openFriend } from "../../components/Friends/pieces";
+import { useFriendsStore, wakingFriend } from "../../stores/friends";
 import { goHome } from "../../util/functions/navigation";
 import { programCoverFor } from "../../util/packs/programCover";
 import { DoneStage, type DoneStageHandle } from "../Academy/DailyPractice/components/DonePractice/DoneStage";
@@ -83,6 +85,7 @@ export const ProgramEnding: React.FC<Props> = ({ packId, goals, questionOnly = f
 
   useEffect(() => {
     alive.current = true;
+    if (!questionOnly) useFriendsStore.getState().finishProgram(packId);
     void Promise.race([getWhatNext(packId).catch(() => null), after(LONGEST_WAIT_MS, null)]).then((state) => {
       if (!alive.current) return;
       // An old card on Home: it was answered already, or today is a hard day.
@@ -100,6 +103,14 @@ export const ProgramEnding: React.FC<Props> = ({ packId, goals, questionOnly = f
   useEffect(() => {
     if (step !== "done") AccessibilityInfo.announceForAccessibility(heading);
   }, [step, heading]);
+
+  /** The last day wakes the charm of the friend who came with this program, then things go on as before. */
+  const goOn = () => {
+    const friend = wakingFriend(packId);
+    if (ask) setStep("soon");
+    else goHome();
+    if (friend) openFriend({ wake: friend });
+  };
 
   const pick = async (answer: ComingUp) => {
     if (busy.current) return;
@@ -172,7 +183,7 @@ export const ProgramEnding: React.FC<Props> = ({ packId, goals, questionOnly = f
                 label={ask ? "What next?" : "Done"}
                 rightIcon={ask ? icons.forward : undefined}
                 loading={title === null}
-                onPress={() => (ask ? setStep("soon") : goHome())}
+                onPress={goOn}
               />
             </>
           ) : null}

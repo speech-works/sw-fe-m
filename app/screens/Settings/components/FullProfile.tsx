@@ -24,6 +24,7 @@ import { AvatarButton } from "../../../components/AvatarButton";
 
 interface FullProfileProps {
   levelStage?: LevelStage | null;
+  hideLevel?: boolean;
   /** Tapping the avatar opens the avatar studio (the sheet closes first). */
   onEditAvatar: () => void;
 }
@@ -31,7 +32,7 @@ interface FullProfileProps {
 /** How long the row stays in its "Copied" state before returning to normal. */
 const COPIED_MS = 1600;
 
-const FullProfile = ({ levelStage, onEditAvatar }: FullProfileProps) => {
+const FullProfile = ({ levelStage, hideLevel, onEditAvatar }: FullProfileProps) => {
   const { colors } = useTheme();
   const { user } = useUserStore();
   const [copied, setCopied] = useState(false);
@@ -132,7 +133,7 @@ const FullProfile = ({ levelStage, onEditAvatar }: FullProfileProps) => {
         <View style={{ paddingTop: 6, paddingLeft: 6, marginRight: -6 }}>
           <AvatarButton
             size={80}
-            level={levelStage?.level || user?.level || 1}
+            level={hideLevel ? undefined : levelStage?.level || user?.level || 1}
             onPress={onEditAvatar}
           />
         </View>

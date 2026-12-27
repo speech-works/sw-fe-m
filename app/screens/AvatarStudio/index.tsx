@@ -8,6 +8,7 @@ import { updateMyUser } from "../../api/users";
 import { showPipMoment } from "../../components/Pip";
 import { useUserStore } from "../../stores/user";
 import { useAvatarDraftStore } from "../../stores/avatarDraft";
+import { useFriendsStore } from "../../stores/friends";
 import { useAvatarSavedStore } from "../../stores/avatarSaved";
 import {
   BG_COLORS,
@@ -32,6 +33,7 @@ import {
 } from "../../design-system";
 import ScreenView from "../../components/ScreenView";
 import { SwatchGrid } from "./components/SwatchGrid";
+import { CharmGrid } from "./components/CharmGrid";
 import { PartGrid, gridRowTop } from "./components/PartGrid";
 import { SlotRoller } from "./components/SlotRoller";
 import { StudioStage } from "./components/StudioStage";
@@ -43,7 +45,8 @@ type SlotTab =
   | "headgear"
   | "eyewear"
   | "collar"
-  | "backdrop";
+  | "backdrop"
+  | "charms";
 
 const SLOT_TABS: { key: SlotTab; label: string }[] = [
   { key: "face", label: "Face" },
@@ -54,6 +57,9 @@ const SLOT_TABS: { key: SlotTab; label: string }[] = [
   { key: "collar", label: "Clothes" },
   { key: "backdrop", label: "Colour" },
 ];
+
+/** What friends gave you (friends game). Never parts of the avatar. */
+const CHARMS_TAB: (typeof SLOT_TABS)[number] = { key: "charms", label: "Charms" };
 
 /** The avatar's page takes this much of the screen; the panel has the rest. */
 const STAGE_SHARE = 0.38;
@@ -135,11 +141,13 @@ const AvatarStudio = () => {
   // content area is swipeable — not just the dock. Functional setState reads the
   // latest tab; clamps at the ends. A fling coexists with the vertical scroll
   // and taps (it's a distinct flick), matching the app's lens-swipe convention.
+  const friendsOn = useFriendsStore((s) => s.on);
+  const tabs = friendsOn ? [...SLOT_TABS, CHARMS_TAB] : SLOT_TABS;
   const goTab = (dir: 1 | -1) =>
     setTab((cur) => {
-      const idx = SLOT_TABS.findIndex((t) => t.key === cur);
-      const next = Math.min(SLOT_TABS.length - 1, Math.max(0, idx + dir));
-      return SLOT_TABS[next].key;
+      const idx = tabs.findIndex((t) => t.key === cur);
+      const next = Math.min(tabs.length - 1, Math.max(0, idx + dir));
+      return tabs[next].key;
     });
 
   const tabSwipe = Gesture.Race(
@@ -182,10 +190,11 @@ const AvatarStudio = () => {
 
   const dirty = isDirty();
   const gridWidth = width - space.screenX * 2;
-  const slot = shown === "backdrop" ? "bg" : shown;
+  const slot = shown === "backdrop" ? "bg" : shown === "charms" ? null : shown;
   // Open on the row that holds the worn part. Asked once per tab: a pick must
   // never move the tiles under the finger.
   const wornTop = () => {
+    if (!slot) return 0;
     const empty = CAN_BE_EMPTY.includes(shown) ? 1 : 0;
     const worn = draft.parts[slot];
     const index = (worn ? PART_IDS[slot].indexOf(worn) : 0) + (worn ? empty : 0);
@@ -207,7 +216,7 @@ const AvatarStudio = () => {
       </View>
 
       <View style={[styles.panel, { backgroundColor: colors.background.canvas }]}>
-        <SlotRoller items={SLOT_TABS} activeKey={tab} onSelect={setTab} width={width} />
+        <SlotRoller items={tabs} activeKey={tab} onSelect={setTab} width={width} />
 
         {shown === "face" && (
           <SwatchGrid
@@ -313,6 +322,7 @@ const AvatarStudio = () => {
                   onSelect={(id) => setPart("collar", id)}
                 />
               )}
+              {shown === "charms" && <CharmGrid width={gridWidth} />}
               {shown === "backdrop" && (
                 <PartGrid
                   slot="bg"

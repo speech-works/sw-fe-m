@@ -39,6 +39,8 @@ import { useReminderStore } from "../../../../../stores/reminders";
 import { isSpentOneTime } from "../../../../../stores/reminders/normalizeDate";
 import { LevelUpTakeover } from "./LevelUpTakeover";
 import { useCelebrationStore } from "../../../../../stores/celebration";
+import { useFriendsStore } from "../../../../../stores/friends";
+import { NextFriendLead } from "../../../../../components/Friends/FriendLeads";
 import { getWeeklyCall } from "../../../../../api/weeklyCall";
 import { runIntent } from "../../../../Home/components/IdentityBlock/PriorityCard/intents";
 import { goHome, openTab } from "../../../../../util/functions/navigation";
@@ -113,7 +115,9 @@ const DonePractice = ({
   // day). Only a real level-up — rare, genuinely exciting — earns a moment.
   // `activityId` binds the celebration to THIS completion's snapshot.
   const celebration = useCompletionCelebration({ enabled: !isAborted, activityId });
-  const { leveledUp } = celebration;
+  // With the friends game on, no level is shown anywhere.
+  const friendsOn = useFriendsStore((s) => s.on);
+  const leveledUp = celebration.leveledUp && !friendsOn;
   const [levelCard, setLevelCard] = useState<"waiting" | "open" | "closed" | "left">("waiting");
 
   /**
@@ -326,6 +330,10 @@ const DonePractice = ({
             </View>
           ) : (
           <View style={styles.actions}>
+            {isAborted || inProgram ? null : (
+              // Home holds the list of small tasks, so that is where a "2 more to go" leads.
+              <NextFriendLead go={(then) => leaveScreen(() => { goHome(); then(); })} />
+            )}
             <Button label={first.label} leftIcon={first.icon} onPress={first.go} />
             {extras.map((action) => {
               if (action === "wait") return <View key="buddy" style={styles.wait} />;

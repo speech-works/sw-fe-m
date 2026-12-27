@@ -305,7 +305,7 @@ export function ReadingSheet({
                       ]}
                     >
                       {done ? (
-                        <Icon name={icons.success} size={14} color={colors.feedback.successText} />
+                        <Icon name={icons.check} size={16} color={colors.feedback.successText} />
                       ) : (
                         <Text style={[styles.stepNumText, on && { color: colors.action.onPrimary }]}>{i + 1}</Text>
                       )}

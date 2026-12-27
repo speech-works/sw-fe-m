@@ -56,6 +56,8 @@ interface Props {
   onBack?: () => void;
   /** Top right before the call. */
   topRight?: React.ReactNode;
+  /** Top right during the call: the charm they took with them. */
+  charm?: React.ReactNode;
   /** Set once danger was heard in this call: opens the helpline again. */
   onSupport?: () => void;
 
@@ -184,6 +186,8 @@ export const CallStage: React.FC<Props> = (p) => {
                 </Text>
               </PressableScale>
             </Animated.View>
+          ) : live ? (
+            p.charm
           ) : null}
         </View>
       </View>

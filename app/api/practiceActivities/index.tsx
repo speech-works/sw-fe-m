@@ -13,6 +13,9 @@ import { EVENT_NAMES } from "../../stores/events/constants";
 import { isOutOfEnergy } from "../../util/functions/energy";
 import { dispatchCustomEvent } from "../../util/functions/events";
 import { useCelebrationStore } from "../../stores/celebration";
+import type { TaskKind } from "../../friends/friends";
+import { useActivityStore } from "../../stores/activity";
+import { useFriendsStore } from "../../stores/friends";
 import { useUnsentPracticesStore } from "../../stores/unsentPractices";
 import { useUserStore } from "../../stores/user";
 import { gotNoAnswer } from "../../util/functions/sendUnsentPractices";
@@ -229,6 +232,7 @@ export async function completePracticeActivity({
       response.data,
     );
     if (response.data?.weeklyCallOpened) useCelebrationStore.getState().setCallOpenedBy(id);
+    countForFriends(id, response.data?.contentType);
     // Which axes this moved, as the server resolved them. Recorded at the
     // chokepoint for the same reason the XP snapshot above is: every practice
     // flow gets it with no per-caller wiring.
@@ -237,12 +241,25 @@ export async function completePracticeActivity({
     if (!needsAnswer && gotNoAnswer(error)) {
       // No internet. The practice is done: keep it on the phone and send it later.
       useUnsentPracticesStore.getState().keep(id, requestBody);
+      countForFriends(id);
       return { id, status: "COMPLETED", completedAt: new Date() } as PracticeActivity;
     }
     console.error("Error completing practice activity:", error);
     throw error;
   }
 }
+
+/** Any finished practice is one of the small tasks before the next friend. */
+function countForFriends(id: string, contentType?: PracticeActivityContentType) {
+  const type = contentType ?? useActivityStore.getState().activities.find((a) => a.id === id)?.contentType;
+  useFriendsStore.getState().taskDone(type ? TASK_OF[type] : null);
+}
+const TASK_OF: Record<PracticeActivityContentType, TaskKind> = {
+  [PracticeActivityContentType.FUN_PRACTICE]: "FUN",
+  [PracticeActivityContentType.READING_PRACTICE]: "READING",
+  [PracticeActivityContentType.EXPOSURE_PRACTICE]: "EXPOSURE",
+  [PracticeActivityContentType.COGNITIVE_PRACTICE]: "COGNITIVE",
+};
 
 export interface MirrorWorkCompletionApiPayload {
   detectedSignals: Record<string, { eventCount: number }>;
@@ -292,6 +309,7 @@ export async function completeMirrorWorkActivity(
     { userId, mirrorWorkPayload },
   );
   console.log('<< API: Mirror Work Activity Completed Successfully', response.data);
+  useFriendsStore.getState().taskDone("COGNITIVE");
   if (response.data?.weeklyCallOpened) useCelebrationStore.getState().setCallOpenedBy(id);
   // Mirror work moves STEADIER and REGULAR. Only Regular is currently shown
   // (see VISIBLE_AXES), so the success screen names that one — recorded here

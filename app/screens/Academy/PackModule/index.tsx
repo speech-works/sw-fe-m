@@ -1445,7 +1445,7 @@ const PackModuleScreen = () => {
             ]}
           >
             <Icon
-              name={lockedIsDone ? icons.success : icons.soon}
+              name={lockedIsDone ? icons.check : icons.soon}
               size={size.iconLg}
               color={colors.text.secondary}
             />

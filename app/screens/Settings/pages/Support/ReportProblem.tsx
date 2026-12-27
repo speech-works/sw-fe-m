@@ -151,18 +151,11 @@ const ReportProblem = () => {
             <View
               style={[
                 styles.successIconBox,
-                { backgroundColor: colors.accentTint.success },
+                { backgroundColor: colors.accent.success },
+                accentEdge(colors, "success"),
               ]}
             >
-              <View
-                style={[
-                  styles.innerCheckmarkCircle,
-                  { backgroundColor: colors.accent.success },
-                  accentEdge(colors, "success"),
-                ]}
-              >
-                <Icon name="check" size={size.iconXl} color={colors.accentOn.success} />
-              </View>
+              <Icon name="check" size={size.iconXl} color={colors.accentOn.success} />
             </View>
             <Text variant="h2" center>
               Thank You!
@@ -196,18 +189,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing["2xl"],
   },
   successIconBox: {
-    width: 100,
-    height: 100,
+    width: 72,
+    height: 72,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: spacing["2xl"],
-  },
-  innerCheckmarkCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.full,
-    justifyContent: "center",
-    alignItems: "center",
   },
 });

@@ -7,9 +7,10 @@ import { addMoment, type MomentFear, type MomentKind } from "../../api/moments";
 import { Button, ChoiceList, icons } from "../../design-system";
 import { track } from "../../util/analytics/postHog";
 import { ANALYTICS_EVENTS } from "../../util/analytics/analyticsEvents";
-import { PlannedDayPicker, defaultPlannedDay } from "../Programs/GoalsReport/PlannedDayPicker";
+import { PlannedDayPicker, daysUntil, defaultPlannedDay } from "../Programs/GoalsReport/PlannedDayPicker";
 import { formatPlannedDay } from "../Programs/GoalsReport/labels";
 import type { DoneStageHandle } from "../Academy/DailyPractice/components/DonePractice/DoneStage";
+import { InterviewLead } from "../../components/Friends/FriendLeads";
 import { HelplineSheet, MomentSheet } from "./MomentSheet";
 import { WordsField } from "./WordsField";
 import { useSaving } from "./useSaving";
@@ -93,6 +94,7 @@ export default function ComingUp() {
     default:
       return (
         <MomentSheet step={step} stage={stage} title="Saved" under="After it, we ask if it really happened.">
+          {kind === "INTERVIEW" ? <InterviewLead daysLeft={daysUntil(day)} /> : null}
           <Button label="Done" leftIcon={icons.success} onPress={() => navigation.goBack()} />
         </MomentSheet>
       );

@@ -8,6 +8,7 @@ import PracticeComposer from "../screens/PracticeComposer";
 import Resources from "../screens/Resources";
 import ShareMomentScreen from "../screens/ShareMoment";
 import AvatarStudio from "../screens/AvatarStudio";
+import FriendVisit from "../screens/Friends";
 import ComingUp from "../screens/HardMoments/ComingUp";
 import KindWords from "../screens/HardMoments/KindWords";
 import OwnCall from "../screens/HardMoments/OwnCall";
@@ -70,6 +71,8 @@ export default function AppNavigator() {
       {/* The avatar editor — root-registered so Home's identity card (and later
           Settings) reach it by name from any stack. */}
       <Stack.Screen name="AvatarStudio" component={AvatarStudio} />
+      {/* "Who is next?": a friend to talk to, and a charm waking up (hidden test). */}
+      <Stack.Screen name="FriendVisit" component={FriendVisit} options={{ animation: "fade", gestureEnabled: false }} />
       {/* Hard moments: opened from Explore and from Home's card. */}
       <Stack.Screen name="ComingUp" component={ComingUp} />
       <Stack.Screen name="WhatHappened" component={WhatHappened} />

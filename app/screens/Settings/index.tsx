@@ -6,6 +6,8 @@ import Reanimated from "react-native-reanimated";
 import { getAllSessionsOfUser } from "../../api";
 import { AuthContext } from "../../contexts/AuthContext";
 import { useUserStore } from "../../stores/user";
+import { useFriendsStore } from "../../stores/friends";
+import { FriendsTestSheet } from "./components/FriendsTestSheet";
 import { getLevelStage, LevelStage } from "../../api/users";
 import { purchasesAvailable } from "../../services/purchases";
 import { useRestorePurchases } from "../../hooks/useRestorePurchases";
@@ -44,6 +46,16 @@ const Settings = () => {
   const showNotificationRow = useNotificationPermissionStore(selectShowNotificationRow);
 
   const [, setSessionCount] = useState<number>(0);
+  const friendsOn = useFriendsStore((s) => s.on);
+  /** Seven taps on the version open the hidden test sheet. */
+  const versionTaps = useRef(0);
+  const [testing, setTesting] = useState(false);
+  const onVersion = () => {
+    versionTaps.current += 1;
+    if (versionTaps.current < 7) return;
+    versionTaps.current = 0;
+    setTesting(true);
+  };
   const [levelStage, setLevelStage] = useState<LevelStage | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -204,7 +216,7 @@ const Settings = () => {
     <>
       <Page title="Settings" description="Manage your profile and preferences." tabBarSafe>
         <Reanimated.View entering={m.stagger(0)}>
-          <ProfileCard level={levelStage?.level || user?.level || 1} onPress={onViewProfile} />
+          <ProfileCard level={friendsOn ? null : levelStage?.level || user?.level || 1} onPress={onViewProfile} />
         </Reanimated.View>
 
         {/* Menu */}
@@ -266,13 +278,15 @@ const Settings = () => {
               1.0.1 (1). expo-application reports what actually shipped, which
               is the number that matters once OTA updates can move the JS
               bundle underneath a given binary. */}
-          <Text variant="caption" color="tertiary">
+          <Text variant="caption" color="tertiary" onPress={onVersion} suppressHighlighting>
             {`v${Application.nativeApplicationVersion ?? "—"} (Build ${
               Application.nativeBuildVersion ?? "—"
             })`}
           </Text>
         </Reanimated.View>
       </Page>
+
+      <FriendsTestSheet visible={testing} onClose={() => setTesting(false)} />
 
       <Sheet
         visible={isVisible}
@@ -313,6 +327,7 @@ const Settings = () => {
         {profileMode === "view" ? (
           <FullProfile
             levelStage={levelStage}
+            hideLevel={friendsOn}
             onEditAvatar={() => {
               setPendingAvatarNav(true);
               setIsVisible(false);

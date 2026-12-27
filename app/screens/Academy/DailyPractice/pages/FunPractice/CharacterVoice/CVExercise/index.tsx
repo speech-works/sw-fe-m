@@ -329,7 +329,7 @@ const CVExercise = () => {
       >
         <View style={styles.readingBlock}>
           <View style={styles.charHead}>
-            <Text variant="h2" color="primary" center>
+            <Text variant="h2" color={onAccentColor} center>
               {effectiveName}
             </Text>
             <AudioPlaybackButton
@@ -342,7 +342,7 @@ const CVExercise = () => {
               ]}
             />
           </View>
-          <Text variant="h2" color="primary" style={styles.readingText}>
+          <Text variant="h2" color={onAccentColor} style={styles.readingText}>
             {texts[currentIndex]}
           </Text>
         </View>
