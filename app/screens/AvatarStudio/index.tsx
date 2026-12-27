@@ -1,6 +1,8 @@
 import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useDeferredValue, useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Directions, Gesture, GestureDetector } from "react-native-gesture-handler";
 import { updateMyUser } from "../../api/users";
 import { showPipMoment } from "../../components/Pip";
@@ -14,25 +16,27 @@ import {
   PART_IDS,
   SKIN_TONES,
 } from "../../assets/avatar/registry";
-import { UserAvatar } from "../../components/UserAvatar";
 import {
-  Page,
   Button,
-  TabDock,
-  Text,
+  Gradient,
+  IconButton,
   Toast,
   Dialog,
   useTheme,
   useNavBarInset,
   spacing,
   space,
+  radius,
+  duration,
   icons,
 } from "../../design-system";
+import ScreenView from "../../components/ScreenView";
 import { SwatchGrid } from "./components/SwatchGrid";
-import { PartGrid } from "./components/PartGrid";
+import { PartGrid, gridRowTop } from "./components/PartGrid";
+import { SlotRoller } from "./components/SlotRoller";
+import { StudioStage } from "./components/StudioStage";
 
 type SlotTab =
-  | "skin"
   | "face"
   | "hair"
   | "beard"
@@ -41,16 +45,22 @@ type SlotTab =
   | "collar"
   | "backdrop";
 
-const SLOT_TABS: { key: SlotTab; label: string; icon: string }[] = [
-  { key: "skin", label: "Skin", icon: icons.avatarSkin },
-  { key: "face", label: "Expression", icon: icons.avatarFace },
-  { key: "hair", label: "Hair", icon: icons.avatarHair },
-  { key: "beard", label: "Beard", icon: icons.avatarBeard },
-  { key: "headgear", label: "Headgear", icon: icons.avatarHeadgear },
-  { key: "eyewear", label: "Eyewear", icon: icons.avatarEyewear },
-  { key: "collar", label: "Collar", icon: icons.avatarCollar },
-  { key: "backdrop", label: "Backdrop", icon: icons.avatarBackdrop },
+const SLOT_TABS: { key: SlotTab; label: string }[] = [
+  { key: "face", label: "Face" },
+  { key: "hair", label: "Hair" },
+  { key: "beard", label: "Beard" },
+  { key: "headgear", label: "Hats" },
+  { key: "eyewear", label: "Glasses" },
+  { key: "collar", label: "Clothes" },
+  { key: "backdrop", label: "Colour" },
 ];
+
+/** The avatar's page takes this much of the screen; the panel has the rest. */
+const STAGE_SHARE = 0.38;
+/** Height of the soft edge over the tiles. */
+const FADE = spacing.md;
+/** Slots whose first tile is "None". */
+const CAN_BE_EMPTY: SlotTab[] = ["hair", "beard", "headgear", "eyewear"];
 
 const TOAST_MS = 2600;
 /** Resting gap above the pinned Save footer; the nav-bar inset is added on top. */
@@ -60,19 +70,26 @@ const TOAST_BOTTOM = 120;
  * The Avatar Studio — where the user builds the character they own, from the
  * layered avatar kit (the website's kit). Every piece is free to wear; each
  * cell previews the draft wearing it. Saving writes the manifest to the user
- * (PATCH /users/me); the draft survives an app kill and is never lost on a
+ * (PATCH /users/me). The avatar never leaves the screen: only the tiles scroll,
+ * and Save is there once something changed. The draft survives an app kill and is never lost on a
  * failed save.
  */
 const AvatarStudio = () => {
   const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const navBarInset = useNavBarInset();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { user, setUser } = useUserStore();
   const { draft, loadFromUser, setPart, setColor, isDirty, clear } =
     useAvatarDraftStore();
   const markAvatarSaved = useAvatarSavedStore((s) => s.mark);
 
-  const [tab, setTab] = useState<SlotTab>("skin");
+  const [tab, setTab] = useState<SlotTab>("face");
+  /** The tiles follow a moment later, so the word moves at once under the finger. */
+  const shown = useDeferredValue(tab);
+  /** Where the tiles of the open tab started. */
+  const opened = useRef<{ tab: SlotTab; top: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; icon?: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,163 +180,174 @@ const AvatarStudio = () => {
 
   if (!draft) return null; // one frame while the store hydrates
 
-  return (
-    <>
-      <Page
-        title="Your Avatar"
-        description="Pick each piece. You can change it any time."
-        onBack={() => navigation.goBack()}
-        footer={
-          <Button
-            label={saving ? "Saving…" : "Save"}
-            onPress={handleSave}
-            disabled={!isDirty() || saving}
-          />
-        }
-      >
-        {/* The mirror: the draft, live. */}
-        <View style={styles.preview}>
-          <UserAvatar manifest={draft} size={240} animate />
-        </View>
+  const dirty = isDirty();
+  const gridWidth = width - space.screenX * 2;
+  const slot = shown === "backdrop" ? "bg" : shown;
+  // Open on the row that holds the worn part. Asked once per tab: a pick must
+  // never move the tiles under the finger.
+  const wornTop = () => {
+    const empty = CAN_BE_EMPTY.includes(shown) ? 1 : 0;
+    const worn = draft.parts[slot];
+    const index = (worn ? PART_IDS[slot].indexOf(worn) : 0) + (worn ? empty : 0);
+    return gridRowTop(gridWidth, index, PART_IDS[slot].length + empty);
+  };
+  if (opened.current?.tab !== shown) opened.current = { tab: shown, top: wornTop() };
 
-        <View style={styles.dock}>
-          <TabDock
-            inline
-            fitContent
-            scrollable
-            accessibilityLabel="Avatar slots"
-            items={SLOT_TABS.map((t) => ({ key: t.key, label: t.label, icon: t.icon as any }))}
-            activeKey={tab}
-            onSelect={(k) => setTab(k as SlotTab)}
+  return (
+    <ScreenView style={styles.screen}>
+      <StudioStage
+        draft={draft}
+        width={width}
+        height={Math.round(height * STAGE_SHARE) + radius.sheet}
+        top={insets.top}
+        covered={radius.sheet}
+      />
+      <View style={[styles.back, { top: insets.top + space.inlineGap }]}>
+        <IconButton name={icons.back} accessibilityLabel="Go back" onPress={() => navigation.goBack()} />
+      </View>
+
+      <View style={[styles.panel, { backgroundColor: colors.background.canvas }]}>
+        <SlotRoller items={SLOT_TABS} activeKey={tab} onSelect={setTab} width={width} />
+
+        {shown === "face" && (
+          <SwatchGrid
+            swatches={SKIN_TONES}
+            selectedHex={draft.colors.skin}
+            onSelect={(hex) => setColor("skin", hex)}
+            rowInset={space.screenX}
           />
-        </View>
+        )}
+        {shown === "hair" && (
+          <SwatchGrid
+            swatches={HAIR_COLORS}
+            selectedHex={draft.colors.hair}
+            onSelect={(hex) => setColor("hair", hex)}
+            rowInset={space.screenX}
+          />
+        )}
+        {shown === "collar" && (
+          <SwatchGrid
+            swatches={COLLAR_COLORS}
+            selectedHex={draft.colors.collar}
+            onSelect={(hex) => setColor("collar", hex)}
+            rowInset={space.screenX}
+          />
+        )}
+        {shown === "backdrop" && (
+          <SwatchGrid
+            swatches={BG_COLORS}
+            selectedHex={draft.colors.bg}
+            onSelect={(hex) => setColor("bg", hex)}
+            rowInset={space.screenX}
+          />
+        )}
 
         <GestureDetector gesture={tabSwipe}>
-        <View style={styles.panel}>
-          {tab === "skin" && (
-            <SwatchGrid
-              swatches={SKIN_TONES}
-              selectedHex={draft.colors.skin}
-              onSelect={(hex) => setColor("skin", hex)}
-            />
-          )}
-
-          {tab === "face" && (
-            <PartGrid
-              slot="face"
-              ids={PART_IDS.face}
-              draft={draft}
-              onSelect={(id) => setPart("face", id)}
-            />
-          )}
-
-          {tab === "hair" && (
-            <>
-              {/* Colour first (it's shown on top), then the styles below. */}
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Colour
-              </Text>
-              <SwatchGrid
-                swatches={HAIR_COLORS}
-                selectedHex={draft.colors.hair}
-                onSelect={(hex) => setColor("hair", hex)}
-              />
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Style
-              </Text>
-              <PartGrid
-                slot="hair"
-                ids={PART_IDS.hair}
-                draft={draft}
+          <View style={styles.tiles}>
+            <ScrollView
+              key={shown}
+              style={StyleSheet.absoluteFill}
+              showsVerticalScrollIndicator={false}
+              contentOffset={{ x: 0, y: opened.current?.top ?? 0 }}
+              contentContainerStyle={{
+                paddingHorizontal: space.screenX,
+                paddingTop: FADE,
+                paddingBottom: dirty ? spacing.lg : Math.max(insets.bottom, spacing.lg) + spacing.lg,
+              }}
+            >
+              {shown === "face" && (
+                <PartGrid
+                  slot="face"
+                  ids={PART_IDS.face}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("face", id)}
+                />
+              )}
+              {shown === "hair" && (
+                <PartGrid
+                  slot="hair"
+                  ids={PART_IDS.hair}
+                  draft={draft}
+                  width={gridWidth}
                   onSelect={(id) => setPart("hair", id)}
-                allowNone
-              />
-            </>
-          )}
-
-          {tab === "beard" && (
-            <PartGrid
-              slot="beard"
-              ids={PART_IDS.beard}
-              draft={draft}
-              onSelect={(id) => setPart("beard", id)}
-              allowNone
-            />
-          )}
-
-          {tab === "headgear" && (
-            <PartGrid
-              slot="headgear"
-              ids={PART_IDS.headgear}
-              draft={draft}
-              onSelect={(id) => setPart("headgear", id)}
-              allowNone
-            />
-          )}
-
-          {tab === "eyewear" && (
-            <PartGrid
-              slot="eyewear"
-              ids={PART_IDS.eyewear}
-              draft={draft}
-              onSelect={(id) => setPart("eyewear", id)}
-              allowNone
-            />
-          )}
-
-          {tab === "collar" && (
-            <>
-              {/* Colour first (it recolors whichever style is worn), styles below. */}
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Colour
-              </Text>
-              <SwatchGrid
-                swatches={COLLAR_COLORS}
-                selectedHex={draft.colors.collar}
-                onSelect={(hex) => setColor("collar", hex)}
-              />
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Style
-              </Text>
-              <PartGrid
-                slot="collar"
-                ids={PART_IDS.collar}
-                draft={draft}
-                onSelect={(id) => setPart("collar", id)}
-              />
-            </>
-          )}
-
-          {tab === "backdrop" && (
-            // The blob the character stands on: its colour, then its shape.
-            <>
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Colour
-              </Text>
-              <SwatchGrid
-                swatches={BG_COLORS}
-                selectedHex={draft.colors.bg}
-                onSelect={(hex) => setColor("bg", hex)}
-              />
-              <Text variant="label" color="tertiary" style={styles.subLabel}>
-                Shape
-              </Text>
-              <PartGrid
-                slot="bg"
-                ids={PART_IDS.bg}
-                draft={draft}
-                onSelect={(id) => setPart("bg", id)}
-              />
-            </>
-          )}
-        </View>
+                  allowNone
+                />
+              )}
+              {shown === "beard" && (
+                <PartGrid
+                  slot="beard"
+                  ids={PART_IDS.beard}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("beard", id)}
+                  allowNone
+                />
+              )}
+              {shown === "headgear" && (
+                <PartGrid
+                  slot="headgear"
+                  ids={PART_IDS.headgear}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("headgear", id)}
+                  allowNone
+                />
+              )}
+              {shown === "eyewear" && (
+                <PartGrid
+                  slot="eyewear"
+                  ids={PART_IDS.eyewear}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("eyewear", id)}
+                  allowNone
+                />
+              )}
+              {shown === "collar" && (
+                <PartGrid
+                  slot="collar"
+                  ids={PART_IDS.collar}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("collar", id)}
+                />
+              )}
+              {shown === "backdrop" && (
+                <PartGrid
+                  slot="bg"
+                  ids={PART_IDS.bg}
+                  draft={draft}
+                  width={gridWidth}
+                  onSelect={(id) => setPart("bg", id)}
+                />
+              )}
+            </ScrollView>
+            {/* The tiles melt away under the words, not against a hard edge. */}
+            <View pointerEvents="none" style={styles.fade}>
+              <Gradient token="canvasFade" style={StyleSheet.absoluteFill} />
+            </View>
+            {dirty || saving ? (
+              <View pointerEvents="none" style={[styles.fade, styles.fadeOverSave]}>
+                <Gradient token="canvasFade" style={StyleSheet.absoluteFill} />
+              </View>
+            ) : null}
+          </View>
         </GestureDetector>
-      </Page>
+
+        {dirty || saving ? (
+          <Animated.View
+            entering={FadeIn.duration(duration.base)}
+            style={[styles.save, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+          >
+            <Button label={saving ? "Saving…" : "Save"} onPress={handleSave} disabled={saving} />
+          </Animated.View>
+        ) : null}
+      </View>
 
       {/* Inline result toast (EditProfile precedent — never the global modal). */}
       {toast ? (
-        // Rendered OUTSIDE <Page>, so it is anchored to the window, not to the
-        // page body — and its offset is a fixed 120 rather than an inset-aware
+        // Anchored to the window, not to the panel — and its offset is a fixed 120 rather than an inset-aware
         // one. Under edge-to-edge the Page's pinned Save footer rose by the nav
         // bar height while this did not, so on Android the toast landed on top
         // of the Save button. useNavBarInset() restores the original gap and is
@@ -348,34 +376,28 @@ const AvatarStudio = () => {
         onConfirm={confirmDiscard}
         cancelLabel="Keep editing"
       />
-    </>
+    </ScreenView>
   );
 };
 
 export default AvatarStudio;
 
 const styles = StyleSheet.create({
-  preview: {
-    alignItems: "center",
-    marginTop: spacing.lg,
-  },
-  dock: {
-    marginTop: space.sectionGap,
-    // This dock alone bleeds past the Page's screenX gutter so the scrollable
-    // tabs run edge-to-edge — the scroll clips at the true screen edge instead
-    // of looking cut by the page padding. The half-viewport content padding
-    // inside TabDock still keeps the selected tab centered on screen.
-    marginHorizontal: -space.screenX,
-  },
+  screen: { flex: 1 },
+  back: { position: "absolute", left: space.screenX },
   panel: {
-    marginTop: space.groupGap,
-    marginBottom: space.sectionGap,
+    flex: 1,
+    marginTop: -radius.sheet,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
   },
-  subLabel: {
-    marginTop: space.sectionGap,
-    marginBottom: spacing.sm,
-    textAlign: "center",
-  },
+  tiles: { flex: 1, marginTop: -FADE },
+  /** The token darkens downward; here it must darken upward. */
+  fade: { position: "absolute", top: 0, left: 0, right: 0, height: FADE, transform: [{ scaleY: -1 }] },
+  fadeOverSave: { top: undefined, bottom: 0, transform: [] },
+  save: { marginTop: -spacing.md, paddingTop: spacing.xs, paddingHorizontal: space.screenX },
   toastWrap: {
     position: "absolute",
     left: 0,

@@ -13,13 +13,16 @@ import { useFrameCallback, useReducedMotion, useSharedValue } from "react-native
 import type { AvatarManifest } from "../../types/avatar";
 import { Figure, VIEW, makeBundle } from "../Pip/Pip";
 import { faceNow, faceStill, solveIdle } from "../Pip/core/app.js";
-import { RING, kitFace, kitKey, liveFigure } from "./kitLook";
+import { EDGE_BOX, RING, kitFace, kitKey, liveFigure } from "./kitLook";
 import { useOnScreen } from "../../design-system/useOnScreen";
+
+/** The still avatar's treatments the live one can stand in for (kitLook KitVariant). */
+export type LiveShape = "blob" | "ring" | "edge";
 
 const IDLE_SEC = 30;   // the idle (blink, glance, breath) is solved once for 30 s, then loops
 let UID = 0;
 
-function Live({ manifest, size, picture, ring }: { manifest?: AvatarManifest | null; size: number; picture: string; ring: boolean }) {
+function Live({ manifest, size, picture, shape }: { manifest?: AvatarManifest | null; size: number; picture: string; shape: LiveShape }) {
   // built once per picture (picture = kitKey(manifest)); a new object for the same look does not rebuild it
   const B = useMemo(() => makeBundle(liveFigure(manifest), [], { seconds: IDLE_SEC, hair: false }), [picture]);   // eslint-disable-line react-hooks/exhaustive-deps
   const face = useMemo(() => kitFace(manifest), [picture]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -36,7 +39,18 @@ function Live({ manifest, size, picture, ring }: { manifest?: AvatarManifest | n
   useFrameCallback((info) => {
     fs.value = solveIdle(I.value, info.timeSinceFirstFrame, faceNow(FK.value, fc.value, info.timestamp));
   }, !reduced && onScreen);
-  if (ring) {
+  if (shape === "edge") {
+    // edge: no blob, no frame. The same box as the still "edge" picture; its bottom ends the body.
+    const u = size / EDGE_BOX.s, w = VIEW.w * u, h = VIEW.h * u;
+    return (
+      <View style={{ width: size, height: size, overflow: "hidden" }} pointerEvents="none">
+        <View style={{ position: "absolute", left: (VIEW.x - EDGE_BOX.x) * u, top: (VIEW.y - EDGE_BOX.y) * u, width: w, height: h }}>
+          <Figure fs={fs} mv={mv} hs={hs} jel={jel} B={B} uid={uid} w={w} h={h} blob={false} noCut arts={[]} pv={null} />
+        </View>
+      </View>
+    );
+  }
+  if (shape === "ring") {
     // ring: no blob, no blob cut. The circle (kitLook RING, picture units) fills the box and cuts the figure; the body runs
     // on past its lower arc. The drawer's picture is scaled so the circle's diameter is the box.
     const u = size / (2 * RING.r), w = VIEW.w * u, h = VIEW.h * u;
@@ -59,7 +73,7 @@ function Live({ manifest, size, picture, ring }: { manifest?: AvatarManifest | n
 }
 
 /** Keyed on the picture: a new look mounts a fresh drawer (its shared values start from the new look). */
-export const KitAvatarLive = memo(function KitAvatarLive({ manifest, size, ring = false }: { manifest?: AvatarManifest | null; size: number; ring?: boolean }) {
+export const KitAvatarLive = memo(function KitAvatarLive({ manifest, size, shape = "blob" }: { manifest?: AvatarManifest | null; size: number; shape?: LiveShape }) {
   const picture = kitKey(manifest);
-  return <Live key={picture} picture={picture} manifest={manifest} size={size} ring={ring} />;
+  return <Live key={picture} picture={picture} manifest={manifest} size={size} shape={shape} />;
 });
