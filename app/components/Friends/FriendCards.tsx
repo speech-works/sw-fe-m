@@ -116,7 +116,7 @@ export function FriendCards() {
                     style={styles.row}
                   >
                     <View style={[styles.tick, { backgroundColor: row.done ? colors.action.primary : colors.surface.controlOnCard, borderColor: row.done ? colors.action.primary : colors.border.strong }]}>
-                      {row.done ? <Icon name={icons.success} size={size.iconInline} color={colors.action.onPrimary} /> : null}
+                      {row.done ? <Icon name={icons.check} size={size.iconInline} color={colors.action.onPrimary} /> : null}
                     </View>
                     <Text variant="bodySm" color={row.done ? "secondary" : "primary"} style={styles.task}>
                       {text}

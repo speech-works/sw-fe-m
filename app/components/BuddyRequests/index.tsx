@@ -57,7 +57,7 @@ export const BuddyRequestList: React.FC<BuddyRequestListProps> = ({
   if (requests.length === 0) {
     return (
       <EmptyState
-        icon={icons.success}
+        icon={icons.check}
         title="All caught up"
         message="No one is waiting on you right now."
       />

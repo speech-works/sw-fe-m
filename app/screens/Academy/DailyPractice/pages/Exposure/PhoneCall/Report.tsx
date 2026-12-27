@@ -233,7 +233,7 @@ const PhoneCallReport: React.FC<Props> = ({
 
         {report.what_went_well?.length > 0 && (
           <SectionCard
-            icon={icons.success}
+            icon={icons.check}
             title="What went well"
             accent={colors.feedback.successText}
             tint={colors.accentTint.success}

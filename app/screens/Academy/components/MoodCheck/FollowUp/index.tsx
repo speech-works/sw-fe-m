@@ -906,20 +906,9 @@ const FollowUp = () => {
             { paddingBottom: Math.max(insets.bottom, 28) },
           ]}
         >
-          <View
-            style={[
-              styles.sheetIconShell,
-              { backgroundColor: colors.accentTint.success },
-            ]}
-          >
-            <Gradient token="meadow" style={styles.sheetIconGradient}>
-              <Icon
-                name={icons.success}
-                size={size.iconLg}
-                color={colors.accentOn.success}
-              />
-            </Gradient>
-          </View>
+          <Gradient token="meadow" style={[styles.sheetIconGradient, styles.sheetIconAlone]}>
+            <Icon name={icons.check} size={size.iconXl} color={colors.accentOn.success} />
+          </Gradient>
 
           <Text variant="h2" color="primary" center style={styles.sheetTitleAlone}>
             Mood recorded
@@ -1059,6 +1048,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 18,
   },
+  sheetIconAlone: { marginBottom: 18 },
   sheetIconGradient: {
     width: 68,
     height: 68,
