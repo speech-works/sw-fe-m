@@ -1,0 +1,15 @@
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
+index 3b004d2..4b0b7e0 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
+@@ -1116,7 +1116,9 @@ - (NSObject *)accessibilityElement
+   NSMutableString *result = nil;
+   for (UIView *subview in view.subviews) {
+     NSString *label = subview.accessibilityLabel;
+-    if (!label) {
++    // A component view has already looked through its own children to answer. Asking them again here
++    // doubles the work at every level, and a deep tree (an SVG avatar) never finishes.
++    if (!label && ![subview isKindOfClass:[RCTViewComponentView class]]) {
+       label = RCTRecursiveAccessibilityLabel(subview);
+     }
+     if (label && label.length > 0) {
