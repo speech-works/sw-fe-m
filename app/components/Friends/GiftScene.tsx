@@ -71,7 +71,14 @@ export function useGift(who: RefObject<PipHandle | null>, sleeps: boolean, still
   }, [stop, still, sleeps, sink, arm, hold, come, asleep]);
 
   const play = useCallback(() => {
-    if (still) return skip();
+    if (still) {
+      // Less motion: one still picture of the friend holding it out, then the charm.
+      who.current?.face("smile");
+      shoulder.value = 1;
+      arm.value = 1;
+      timer.current = setTimeout(skip, GIVEN_AT);
+      return;
+    }
     void who.current?.perform([
       { at: 0, face: "smile" },
       { at: 400, look: [-0.25, 0.9], face: "warm" },
