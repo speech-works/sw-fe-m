@@ -13,7 +13,10 @@ export type ExploreStackParamList = {
   DailyPracticeStack: undefined;
   LibraryStack: undefined;
   Programs: undefined;
-  ProgramDetail: { catalogKey: string; packId: string | null };
+  /** `buy`: the preview story's button was tapped, at this time. Opens the purchase sheet once. */
+  ProgramDetail: { catalogKey: string; packId: string | null; buy?: number };
+  /** The free preview story of a program, full screen. `price` is what the program page shows. */
+  PreviewStory: { catalogKey: string; packId: string | null; storyId: string; price: string | null };
   /**
    * The one question a program asks before day 1. Opened by PackModule when the
    * server says `needsAsk`, and by nothing else: one gate covers every way into

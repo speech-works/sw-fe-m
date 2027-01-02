@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -76,6 +76,10 @@ import {
   waitMessageCandidates,
 } from "../../services/purchaseSettlement";
 import { useOnScreen } from "../../design-system/useOnScreen";
+import { useFocusEffect } from "@react-navigation/native";
+import type { PreviewStory } from "../../constants/previewStories";
+import { nextPreviewStory } from "../../util/packs/previewStory";
+import { StoryCard } from "./PreviewStory/StoryCard";
 
 /**
  * The pre-purchase sales experience for one program — an immersive, swipeable
@@ -115,11 +119,20 @@ export interface ProgramSalesFlowProps {
   /** The dock's Buy was tapped (before the review sheet opens). */
   onBuyTapped?: () => void;
   onBuy: () => void;
+  /** The preview story's buy button was tapped, at this time: open the review sheet once, like the dock's own button. */
+  openSheetAt?: number | null;
+  /** That tap is used up. The parent forgets it, so a page that mounts again never opens the sheet by itself. */
+  onSheetAtUsed?: () => void;
+  /** Play this free preview story. Without it, no story is offered. */
+  onPlayStory?: (storyId: string, price: string) => void;
   onBack: () => void;
 }
 
 /** Ambient drift period (ms) for the hero emblem. Slow — atmosphere, not UI. */
 const FLOAT_PERIOD = 3200;
+
+/** The fade back from the story takes about this long. */
+const STORY_TO_SHEET_MS = 450;
 
 /** Buy-button light sweep: one glide, then a rest, on repeat. Premium, not a nag. */
 const SHIMMER_SWEEP = 1100;
@@ -144,6 +157,9 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
   note = null,
   onBuyTapped,
   onBuy,
+  openSheetAt = null,
+  onSheetAtUsed,
+  onPlayStory,
   onBack,
 }) => {
   const { colors } = useTheme();
@@ -161,6 +177,21 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
   // success/error sheet never stacks over ours — the iOS two-modal freeze.
   const [sheetOpen, setSheetOpen] = useState(false);
   const confirmRef = useRef(false);
+
+  // Back from the story with "buy": the same step as the dock's button. Once per tap, and never while selling is paused or a
+  // payment is being checked. It waits until this page stands still, so the sheet does not open over a page that is still moving.
+  const buyable = !pausedLine && busyLabel === null && !purchasing;
+  useEffect(() => {
+    if (openSheetAt === null) return;
+    const t = setTimeout(() => {
+      onSheetAtUsed?.();
+      if (!buyable) return;
+      onBuyTapped?.();
+      setSheetOpen(true);
+    }, STORY_TO_SHEET_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the tap decides, not a new callback
+  }, [openSheetAt, buyable]);
 
   // ── The research behind this program, for the buyer who wants to check ──
   //
@@ -190,6 +221,18 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
       live = false;
     };
   }, [catalogKey]);
+
+  // The free preview story. Asked again on every visit, because a program with several stories shows the next one each time.
+  const [story, setStory] = useState<PreviewStory | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void nextPreviewStory(catalogKey).then((s) => live && setStory(s));
+      return () => {
+        live = false;
+      };
+    }, [catalogKey]),
+  );
 
   const scrollHandler = useAnimatedScrollHandler((e) => {
     scrollX.value = e.contentOffset.x;
@@ -272,6 +315,8 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
         hintVisible={activeIndex === 0 && modules.length > 0}
         cover={cover}
         coverTitle={offer.title}
+        story={story}
+        onPlayStory={onPlayStory && story ? () => onPlayStory(story.id, priceDisplay.price) : undefined}
       />,
     );
 
@@ -317,6 +362,9 @@ const ProgramSalesFlow: React.FC<ProgramSalesFlowProps> = ({
     priceNote,
     evidence,
     cover,
+    story,
+    onPlayStory,
+    priceDisplay.price,
   ]);
 
   return (
@@ -703,6 +751,9 @@ const Dot: React.FC<DotProps> = ({ index, scrollX, width, colors }) => {
  * page does not scroll and the price bar sits under it.
  */
 const SALES_COVER_W = 184;
+/** With a story card the cover gives some of its room away, and more on a short phone: the card must show without a scroll. */
+const SALES_COVER_W_STORY = 148;
+const SALES_COVER_W_SHORT = 100;
 
 interface HookPageProps {
   topPad: number;
@@ -728,6 +779,8 @@ interface HookPageProps {
    * Reset)"), and the extra line pushed the numbers into the price bar.
    */
   coverTitle: string;
+  story: PreviewStory | null;
+  onPlayStory?: () => void;
 }
 
 const HookPage: React.FC<HookPageProps> = ({
@@ -743,6 +796,8 @@ const HookPage: React.FC<HookPageProps> = ({
   hintVisible,
   cover,
   coverTitle,
+  story,
+  onPlayStory,
 }) => {
   const { height: windowHeight } = useWindowDimensions();
   const { colors, scheme } = useTheme();
@@ -848,6 +903,12 @@ const HookPage: React.FC<HookPageProps> = ({
     </Animated.View>
   ) : null;
 
+  const storyCard = story && onPlayStory ? (
+    <Animated.View entering={staggerEntering(2, reduceMotion)} style={styles.storyCard}>
+      <StoryCard story={story} onPress={onPlayStory} />
+    </Animated.View>
+  ) : null;
+
   if (cover) {
     return (
       <View style={styles.hookRoot}>
@@ -859,9 +920,10 @@ const HookPage: React.FC<HookPageProps> = ({
               cover={cover}
               eyebrow={eyebrow}
               title={coverTitle}
-              width={SALES_COVER_W}
+              width={storyCard && windowHeight < COVER_STATS_MIN_HEIGHT ? SALES_COVER_W_SHORT : storyCard ? SALES_COVER_W_STORY : SALES_COVER_W}
             />
           </Animated.View>
+          {storyCard}
           {pitch ? (
             <Animated.View entering={staggerEntering(1, reduceMotion)}>
               <Text
@@ -877,7 +939,7 @@ const HookPage: React.FC<HookPageProps> = ({
 
           {matchPill}
 
-          {showStats && windowHeight >= COVER_STATS_MIN_HEIGHT && (
+          {showStats && !storyCard && windowHeight >= COVER_STATS_MIN_HEIGHT && (
             <Animated.View
               entering={staggerEntering(2, reduceMotion)}
               style={[styles.statsRow, styles.coverStats]}
@@ -942,6 +1004,7 @@ const HookPage: React.FC<HookPageProps> = ({
           </Animated.View>
         ) : null}
 
+        {storyCard}
         {matchPill}
 
         {showStats && (
@@ -1467,6 +1530,7 @@ const styles = StyleSheet.create({
   },
   statCentered: { alignItems: "center" },
   coverPitch: { marginTop: space.groupGap },
+  storyCard: { marginTop: space.groupGap },
   coverStats: {
     alignSelf: "center",
     marginTop: space.groupGap,
@@ -1480,6 +1544,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.inlineGap,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
   // ── Shared page ──

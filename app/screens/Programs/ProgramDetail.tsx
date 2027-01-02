@@ -172,7 +172,7 @@ export function firstDayModuleId(
 const ProgramDetailScreen = () => {
   const navigation = useNavigation<ExploreStackNavigationProp<"ProgramDetail">>();
   const route = useRoute<ExploreStackRouteProp<"ProgramDetail">>();
-  const { catalogKey, packId } = route.params;
+  const { catalogKey, packId, buy: buyFromStory } = route.params;
   const { colors } = useTheme();
   const userId = useUserStore((s) => s.user?.id ?? null);
 
@@ -1539,6 +1539,11 @@ const ProgramDetailScreen = () => {
       note={gateView.note}
       onBuyTapped={() => setGate(gateAfterBuyTap)}
       onBuy={handleBuy}
+      openSheetAt={buyFromStory ?? null}
+      onSheetAtUsed={() => navigation.setParams({ buy: undefined })}
+      onPlayStory={(storyId, price) =>
+        navigation.navigate("PreviewStory", { catalogKey, packId, storyId, price })
+      }
       onBack={() => navigation.goBack()}
     />
   );

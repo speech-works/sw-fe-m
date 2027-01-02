@@ -53,6 +53,11 @@ export const ANALYTICS_EVENTS = {
     RECOMMENDATION_SHOWN: 'recommendation_shown',   // props: { surface, variant, state, catalogKey, packId, strategy, priceInr, hasMatchReason, isRefresher, signalLevel?, count?, remaining? }
     PACK_CLICKED: 'pack_clicked',                   // props: { source, catalogKey, packId, priceInr, hasMatchReason, position? }
     PROGRAM_DETAIL_VIEWED: 'program_detail_viewed', // props: { catalogKey, packId }
+    // The free preview story on the program page: opened -> ended (its last page) -> buy tapped (opens the purchase sheet, no charge yet).
+    PREVIEW_STORY_OPENED: 'preview_story_opened',     // props: { catalogKey, story }
+    PREVIEW_STORY_ENDED: 'preview_story_ended',       // props: { catalogKey, story }
+    PREVIEW_STORY_BUY_TAPPED: 'preview_story_buy_tapped', // props: { catalogKey, story }
+    PREVIEW_STORY_LEFT: 'preview_story_left',         // props: { catalogKey, story, reachedEnd }
 
     // ── The goal harness ───────────────────────────────────────────────
     // The only place we learn whether a program moved anybody in the real

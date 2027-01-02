@@ -107,6 +107,7 @@
     "react-native-video": "^6.17.0",
     "react-native-vision-camera": "^4.7.3",
     "react-native-volume-manager": "^2.0.8",
+    "react-native-webview": "13.13.5",
     "react-native-worklets-core": "^1.6.3",
     "zustand": "^5.0.5"
   },
@@ -132,6 +133,7 @@
     "patch-package": "^8.0.0",
     "react-test-renderer": "^19.0.0",
     "reactotron-react-native": "^5.1.18",
+    "terser": "^5.46.1",
     "typescript": "~5.8.3"
   },
   "expo": {

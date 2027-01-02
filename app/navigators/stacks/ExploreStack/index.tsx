@@ -24,6 +24,7 @@ import Explore from "../../../screens/Explore";
 import { usePageCovered } from "../../../screens/Home/components/IdentityBlock/PriorityCard/PageCover";
 import ProgramsScreen from "../../../screens/Programs";
 import ProgramDetailScreen from "../../../screens/Programs/ProgramDetail";
+import PreviewStoryScreen from "../../../screens/Programs/PreviewStory";
 import GoalsAskScreen from "../../../screens/Programs/GoalsAsk";
 import ReachScreen from "../../../screens/Programs/Reach";
 import GoalsReportScreen from "../../../screens/Programs/GoalsReport";
@@ -46,6 +47,12 @@ export default function ExploreStackNavigator() {
       <Stack.Screen name="LibraryStack" component={LibStackNavigator} />
       <Stack.Screen name="Programs" component={ProgramsScreen} />
       <Stack.Screen name="ProgramDetail" component={ProgramDetailScreen} />
+      <Stack.Screen
+        name="PreviewStory"
+        component={PreviewStoryScreen}
+        // People drag and pull in a story, so a swipe must not leave it. Its own close button does, and Android's back.
+        options={{ gestureEnabled: false, animation: "fade" }}
+      />
       <Stack.Screen name="MoodCheckStack" component={MoodCheckStackNavigator} />
       <Stack.Screen name="Reach" component={ReachScreen} />
       <Stack.Screen
