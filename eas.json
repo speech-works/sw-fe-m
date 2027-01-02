@@ -25,6 +25,7 @@
         "API_BASE_URL": "https://api.speechworks.in",
         "EXPO_PUBLIC_POSTHOG_API_KEY": "phc_wFqhyXAxiNUrLp6uMaLSSkVoLAEk6Rzf6awp8SPoEXKx",
         "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.posthog.com",
+        "EXPO_PUBLIC_PREVIEW_STORIES_URL": "https://speechworks.app/stories/v1",
         "PAYMENTS_ENABLED": "true",
         "REVENUECAT_ANDROID_API_KEY": "goog_HZDWdjmUnwCVMhuQRdEcPrcEVav",
         "REVENUECAT_IOS_API_KEY": "appl_YDUpxLTgbLvrcgxWiapEerUUTBn"
@@ -44,6 +45,7 @@
         "API_BASE_URL": "https://api.speechworks.in",
         "EXPO_PUBLIC_POSTHOG_API_KEY": "phc_wFqhyXAxiNUrLp6uMaLSSkVoLAEk6Rzf6awp8SPoEXKx",
         "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.posthog.com",
+        "EXPO_PUBLIC_PREVIEW_STORIES_URL": "https://speechworks.app/stories/v1",
         "PAYMENTS_ENABLED": "true",
         "REVENUECAT_ANDROID_API_KEY": "goog_HZDWdjmUnwCVMhuQRdEcPrcEVav",
         "REVENUECAT_IOS_API_KEY": "appl_YDUpxLTgbLvrcgxWiapEerUUTBn"
